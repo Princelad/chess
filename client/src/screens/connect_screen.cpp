@@ -2,6 +2,7 @@
 
 #include "ui/theme.h"
 #include "ui_helpers.h"
+#include "challenge_screen.h"
 #include "game_screen.h"
 #include "history_screen.h"
 #include "leaderboard_screen.h"
@@ -137,6 +138,12 @@ ConnectScreen::ConnectScreen(App& app)
     watchBtn_.setStyle(ui::buttonSlate());
     watchBtn_.setOnClick([this] { startBrowse(BrowseTarget::Watch); });
 
+    // Play a friend (18.1): a browse-style entry like the arena — the name
+    // field is the guest display name, TC/variant come from the cyclers.
+    challengeBtn_.setLabel("Play a friend");
+    challengeBtn_.setStyle(ui::buttonMint());
+    challengeBtn_.setOnClick([this] { startBrowse(BrowseTarget::Challenge); });
+
     title_.setText("Chess");
     title_.setFontSize(ui::type::Display);
     title_.setColor(ui::pal::white);
@@ -183,6 +190,9 @@ void ConnectScreen::layoutWidgets()
     // field = any running game; a typed name follows that player.
     watchBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX + 210.f, BtnY + 100.f),
                                     sf::Vector2f(170.f, 40.f)));
+    // Row three, beside it: private challenges (18.1).
+    challengeBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, BtnY + 100.f),
+                                        sf::Vector2f(200.f, 40.f)));
     // TC picker picks up the row after the last field, buttons shifted one
     // row down: the preset is chosen before pairing, so it needs a slot of
     // its own among the fields. The variant picker (12.1) rides the row
@@ -362,6 +372,15 @@ void ConnectScreen::openBrowseTarget()
             app_, Color::White, std::string{}, std::nullopt, false,
             std::string{}, std::string{}, std::string{}, false, true));
         return;
+    } else if (browseTarget_ == BrowseTarget::Challenge) {
+        // Play a friend (18.1): the screen owns the live link and
+        // disconnects on exit; the drawer's TC/variant picks seed its
+        // cyclers.
+        std::string joinName = mine && app_.profile().has_value()
+            ? app_.profile()->name : name();
+        app_.switchScreen(std::make_unique<ChallengeScreen>(
+            app_, timeControl(), variant(), std::move(joinName)));
+        return;
     } else
         app_.switchScreen(std::make_unique<HistoryScreen>(app_, mine, true));
 }
@@ -440,6 +459,7 @@ void ConnectScreen::handleEvent(const sf::Event& event)
         leaderboardBtn_.handleEvent(event, local);
         arenaBtn_.handleEvent(event, local);
         watchBtn_.handleEvent(event, local);
+        challengeBtn_.handleEvent(event, local);
         tcBtn_.handleEvent(event, local);
         variantBtn_.handleEvent(event, local);
     }
@@ -583,6 +603,7 @@ void ConnectScreen::draw(sf::RenderWindow& window)
         leaderboardBtn_.draw(window, font);
         arenaBtn_.draw(window, font);
         watchBtn_.draw(window, font);
+        challengeBtn_.draw(window, font);
     }
     tcLabel_.draw(window, font);
     if (phase_ == ConnectPhase::Idle)
