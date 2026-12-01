@@ -36,6 +36,8 @@ enum class ClientMsgType : uint8_t {
     ChallengeCreate,
     ChallengeAccept,
     ChallengeCancel,
+    LobbyRequest,
+    PairWith,
 };
 
 enum class ServerMsgType : uint8_t {
@@ -64,6 +66,7 @@ enum class ServerMsgType : uint8_t {
     TournamentState,
     SpectateState,
     ChallengeCreated,
+    LobbyList,
 };
 
 // Refuses absurd archive counts on deserialize: a corrupt or hostile packet
@@ -97,6 +100,11 @@ constexpr int32_t MaxTokenLength = 64;
 constexpr int32_t MaxChallengeCodeLength = 16;
 constexpr int32_t MaxChallengeNameLength = 64;
 constexpr int32_t MaxChallengeTermLength = 16;
+
+// Lobby (18.2) wire guards: row counts use the public MaxLobbyRows, names use
+// the JoinMsg-sized cap, terms the short "5+3"/"chess960" forms.
+constexpr int32_t MaxLobbyNameLength = 64;
+constexpr int32_t MaxLobbyTermLength = 16;
 
 // Booleans travel as uint8_t 0/1 (never read a non-0/1 byte back).
 bool writeFlag(sf::Packet& packet, bool value)
@@ -283,6 +291,19 @@ bool writeClient(sf::Packet& packet, const ChallengeAcceptMsg& msg)
 bool writeClient(sf::Packet& packet, const ChallengeCancelMsg& msg)
 {
     packet << static_cast<uint8_t>(ClientMsgType::ChallengeCancel) << msg.code;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, LobbyRequestMsg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::LobbyRequest);
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const PairWithMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::PairWith)
+           << msg.opponent << msg.timeControl << msg.variant << msg.name;
     return static_cast<bool>(packet);
 }
 
@@ -519,6 +540,19 @@ bool writeServer(sf::Packet& packet, const ChallengeCreatedMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::ChallengeCreated)
            << msg.code << msg.timeControl << msg.variant;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const LobbyListMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::LobbyList)
+           << static_cast<int32_t>(msg.waiting.size());
+    for (const auto& row : msg.waiting)
+        packet << row.name << row.rating << row.timeControl << row.variant;
+    packet << static_cast<int32_t>(msg.games.size());
+    for (const auto& game : msg.games)
+        packet << game.whiteName << game.blackName << game.timeControl
+               << game.variant << game.spectators;
     return static_cast<bool>(packet);
 }
 
@@ -810,6 +844,23 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
                 return std::nullopt;
             return msg;
         }
+        case ClientMsgType::LobbyRequest:
+            return LobbyRequestMsg{};
+        case ClientMsgType::PairWith: {
+            PairWithMsg msg;
+            packet >> msg.opponent >> msg.timeControl >> msg.variant
+                   >> msg.name;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            // The snapshot always names its target; an empty or oversized
+            // target, term or name was not produced by any client of ours.
+            if (msg.opponent.empty()
+                || msg.opponent.size() > MaxLobbyNameLength
+                || msg.timeControl.size() > MaxLobbyTermLength
+                || msg.variant.size() > MaxLobbyTermLength
+                || msg.name.size() > MaxLobbyNameLength)
+                return std::nullopt;
+            return msg;
+        }
         default:
             return std::nullopt;
     }
@@ -1089,6 +1140,46 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                 return std::nullopt;
             return msg;
         }
+        case ServerMsgType::LobbyList: {
+            LobbyListMsg msg;
+            int32_t waiting = 0;
+            packet >> waiting;
+            if (!static_cast<bool>(packet) || waiting < 0
+                || waiting > MaxLobbyRows)
+                return std::nullopt;
+            msg.waiting.reserve(static_cast<std::size_t>(waiting));
+            for (int32_t i = 0; i < waiting; ++i) {
+                LobbyPlayerMsg row;
+                packet >> row.name >> row.rating >> row.timeControl
+                       >> row.variant;
+                if (!static_cast<bool>(packet)) return std::nullopt;
+                if (row.name.size() > MaxLobbyNameLength
+                    || row.timeControl.size() > MaxLobbyTermLength
+                    || row.variant.size() > MaxLobbyTermLength
+                    || row.rating < 0)
+                    return std::nullopt;
+                msg.waiting.push_back(std::move(row));
+            }
+            int32_t games = 0;
+            packet >> games;
+            if (!static_cast<bool>(packet) || games < 0 || games > MaxLobbyRows)
+                return std::nullopt;
+            msg.games.reserve(static_cast<std::size_t>(games));
+            for (int32_t i = 0; i < games; ++i) {
+                LobbyGameMsg game;
+                packet >> game.whiteName >> game.blackName
+                       >> game.timeControl >> game.variant >> game.spectators;
+                if (!static_cast<bool>(packet)) return std::nullopt;
+                if (game.whiteName.size() > MaxLobbyNameLength
+                    || game.blackName.size() > MaxLobbyNameLength
+                    || game.timeControl.size() > MaxLobbyTermLength
+                    || game.variant.size() > MaxLobbyTermLength
+                    || game.spectators < 0 || game.spectators > MaxSpectatorCount)
+                    return std::nullopt;
+                msg.games.push_back(std::move(game));
+            }
+            return msg;
+        }
         default:
             return std::nullopt;
     }
@@ -1164,6 +1255,12 @@ std::string debugString(const ClientMessage& msg)
                 + escape(m.name) + "\"}";
         else if constexpr (std::is_same_v<T, ChallengeCancelMsg>)
             return "ChallengeCancel{code=\"" + escape(m.code) + "\"}";
+        else if constexpr (std::is_same_v<T, LobbyRequestMsg>)
+            return "LobbyRequest{}";
+        else if constexpr (std::is_same_v<T, PairWithMsg>)
+            return "PairWith{opponent=\"" + escape(m.opponent) + "\", tc=\""
+                + escape(m.timeControl) + "\", variant=\""
+                + escape(m.variant) + "\"}";
     }, msg);
 }
 
@@ -1248,6 +1345,9 @@ std::string debugString(const ServerMessage& msg)
             return "ChallengeCreated{code=\"" + escape(m.code)
                 + "\", tc=\"" + escape(m.timeControl) + "\", variant=\""
                 + escape(m.variant) + "\"}";
+        else if constexpr (std::is_same_v<T, LobbyListMsg>)
+            return "LobbyList{waiting=" + std::to_string(m.waiting.size())
+                + ", games=" + std::to_string(m.games.size()) + "}";
     }, msg);
 }
 

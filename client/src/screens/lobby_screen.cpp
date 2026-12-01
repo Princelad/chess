@@ -1,0 +1,262 @@
+#include "lobby_screen.h"
+
+#include "game_screen.h"
+#include "lobby_format.h"
+#include "ui/theme.h"
+
+#include <algorithm>
+#include <optional>
+
+namespace chess::client {
+
+namespace {
+
+constexpr float PanelX = 40.f;
+constexpr float PanelY = 40.f;
+constexpr float PanelW = 880.f;
+constexpr float PanelH = 560.f;
+constexpr float LeftX = PanelX + 20.f;
+constexpr float RightX = PanelX + 460.f;
+constexpr float ColumnW = 420.f;
+constexpr float HeaderY = PanelY + 56.f;
+constexpr float RowsY = PanelY + 84.f;
+constexpr float RowH = 26.f;
+constexpr float RowStep = 28.f;
+constexpr float RefreshSec = 2.f;
+
+} // namespace
+
+LobbyScreen::LobbyScreen(App& app, std::string guestName)
+    : app_(app)
+    , guestName_(std::move(guestName))
+    , bg_(sf::FloatRect(sf::Vector2f(PanelX, PanelY),
+                        sf::Vector2f(PanelW, PanelH)),
+          ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
+{
+    title_.setText("Lobby");
+    title_.setFontSize(ui::type::Result);
+    title_.setColor(ui::pal::textPrimary);
+
+    waitingHeader_.setText("Waiting players");
+    gamesHeader_.setText("Live games");
+    for (auto* label : {&waitingHeader_, &gamesHeader_}) {
+        label->setFontSize(ui::type::Heading);
+        label->setColor(ui::pal::textSecondary);
+    }
+
+    for (auto* label : {&moreWaiting_, &moreGames_}) {
+        label->setFontSize(ui::type::Caption);
+        label->setColor(ui::pal::textMuted);
+    }
+
+    status_.setFontSize(ui::type::Body);
+    status_.setColor(ui::pal::textSoft);
+
+    backBtn_.setLabel("Back");
+    backBtn_.setStyle(ui::buttonPlain());
+    backBtn_.setOnClick([this] { leave(); });
+
+    title_.setPosition({LeftX, PanelY + 16.f});
+    waitingHeader_.setPosition({LeftX, HeaderY});
+    gamesHeader_.setPosition({RightX, HeaderY});
+    status_.setPosition({LeftX, PanelY + PanelH - 40.f});
+    backBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(PanelX + PanelW - 110.f, PanelY + PanelH - 44.f),
+        sf::Vector2f(90.f, 30.f)));
+
+    request();
+}
+
+void LobbyScreen::request()
+{
+    refreshSec_ = 0.f;
+    if (app_.connection().state() != ConnectionState::Connected)
+        return;
+    if (!app_.connection().send(chess::net::LobbyRequestMsg{})) {
+        status_.setText("Connection lost - lobby not refreshed");
+        status_.setColor(ui::pal::warnBanner);
+    }
+}
+
+void LobbyScreen::rebuildRows()
+{
+    waitingRows_.clear();
+    gameRows_.clear();
+
+    const std::size_t waitingVisible =
+        std::min(MaxVisibleRows, waiting_.size());
+    waitingRows_.reserve(waitingVisible);
+    for (std::size_t i = 0; i < waitingVisible; ++i) {
+        waitingRows_.emplace_back(
+            sf::FloatRect(sf::Vector2f(LeftX, RowsY + RowStep * i),
+                          sf::Vector2f(ColumnW, RowH)),
+            lobbyfmt::waitingLabel(waiting_[i]));
+        waitingRows_.back().setStyle(ui::buttonRow());
+        const std::size_t index = i;
+        waitingRows_.back().setOnClick(
+            [this, index] { pairWith(waiting_[index]); });
+    }
+
+    const std::size_t gamesVisible = std::min(MaxVisibleRows, games_.size());
+    gameRows_.reserve(gamesVisible);
+    for (std::size_t i = 0; i < gamesVisible; ++i) {
+        gameRows_.emplace_back(
+            sf::FloatRect(sf::Vector2f(RightX, RowsY + RowStep * i),
+                          sf::Vector2f(ColumnW, RowH)),
+            lobbyfmt::gameLabel(games_[i]));
+        gameRows_.back().setStyle(ui::buttonRow());
+        const std::size_t index = i;
+        gameRows_.back().setOnClick(
+            [this, index] { joinGame(games_[index]); });
+    }
+
+    moreWaiting_.setText(waiting_.size() > MaxVisibleRows
+        ? "+" + std::to_string(waiting_.size() - MaxVisibleRows) + " more"
+        : std::string());
+    moreWaiting_.setPosition(
+        {LeftX, RowsY + RowStep * static_cast<float>(waitingVisible) + 3.f});
+    moreGames_.setText(games_.size() > MaxVisibleRows
+        ? "+" + std::to_string(games_.size() - MaxVisibleRows) + " more"
+        : std::string());
+    moreGames_.setPosition(
+        {RightX, RowsY + RowStep * static_cast<float>(gamesVisible) + 3.f});
+}
+
+void LobbyScreen::pairWith(const chess::net::LobbyPlayerMsg& row)
+{
+    if (pairing_ || watching_)
+        return;
+    if (!app_.connection().send(chess::net::PairWithMsg{
+            row.name, row.timeControl, row.variant, guestName_})) {
+        status_.setText("Connection lost - not paired");
+        status_.setColor(ui::pal::warnBanner);
+        return;
+    }
+    pairing_ = true;
+    status_.setText("Pairing with " + row.name + "...");
+    status_.setColor(ui::pal::textSoft);
+}
+
+void LobbyScreen::joinGame(const chess::net::LobbyGameMsg& row)
+{
+    if (pairing_ || watching_)
+        return;
+    // The White seat names the game; the server answers with the same
+    // SpectateStateMsg the Watch flow uses.
+    if (!app_.connection().send(chess::net::SpectateMsg{row.whiteName})) {
+        status_.setText("Connection lost - not watching");
+        status_.setColor(ui::pal::warnBanner);
+        return;
+    }
+    watching_ = true;
+    status_.setText("Joining " + row.whiteName + " vs " + row.blackName + "...");
+    status_.setColor(ui::pal::textSoft);
+}
+
+void LobbyScreen::enterGame(const chess::net::WelcomeMsg& welcome)
+{
+    std::optional<std::pair<double, double>> opponentRating;
+    if (welcome.rated)
+        opponentRating = std::make_pair(welcome.rating, welcome.deviation);
+    app_.switchScreen(std::make_unique<GameScreen>(
+        app_, welcome.color, welcome.opponent, opponentRating,
+        welcome.rated, welcome.timeControl, welcome.resumeToken,
+        welcome.startFen, welcome.arena));
+}
+
+void LobbyScreen::leave()
+{
+    // Browse-only link (audit 9.4): it dies with the screen.
+    app_.connection().disconnect();
+    app_.goHome();
+}
+
+void LobbyScreen::handleEvent(const sf::Event& event)
+{
+    if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
+        if (kp->code == sf::Keyboard::Key::Escape) {
+            leave();
+            return;
+        }
+    }
+
+    sf::Vector2f local(0.f, 0.f);
+    if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>())
+        local = app_.toLocal(mb->position);
+    else if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>())
+        local = app_.toLocal(rb->position);
+    else if (const auto* mm = event.getIf<sf::Event::MouseMoved>())
+        local = app_.toLocal(mm->position);
+
+    for (auto& row : waitingRows_)
+        if (row.handleEvent(event, local)) return;
+    for (auto& row : gameRows_)
+        if (row.handleEvent(event, local)) return;
+    backBtn_.handleEvent(event, local);
+}
+
+void LobbyScreen::update(float dtSec)
+{
+    app_.connection().poll();
+
+    while (app_.connection().hasMessages()) {
+        auto msg = app_.connection().nextMessage();
+
+        if (auto* list = std::get_if<chess::net::LobbyListMsg>(&msg)) {
+            waiting_ = std::move(list->waiting);
+            games_ = std::move(list->games);
+            pairing_ = false;
+            watching_ = false;
+            status_.setText("");
+            rebuildRows();
+            continue;
+        }
+        if (auto* welcome = std::get_if<chess::net::WelcomeMsg>(&msg)) {
+            enterGame(*welcome);
+            return;
+        }
+        if (auto* snapshot =
+                std::get_if<chess::net::SpectateStateMsg>(&msg)) {
+            app_.switchScreen(std::make_unique<GameScreen>(app_, *snapshot));
+            return;
+        }
+        if (auto* err = std::get_if<chess::net::ErrorMsg>(&msg)) {
+            pairing_ = false;
+            watching_ = false;
+            status_.setText(err->message);
+            status_.setColor(ui::pal::warnBanner);
+            continue;
+        }
+    }
+
+    if (app_.connection().state() != ConnectionState::Connected
+        && app_.connection().state() != ConnectionState::Connecting) {
+        status_.setText(app_.connection().error().empty()
+            ? "Connection lost" : "Connection lost - " + app_.connection().error());
+        status_.setColor(ui::pal::warnBanner);
+    }
+
+    refreshSec_ += dtSec;
+    if (refreshSec_ >= RefreshSec && !pairing_ && !watching_)
+        request();
+}
+
+void LobbyScreen::draw(sf::RenderWindow& window)
+{
+    auto& font = app_.font();
+
+    bg_.draw(window);
+    title_.draw(window, font);
+    waitingHeader_.draw(window, font);
+    gamesHeader_.draw(window, font);
+
+    for (auto& row : waitingRows_) row.draw(window, font);
+    for (auto& row : gameRows_) row.draw(window, font);
+
+    moreWaiting_.draw(window, font);
+    moreGames_.draw(window, font);
+    status_.draw(window, font);
+    backBtn_.draw(window, font);
+}
+
+} // namespace chess::client

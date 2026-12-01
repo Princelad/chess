@@ -63,8 +63,8 @@ private:
     int pickedPersona_ = -1;
 
     // Tool cards: Daily / Puzzle Rush / Puzzles / Archive / Leaderboard /
-    // Settings / Watch (indices into the fixed row below).
-    static constexpr int ToolCount = 7;
+    // Settings / Watch / Lobby (indices into the fixed row below).
+    static constexpr int ToolCount = 8;
     std::array<Button, ToolCount> toolBtns_;
 };
 

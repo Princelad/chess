@@ -20,10 +20,10 @@ enum class ConnectPhase {
 
 // Read-only server browsing targets reachable without joining a queue
 // (10.3 archive, 10.4 leaderboard), plus the arena (12.3), the spectator
-// view (12.4) and private challenges (18.1): all connect first, then
-// switch screens.
+// view (12.4), private challenges (18.1) and the open-game lobby (18.2):
+// all connect first, then switch screens.
 enum class BrowseTarget {
-    None, Archive, Leaderboard, Arena, Watch, Challenge
+    None, Archive, Leaderboard, Arena, Watch, Challenge, Lobby
 };
 
 class ConnectScreen : public Screen {

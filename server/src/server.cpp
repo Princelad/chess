@@ -1099,6 +1099,50 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 }
                             }
                         }
+                        else if (std::get_if<chess::net::LobbyRequestMsg>(&*msg)) {
+                            // 18.2: a read-only snapshot answered in every
+                            // state (archive/leaderboard parity).
+                            chess::net::LobbyListMsg list;
+                            for (Client* queued : matchmaker.waiting()) {
+                                if (list.waiting.size() >= static_cast<std::size_t>(
+                                        chess::net::MaxLobbyRows))
+                                    break;
+                                chess::net::LobbyPlayerMsg row;
+                                row.name = queued->name;
+                                row.timeControl = queued->timeControl;
+                                row.variant = queued->variant;
+                                if (players != nullptr && queued->playerId.has_value()) {
+                                    if (auto r = players->classRatingFor(
+                                            *queued->playerId, queued->timeControl);
+                                        r.has_value())
+                                        row.rating = r->rating;
+                                }
+                                list.waiting.push_back(std::move(row));
+                            }
+                            for (const auto& match : matches) {
+                                if (list.games.size() >= static_cast<std::size_t>(
+                                        chess::net::MaxLobbyRows))
+                                    break;
+                                if (!match->isActive())
+                                    continue;
+                                const auto white = match->seat(chess::Color::White);
+                                const auto black = match->seat(chess::Color::Black);
+                                if (!white.present && !black.present)
+                                    continue;
+                                chess::net::LobbyGameMsg row;
+                                row.whiteName = white.name;
+                                row.blackName = black.name;
+                                row.timeControl = match->timeControl();
+                                // The Match does not carry its tag (12.1): a
+                                // non-empty start FEN is the Chess960 marker.
+                                row.variant = match->startFen().empty()
+                                    ? std::string()
+                                    : std::string(chess::net::Chess960Variant);
+                                row.spectators = match->spectatorCount();
+                                list.games.push_back(std::move(row));
+                            }
+                            sendTo(client, list);
+                        }
                         else if (auto* arenaJoin =
                                 std::get_if<chess::net::TournamentJoinMsg>(&*msg)) {
                             // The body runs in an IIFE (audit 1.2): there
@@ -1357,6 +1401,59 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             if (challenge != nullptr
                                 && challenge->owner == &client)
                                 challenges.remove(challenge->code);
+                        }
+                        else if (auto* pair =
+                                     std::get_if<chess::net::PairWithMsg>(&*msg)) {
+                            // 18.2 directed pairing: re-validate the clicked
+                            // row against the live queue so a stale click can
+                            // never seat a match on terms the player left.
+                            // IIFE (audit 1.2): refusal means `return`.
+                            [&] {
+                            if (client.state == ClientState::InMatch
+                                || client.state == ClientState::GameOver) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Finish the game first"});
+                                return;
+                            }
+                            if (!resolveGuestName(client, players, pair->name))
+                                return;
+                            const std::string timeControl =
+                                canonicalTimeControl(pair->timeControl);
+                            const std::string variant =
+                                chess::net::sanitizeVariant(pair->variant);
+
+                            Client* target = nullptr;
+                            for (Client* queued : matchmaker.waiting()) {
+                                if (!spectateNameEquals(queued->name,
+                                                        pair->opponent))
+                                    continue;
+                                if (queued->timeControl != timeControl
+                                    || queued->variant != variant)
+                                    continue;
+                                target = queued;
+                                break;
+                            }
+                            if (target == &client) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "That is your own pairing request"});
+                                return;
+                            }
+                            if (target == nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "That player is no longer waiting"});
+                                return;
+                            }
+                            leaveQueue(client);
+                            leaveQueue(*target);
+                            unbindSpectator(client);
+                            // startMatch reads the terms off the first seat;
+                            // queue parity puts the waiting player White.
+                            client.timeControl = target->timeControl;
+                            client.variant = target->variant;
+                            startMatch(*target, client, false);
+                            LOG_INFO("Lobby pair: " + target->name + " vs "
+                                + client.name);
+                            }();
                         }
                         else if (std::get_if<chess::net::PingMsg>(&*msg)) {
                             // Keepalive pings are answered for EVERY

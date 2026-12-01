@@ -6,6 +6,7 @@
 #include "game_screen.h"
 #include "history_screen.h"
 #include "leaderboard_screen.h"
+#include "lobby_screen.h"
 #include "tournament_lobby_screen.h"
 
 #include <chess/net/messages.h>
@@ -380,6 +381,13 @@ void ConnectScreen::openBrowseTarget()
             ? app_.profile()->name : name();
         app_.switchScreen(std::make_unique<ChallengeScreen>(
             app_, timeControl(), variant(), std::move(joinName)));
+        return;
+    } else if (browseTarget_ == BrowseTarget::Lobby) {
+        // Open-game lobby (18.2): same browse-only link discipline.
+        std::string joinName = mine && app_.profile().has_value()
+            ? app_.profile()->name : name();
+        app_.switchScreen(std::make_unique<LobbyScreen>(
+            app_, std::move(joinName)));
         return;
     } else
         app_.switchScreen(std::make_unique<HistoryScreen>(app_, mine, true));
