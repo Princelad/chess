@@ -173,6 +173,32 @@ struct SpectateMsg {
 // watcher by itself.
 struct SpectateStopMsg {};
 
+// ── Private challenges (18.1) ───────────────────────────────────────────────
+
+// Create a "play a friend" challenge. `color` is the creator's seat:
+// 0 = White, 1 = Black, 2 = random (resolved server-side at creation).
+// `name` carries the guest display name — accounts keep their login name,
+// the same rule TournamentJoinMsg applies. One live challenge per
+// connection; a second create is refused.
+struct ChallengeCreateMsg {
+    std::string timeControl;
+    std::string variant;
+    int color = 2;
+    std::string name;
+};
+
+// Accept a challenge by its 6-character code (case-insensitive). `name` as
+// above (guest display name; ignored for accounts).
+struct ChallengeAcceptMsg {
+    std::string code;
+    std::string name;
+};
+
+// Cancel one's own live challenge; a code owned by someone else is a no-op.
+struct ChallengeCancelMsg {
+    std::string code;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -197,7 +223,10 @@ using ClientMessage = std::variant<
     TournamentLeaveMsg,
     TournamentStandingsRequestMsg,
     SpectateMsg,
-    SpectateStopMsg
+    SpectateStopMsg,
+    ChallengeCreateMsg,
+    ChallengeAcceptMsg,
+    ChallengeCancelMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -425,6 +454,15 @@ struct SpectateStateMsg {
     std::int32_t spectators = 0;
 };
 
+// The live challenge just registered for ChallengeCreateMsg: the code to
+// share plus the agreed terms. Both players learn their seats from the
+// ordinary WelcomeMsg of the paired game.
+struct ChallengeCreatedMsg {
+    std::string code;
+    std::string timeControl;
+    std::string variant;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -449,7 +487,8 @@ using ServerMessage = std::variant<
     ServerRematchRequestMsg,
     ServerRematchDeclineMsg,
     TournamentStateMsg,
-    SpectateStateMsg
+    SpectateStateMsg,
+    ChallengeCreatedMsg
 >;
 
 } // namespace net

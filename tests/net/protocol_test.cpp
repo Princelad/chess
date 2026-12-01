@@ -1668,6 +1668,86 @@ TEST(ProtocolDebug, SpectateNamesUnmasked)
               std::string::npos);
 }
 
+// ── Private challenges (18.1) ───────────────────────────────────────────────
+
+TEST(ProtocolRoundTrip, ClientChallengeCreate)
+{
+    ClientMessage msg = ChallengeCreateMsg{"5+3", "chess960", 1, "Alice"};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ChallengeCreateMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->timeControl, "5+3");
+    EXPECT_EQ(m->variant, "chess960");
+    EXPECT_EQ(m->color, 1);
+    EXPECT_EQ(m->name, "Alice");
+}
+
+TEST(ProtocolRoundTrip, ClientChallengeAccept)
+{
+    ClientMessage msg = ChallengeAcceptMsg{"abc234", "Bob"};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ChallengeAcceptMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->code, "abc234");
+    EXPECT_EQ(m->name, "Bob");
+}
+
+TEST(ProtocolRoundTrip, ClientChallengeCancel)
+{
+    ClientMessage msg = ChallengeCancelMsg{"ABC234"};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ChallengeCancelMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->code, "ABC234");
+}
+
+TEST(ProtocolRoundTrip, ServerChallengeCreated)
+{
+    ServerMessage msg = ChallengeCreatedMsg{"ABC234", "5+3", ""};
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ChallengeCreatedMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->code, "ABC234");
+    EXPECT_EQ(m->timeControl, "5+3");
+    EXPECT_EQ(m->variant, "");
+}
+
+TEST(ProtocolGarbage, ChallengeCreateBadColorFails)
+{
+    // Raw packet: tag 24 is ChallengeCreate; color rides as int32 and only
+    // 0/1/2 (White/Black/random) are seats.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(24)
+      << std::string("5+3") << std::string("")
+      << static_cast<int32_t>(3) << std::string("Alice");
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, ChallengeOversizedFieldsFail)
+{
+    ClientMessage badCode = ChallengeAcceptMsg{std::string(17, 'A'), "Bob"};
+    sf::Packet codePacket = freshPacket(serializeClient(badCode));
+    EXPECT_FALSE(deserializeClient(codePacket).has_value());
+
+    ClientMessage badName = ChallengeCreateMsg{"5+3", "", 0,
+                                               std::string(65, 'x')};
+    sf::Packet namePacket = freshPacket(serializeClient(badName));
+    EXPECT_FALSE(deserializeClient(namePacket).has_value());
+
+    ClientMessage badTerm = ChallengeCreateMsg{std::string(17, '1'), "", 0,
+                                               "Alice"};
+    sf::Packet termPacket = freshPacket(serializeClient(badTerm));
+    EXPECT_FALSE(deserializeClient(termPacket).has_value());
+}
+
 } // namespace
 } // namespace net
 } // namespace chess
