@@ -58,6 +58,7 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | Audit — round 9 | `v2.0.10` | Back-button routing, hub queue abandonment, selective connection pumps, browse-link cleanup |
 | Audit — round 10 | `v2.0.11` | Offer-prompt lifecycle, rematch handover over pushed screens, draw-offer responders |
 | Audit — round 11 | `v2.0.12` | Engine teardown/fd hygiene, connection socket teardown + off-thread DNS, GameScreen spectator/input fixes |
+| 18 — Challenges, lobbies & Swiss | `v2.1.0` | Play-a-friend invites, open-game browser, Swiss tournaments, TV |
 
 ---
 
@@ -907,6 +908,61 @@ fields survive as a collapsible drawer; suite green; protocol untouched
 - [x] **17.5 Final consistency + release pass**
   - [x] Full sweep: every screen paints from tokens (no stragglers flagged by a debug-only "token violation" overlay build flag); sounds/animation settings apply everywhere
   - [x] README screenshots + "inspired by chess.com" note + version-table close-out; tag v2.0.0
+
+---
+
+## Phase 18 — Challenges, lobbies & Swiss (`client/` + `server/` + `net/`) — planned (`v2.1.0`)
+
+**Goal:** close the "this isn't a real chess site yet" gap — play a specific
+friend, pick an opponent from a lobby, and run a proper Swiss event instead of
+only anonymous queues and arenas. Everything reuses the existing `Match` /
+`Matchmaker` / `Tournament` / spectate machinery; no rules-engine changes.
+
+**Exit version:** `v2.1.0` — private challenge, open-game browser and Swiss
+tournament work end-to-end; suite green; protocol append-only (no existing tag
+renumbered)
+
+- [x] **18.1 Private challenges ("Play a friend")**
+  - [x] Server `ChallengeRegistry` (`server/src/challenges.{h,cpp}`): 6-char codes (unambiguous alphabet), one live challenge per connection, 10-minute expiry, swept by the server pass; creator disconnect drops it
+  - [x] Protocol (append-only): client `ChallengeCreateMsg{tc, variant, color, name}` / `ChallengeAcceptMsg{code, name}` / `ChallengeCancelMsg{code}`; server `ChallengeCreatedMsg{code, tc, variant}`; refusals ride `ErrorMsg` ("Unknown or expired code", "That is your own challenge", "You already have a challenge"). Guest display names ride the payload (arena parity); there is no rated toggle — rated iff both connections are accounts, exactly like the queue
+  - [x] Accept calls `startMatch` with the challenge's TC/variant/color (creator picks color; random is a real option); both seats get the normal `WelcomeMsg`
+  - [x] Client `ChallengeScreen` from the hub's "Play a friend" card: TC + variant + color cyclers, "Create code" → code with Copy, "Join with code" field, waiting state with Cancel; Esc returns home
+  - Tests: protocol round-trip/garbage; `ChallengeRegistry` create/accept/cancel/expiry/one-per-connection; e2e create → accept → both `WelcomeMsg` with the chosen colors and TC
+
+- [ ] **18.2 Open-game lobby browser**
+  - [ ] Protocol: `LobbyRequestMsg{}` → `LobbyListMsg{waiting: [{name, rating, tc, variant}], games: [{white, black, tc, variant, watchers}]}`, answered in any Connected state, capped at 50 each
+  - [ ] Server snapshot of the matchmaker queue + live matches with present seats; names/ratings only (already public via the leaderboard)
+  - [ ] `PairWithMsg{name, tc, variant}`: directed pairing — the server re-verifies the target is still queued on those exact terms, then pairs; a stale click answers "That player is no longer waiting"
+  - [ ] Client `LobbyScreen`: waiting-players panel (click = pair) + live-games panel (click = `SpectateMsg`), 2 s refresh while open, stops polling on exit
+  - Tests: `LobbyListMsg` snapshot + caps; e2e directed pairing; stale-target refusal
+
+- [ ] **18.3 Swiss tournaments**
+  - [ ] Pure `server/src/swiss.{h,cpp}`: join window → N rounds → final table; `swissPair` (score groups, adjacent pairing, no repeat, odd = bye worth 1) as a pure testable function
+  - [ ] `TournamentJoinMsg` grows trailing `rounds` (0 = arena, 3/5/7 = Swiss); key `"swiss|tc|variant|rounds"`; join deadline `--swiss-join-ms` (default 30 s); a round advances only when every round game is finished
+  - [ ] Scoring W=1 / D=0.5 / L=0; standings by score, then wins, then name; **unrated** (arena parity)
+  - [ ] `TournamentLobbyScreen` gains a mode + rounds cycler and a "Round 2/5 - 1 game in progress" status; standings table reused unchanged
+  - Tests: `swissPair` (4/6/8 players, score groups, no rematch, bye), `SwissState` lifecycle, e2e 4-player/2-round event
+
+- [ ] **18.4 TV / auto-spectate**
+  - [ ] The empty `SpectateMsg` sentinel now picks the **highest-rated live match** (combined rating), not "first active"
+  - [ ] Spectator game-over gains "Next game" (re-sends the empty spectate) beside Leave; hub "Watch TV" card
+  - Tests: server selection prefers the higher-rated match; spectator next-game e2e
+
+- [ ] **18.5 Consistency + release pass**
+  - [ ] Hub cards (Play a friend / Lobby / TV) wired, tokens-only paint, no dead menu entries
+  - [ ] README + screenshots, `AGENTS.md` contract bullets, version-table row, `kAppVersion = "2.1.0"`
+  - Tests: full suite + zero-warning GCC/Clang
+
+**Deliberately out:** inviting an idle named player, correspondence chess, new
+variants, profiles/rating graphs, board editor, chat lobby. Those are separate
+phases.
+
+### Phase 18 contract rules (for AGENTS.md)
+
+- Challenges are code-only, one per connection, swept every pass; accept is just `startMatch` with the creator's color terms and the challenge's TC/variant. No rated toggle: rated iff both connections are accounts (queue parity, so the archive label stays honest).
+- Lobby snapshots are read-only and capped; a directed pair re-validates the target's queue entry at click time.
+- Swiss never rides the arena pass: a round advances only when all its games are finished; pairing is the pure `swissPair`.
+- TV is the empty spectate sentinel, now highest-rated; "Next game" re-sends it.
 
 ---
 

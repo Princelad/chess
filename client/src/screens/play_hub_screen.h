@@ -55,6 +55,7 @@ private:
     std::array<Button, QuickCount> quickBtns_;
     Button variantBtn_;
     Button arenaBtn_;
+    Button friendBtn_; // 18.1: private challenge ("play a friend")
     Button drawerBtn_; // connect drawer toggle
     Button sideBtn_;   // vs-computer side cycler (Play as White/Black)
     bool playBlack_ = false;

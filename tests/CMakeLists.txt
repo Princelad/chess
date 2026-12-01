@@ -39,6 +39,7 @@ if(BUILD_TESTING)
         net/protocol_test.cpp
         server/clock_test.cpp
         server/matchmaker_test.cpp
+        server/challenges_test.cpp
         server/match_test.cpp
         server/spectator_test.cpp
         server/bot_match_test.cpp
@@ -72,6 +73,7 @@ if(BUILD_TESTING)
         e2e/chess960_test.cpp
         e2e/arena_test.cpp
         e2e/spectator_test.cpp
+        e2e/challenge_test.cpp
         client/puzzle_test.cpp
         client/board_layout_test.cpp
         client/eval_harness_test.cpp

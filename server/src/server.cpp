@@ -21,6 +21,7 @@
 #include <chess/net/protocol.h>
 
 #include "client.h"
+#include "challenges.h"
 #include "log.h"
 #include "match.h"
 #include "matchmaker.h"
@@ -59,7 +60,8 @@ using MatchVec = std::vector<std::unique_ptr<Match>>;
 
 static ClientVec::iterator disconnectClient(
     ClientVec::iterator it, ClientVec& clients,
-    sf::SocketSelector& selector, Matchmaker& matchmaker)
+    sf::SocketSelector& selector, Matchmaker& matchmaker,
+    ChallengeRegistry& challenges)
 {
     Client& client = **it;
     if (!client.isBot) {
@@ -78,7 +80,43 @@ static ClientVec::iterator disconnectClient(
     // next move carries the shrunk count to everyone else.
     if (client.spectating)
         client.spectating->removeSpectator(client);
+    // A dropped challenge dies with its creator (18.1).
+    challenges.removeFor(client);
     return clients.erase(it);
+}
+
+// Guest display-name resolution shared by the seat-acquisition payloads
+// (JoinMsg, TournamentJoinMsg, challenge create/accept): accounts keep the
+// login name, guests get the JoinMsg validation. Sends the refusal itself.
+static bool resolveGuestName(Client& client, chess::db::PlayerStore* players,
+                             const std::string& name)
+{
+    if (client.playerId.has_value())
+        return true;
+    if (name.empty()) {
+        sendTo(client, chess::net::ErrorMsg{"Name required"});
+        return false;
+    }
+    if (name.size() > MaxNameLength) {
+        sendTo(client, chess::net::ErrorMsg{"Name too long"});
+        return false;
+    }
+    if (!chess::db::validAccountName(name)) {
+        sendTo(client, chess::net::ErrorMsg{
+            "Name contains invalid characters"});
+        return false;
+    }
+    if (players != nullptr) {
+        auto account = players->byName(name);
+        if (account.has_value()) {
+            sendTo(client, chess::net::ErrorMsg{
+                "Name '" + account->name + "' belongs to an account - "
+                "log in with its password or pick another name"});
+            return false;
+        }
+    }
+    client.name = name;
+    return true;
 }
 
 // GameResult name for logs (chess::net's own strings live in its
@@ -493,6 +531,9 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
     ClientVec clients;
     MatchVec matches;
     Matchmaker matchmaker;
+    // Private challenges (18.1): one live "play a friend" code per
+    // connection, swept by the pass below.
+    ChallengeRegistry challenges;
     std::size_t botNameCounter = 0;
 
     // Arenas (12.3): one running tournament per (timeControl, variant)
@@ -736,6 +777,15 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         return rawMatch;
     };
 
+    // A challenge verb (18.1) takes the connection out of the matchmaking
+    // queue, exactly like an arena join: one pairing intent at a time.
+    auto leaveQueue = [&](Client& client) {
+        if (client.state == ClientState::Queued) {
+            matchmaker.remove(client);
+            client.state = ClientState::Connected;
+        }
+    };
+
     while (!shutdownFlag.load(std::memory_order_relaxed)) {
         bool hasThinkingBot = false;
         bool hasRunningClock = false;
@@ -794,6 +844,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             }
             it = matches.erase(it);
         }
+
+        // Private challenges (18.1) expire ten minutes after creation;
+        // sweeping on every pass keeps a stale code unreachable even if
+        // nobody asks for it.
+        challenges.sweep(nowMs);
 
         auto botIt = clients.begin();
         while (botIt != clients.end()) {
@@ -953,7 +1008,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
 
                     if (packet.getDataSize() > MaxPacketSize) {
                         LOG_WARN("Packet too large (" + std::to_string(packet.getDataSize()) + " bytes), disconnecting");
-                        it = disconnectClient(it, clients, selector, matchmaker);
+                        it = disconnectClient(it, clients, selector, matchmaker, challenges);
                         continue;
                     }
 
@@ -1069,31 +1124,9 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             // Guests carry their name in the payload (same
                             // validation as JoinMsg); accounts keep the
                             // login name and must not be overridable.
-                            std::string playerName;
-                            bool nameOk = false;
-                            if (client.playerId.has_value()) {
-                                playerName = client.name;
-                                nameOk = true;
-                            } else if (arenaJoin->name.empty()) {
-                                sendTo(client, chess::net::ErrorMsg{"Name required"});
-                            } else if (arenaJoin->name.size() > MaxNameLength) {
-                                sendTo(client, chess::net::ErrorMsg{"Name too long"});
-                            } else if (!chess::db::validAccountName(arenaJoin->name)) {
-                                // Audit 3.6: the account charset rules
-                                // apply to guest payload names too.
-                                sendTo(client, chess::net::ErrorMsg{
-                                    "Name contains invalid characters"});
-                            } else if (players != nullptr
-                                       && players->byName(arenaJoin->name).has_value()) {
-                                sendTo(client, chess::net::ErrorMsg{
-                                    "Name '" + arenaJoin->name + "' belongs to an account - "
-                                    "log in with its password or pick another name"});
-                            } else {
-                                playerName = arenaJoin->name;
-                                nameOk = true;
-                            }
-                            if (!nameOk)
+                            if (!resolveGuestName(client, players, arenaJoin->name))
                                 return;
+                            const std::string playerName = client.name;
 
                             // On the way out of the matchmaking queue (if
                             // any): the arena owns this connection now.
@@ -1219,6 +1252,112 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 client.spectating = nullptr;
                             }
                         }
+                        else if (auto* create = std::get_if<
+                                     chess::net::ChallengeCreateMsg>(&*msg)) {
+                            // Play a friend (18.1): answered before the
+                            // state switch so a queued connection can
+                            // switch intent without a round trip. IIFE as
+                            // everywhere in this loop (audit 1.2).
+                            [&] {
+                            if (client.state == ClientState::InMatch
+                                || client.state == ClientState::GameOver) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Finish the game first"});
+                                return;
+                            }
+                            if (!resolveGuestName(client, players, create->name))
+                                return;
+                            leaveQueue(client);
+                            unbindSpectator(client);
+                            auto challenge = challenges.create(
+                                client,
+                                canonicalTimeControl(create->timeControl),
+                                chess::net::sanitizeVariant(create->variant),
+                                static_cast<chess::Color>(create->color),
+                                nowMs);
+                            if (!challenge.has_value()) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "You already have a challenge"});
+                                return;
+                            }
+                            sendTo(client, chess::net::ChallengeCreatedMsg{
+                                challenge->code, challenge->timeControl,
+                                challenge->variant});
+                            LOG_INFO("Challenge created: " + challenge->code
+                                + " by " + client.name);
+                            }();
+                        }
+                        else if (auto* accept = std::get_if<
+                                     chess::net::ChallengeAcceptMsg>(&*msg)) {
+                            [&] {
+                            if (client.state == ClientState::InMatch
+                                || client.state == ClientState::GameOver) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Finish the game first"});
+                                return;
+                            }
+                            auto* challenge =
+                                challenges.find(accept->code, nowMs);
+                            // A creator who got seated elsewhere (queue,
+                            // arena) no longer has a live code.
+                            if (challenge != nullptr
+                                && challenge->owner->state != ClientState::Connected
+                                && challenge->owner->state != ClientState::Queued) {
+                                challenges.remove(challenge->code);
+                                challenge = nullptr;
+                            }
+                            if (challenge == nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Unknown or expired code"});
+                                return;
+                            }
+                            if (challenge->owner == &client) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "That is your own challenge"});
+                                return;
+                            }
+                            if (!resolveGuestName(client, players, accept->name))
+                                return;
+
+                            Client& creator = *challenge->owner;
+                            const std::string timeControl = challenge->timeControl;
+                            const std::string variant = challenge->variant;
+                            const chess::Color color = challenge->color;
+                            challenges.remove(challenge->code);
+                            // The acceptor's own code dies too: they are
+                            // seated now and could never cancel it.
+                            challenges.removeFor(client);
+                            leaveQueue(creator);
+                            leaveQueue(client);
+                            unbindSpectator(creator);
+                            unbindSpectator(client);
+                            // startMatch reads the pairing terms off the
+                            // seats (same stamping discipline as arena
+                            // joins).
+                            creator.timeControl = timeControl;
+                            creator.variant = variant;
+                            client.timeControl = timeControl;
+                            client.variant = variant;
+                            // The creator picked a seat; White is always
+                            // startMatch's first argument.
+                            if (color == chess::Color::White)
+                                startMatch(creator, client, false);
+                            else
+                                startMatch(client, creator, false);
+                            LOG_INFO("Challenge accepted: " + creator.name
+                                + " vs " + client.name);
+                            }();
+                        }
+                        else if (auto* cancel = std::get_if<
+                                     chess::net::ChallengeCancelMsg>(&*msg)) {
+                            // Silent by design: the client clears its own
+                            // waiting state. Only the owner's code goes.
+                            auto* challenge =
+                                challenges.find(cancel->code, nowMs);
+                            if (challenge != nullptr
+                                && challenge->owner == &client)
+                                challenges.remove(challenge->code);
+                        }
                         else if (std::get_if<chess::net::PingMsg>(&*msg)) {
                             // Keepalive pings are answered for EVERY
                             // connection state here — the client
@@ -1262,41 +1401,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 // this scope, so a break starves every client
                                 // after this one for the whole pass.
                                 [&] {
-                                if (!client.playerId.has_value()) {
-                                    // Guest join: name comes from the payload.
-                                    if (join->name.empty()) {
-                                        sendTo(client, chess::net::ErrorMsg{"Name required"});
-                                        return;
-                                    }
-                                    if (join->name.size() > MaxNameLength) {
-                                        sendTo(client, chess::net::ErrorMsg{"Name too long"});
-                                        return;
-                                    }
-                                    // Audit 3.6: guests get the account
-                                    // charset rules — a control byte or a
-                                    // newline used to reach PGN export
-                                    // headers, chat lines and archive rows
-                                    // verbatim (accounts could never).
-                                    if (!chess::db::validAccountName(join->name)) {
-                                        sendTo(client, chess::net::ErrorMsg{
-                                            "Name contains invalid characters"});
-                                        return;
-                                    }
-                                    // An account is gated by its password, but a
-                                    // guest name matching one would still put
-                                    // impostor chat and archive rows beside that
-                                    // player's real rating — reject it.
-                                    if (players != nullptr) {
-                                        auto account = players->byName(join->name);
-                                        if (account.has_value()) {
-                                            sendTo(client, chess::net::ErrorMsg{
-                                                "Name '" + account->name + "' belongs to an account - "
-                                                "log in with its password or pick another name"});
-                                            return;
-                                        }
-                                    }
-                                    client.name = join->name;
-                                }
+                                if (!resolveGuestName(client, players, join->name))
+                                    return;
                                 // Authenticated clients keep the (canonical)
                                 // account name set during LoginMsg; allowing
                                 // re-joining after a finished game.
@@ -1362,12 +1468,12 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                         LOG_WARN("Failed to deserialize message (bad " + std::to_string(client.badMessages) + "/" + std::to_string(MaxBadMessages) + ")");
                         if (client.badMessages >= MaxBadMessages) {
                             LOG_WARN("Too many bad messages, disconnecting");
-                            it = disconnectClient(it, clients, selector, matchmaker);
+                            it = disconnectClient(it, clients, selector, matchmaker, challenges);
                             continue;
                         }
                     }
                 } else {
-                    it = disconnectClient(it, clients, selector, matchmaker);
+                    it = disconnectClient(it, clients, selector, matchmaker, challenges);
                     continue;
                 }
             }
@@ -1441,7 +1547,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                 auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - client.lastActivity).count();
                 if (elapsed > config.timeout) {
                     LOG_INFO("Client idle timeout (" + std::to_string(elapsed) + "s), disconnecting");
-                    it = disconnectClient(it, clients, selector, matchmaker);
+                    it = disconnectClient(it, clients, selector, matchmaker, challenges);
                     continue;
                 }
                 ++it;
