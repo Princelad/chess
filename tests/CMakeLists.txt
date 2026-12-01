@@ -73,6 +73,7 @@ if(BUILD_TESTING)
         e2e/chess960_test.cpp
         e2e/arena_test.cpp
         e2e/spectator_test.cpp
+        e2e/challenge_test.cpp
         client/puzzle_test.cpp
         client/board_layout_test.cpp
         client/eval_harness_test.cpp
