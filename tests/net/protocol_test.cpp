@@ -1748,6 +1748,101 @@ TEST(ProtocolGarbage, ChallengeOversizedFieldsFail)
     EXPECT_FALSE(deserializeClient(termPacket).has_value());
 }
 
+// ── Open-game lobby (18.2) ──────────────────────────────────────────────────
+
+TEST(ProtocolRoundTrip, ClientLobbyRequest)
+{
+    ClientMessage msg = LobbyRequestMsg{};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_NE(std::get_if<LobbyRequestMsg>(&*result), nullptr);
+}
+
+TEST(ProtocolRoundTrip, ClientPairWith)
+{
+    ClientMessage msg = PairWithMsg{"Waiter", "5+3", "chess960", "Clicker"};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<PairWithMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->opponent, "Waiter");
+    EXPECT_EQ(m->timeControl, "5+3");
+    EXPECT_EQ(m->variant, "chess960");
+    EXPECT_EQ(m->name, "Clicker");
+}
+
+TEST(ProtocolRoundTrip, ServerLobbyList)
+{
+    LobbyListMsg msg;
+    msg.waiting.push_back(LobbyPlayerMsg{"Ada", 1720.5, "3+2", ""});
+    msg.games.push_back(LobbyGameMsg{"A", "B", "1+0", "chess960", 2});
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<LobbyListMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    ASSERT_EQ(m->waiting.size(), 1u);
+    EXPECT_EQ(m->waiting[0].name, "Ada");
+    EXPECT_DOUBLE_EQ(m->waiting[0].rating, 1720.5);
+    EXPECT_EQ(m->waiting[0].timeControl, "3+2");
+    ASSERT_EQ(m->games.size(), 1u);
+    EXPECT_EQ(m->games[0].whiteName, "A");
+    EXPECT_EQ(m->games[0].blackName, "B");
+    EXPECT_EQ(m->games[0].variant, "chess960");
+    EXPECT_EQ(m->games[0].spectators, 2);
+}
+
+TEST(ProtocolGarbage, ClientPairWithEmptyOpponent)
+{
+    // Tag 28 is PairWith; the target is required (the snapshot always names one).
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(28)
+      << std::string() << std::string() << std::string() << std::string("X");
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, ClientPairWithOversizedTarget)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(28)
+      << std::string(65, 'a') << std::string() << std::string()
+      << std::string("X");
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerLobbyListTooManyRows)
+{
+    // Tag 25 is LobbyList; a declared count past the cap is refused before
+    // any row is allocated.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(25)
+      << static_cast<int32_t>(51);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerLobbyListNegativeRating)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(25)
+      << static_cast<int32_t>(1)
+      << std::string("Ada") << -1.0 << std::string("3+2") << std::string()
+      << static_cast<int32_t>(0);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerLobbyListNegativeWatchers)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(25)
+      << static_cast<int32_t>(0)
+      << static_cast<int32_t>(1)
+      << std::string("A") << std::string("B")
+      << std::string("1+0") << std::string() << static_cast<int32_t>(-1);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
 } // namespace
 } // namespace net
 } // namespace chess

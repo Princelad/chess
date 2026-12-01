@@ -199,6 +199,23 @@ struct ChallengeCancelMsg {
     std::string code;
 };
 
+// ── Open-game lobby (18.2) ──────────────────────────────────────────────────
+
+// Ask for a read-only snapshot of the queue and the live games. Answered in
+// any connection state (archive/leaderboard parity).
+struct LobbyRequestMsg {
+};
+
+// Directed pairing: play the named queued player on the exact terms the
+// clicked row showed. A stale row (left the queue, re-queued elsewhere) is
+// refused server-side. `name` is the guest display name (accounts ignore it).
+struct PairWithMsg {
+    std::string opponent;
+    std::string timeControl;
+    std::string variant;
+    std::string name;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -226,7 +243,9 @@ using ClientMessage = std::variant<
     SpectateStopMsg,
     ChallengeCreateMsg,
     ChallengeAcceptMsg,
-    ChallengeCancelMsg
+    ChallengeCancelMsg,
+    LobbyRequestMsg,
+    PairWithMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -463,6 +482,31 @@ struct ChallengeCreatedMsg {
     std::string variant;
 };
 
+// One waiting player: the display name, their per-class rating for the row's
+// time control (11.1b; guests read 1500), and the terms they queued on.
+struct LobbyPlayerMsg {
+    std::string name;
+    double rating = 1500.0;
+    std::string timeControl;
+    std::string variant;
+};
+
+// One live game: both seat names (empty when the seat is away), the terms
+// the match was built with, and the current watcher count.
+struct LobbyGameMsg {
+    std::string whiteName;
+    std::string blackName;
+    std::string timeControl;
+    std::string variant;
+    std::int32_t spectators = 0;
+};
+
+// A lobby snapshot, each list capped at net::MaxLobbyRows.
+struct LobbyListMsg {
+    std::vector<LobbyPlayerMsg> waiting;
+    std::vector<LobbyGameMsg> games;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -488,7 +532,8 @@ using ServerMessage = std::variant<
     ServerRematchDeclineMsg,
     TournamentStateMsg,
     SpectateStateMsg,
-    ChallengeCreatedMsg
+    ChallengeCreatedMsg,
+    LobbyListMsg
 >;
 
 } // namespace net

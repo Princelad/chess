@@ -19,6 +19,10 @@ constexpr uint8_t ProtocolVersion = 2;
 // game as a draw), so a genuine reply can never trip the wire guard.
 constexpr int32_t MaxResumeMoves = 512;
 
+// The lobby snapshot's per-list row cap (18.2): the wire refuses a count past
+// this and the server stops building a list at the same maximum.
+constexpr int32_t MaxLobbyRows = 50;
+
 // ── Serialization ───────────────────────────────────────────────────────────
 
 bool serialize(sf::Packet& packet, const ClientMessage& msg);
