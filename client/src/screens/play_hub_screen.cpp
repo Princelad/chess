@@ -124,14 +124,14 @@ PlayHubScreen::PlayHubScreen(App& app)
     layoutPersonaRows();
 
     // Tool cards (rows of two): Daily / Puzzle Rush, Puzzles / Settings,
-    // Archive / Leaderboard, Watch.
+    // Archive / Leaderboard, Watch / Lobby.
     const char* toolLabels[ToolCount] = {
         "Daily puzzle", "Puzzle Rush", "Puzzles",
-        "Archive", "Leaderboard", "Settings", "Watch"};
+        "Archive", "Leaderboard", "Settings", "Watch", "Lobby"};
     const ui::ButtonStyle toolStyles[ToolCount] = {
         ui::buttonInfo(), ui::buttonAmber(), ui::buttonPlain(),
         ui::buttonBlue(), ui::buttonMint(), ui::buttonSlate(),
-        ui::buttonSlate()};
+        ui::buttonSlate(), ui::buttonSlate()};
     for (int i = 0; i < ToolCount; ++i) {
         toolBtns_[i].setLabel(toolLabels[i]);
         toolBtns_[i].setStyle(toolStyles[i]);
@@ -164,6 +164,8 @@ PlayHubScreen::PlayHubScreen(App& app)
     // Watch (12.4): the drawer connects and hands over to the spectator
     // game view (the name field doubles as the follow target).
     toolBtns_[6].setOnClick([this] { quickBrowse(BrowseTarget::Watch); });
+    // Lobby (18.2): the open-game browser.
+    toolBtns_[7].setOnClick([this] { quickBrowse(BrowseTarget::Lobby); });
 }
 
 void PlayHubScreen::layoutPersonaRows()
