@@ -39,6 +39,7 @@ if(BUILD_TESTING)
         net/protocol_test.cpp
         server/clock_test.cpp
         server/matchmaker_test.cpp
+        server/challenges_test.cpp
         server/match_test.cpp
         server/spectator_test.cpp
         server/bot_match_test.cpp
