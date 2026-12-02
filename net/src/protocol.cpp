@@ -245,7 +245,8 @@ bool writeClient(sf::Packet& packet, RematchDeclineMsg)
 bool writeClient(sf::Packet& packet, const TournamentJoinMsg& msg)
 {
     packet << static_cast<uint8_t>(ClientMsgType::TournamentJoin)
-           << msg.name << msg.timeControl << msg.variant;
+           << msg.name << msg.timeControl << msg.variant
+           << static_cast<int32_t>(msg.rounds);
     return static_cast<bool>(packet);
 }
 
@@ -516,6 +517,8 @@ bool writeServer(sf::Packet& packet, const TournamentStateMsg& msg)
            << static_cast<int32_t>(msg.rows.size());
     for (const auto& row : msg.rows)
         if (!writeArenaRow(packet, row)) return false;
+    packet << static_cast<int32_t>(msg.mode)
+           << static_cast<int32_t>(msg.round);
     return static_cast<bool>(packet);
 }
 
@@ -798,8 +801,11 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
             return RematchDeclineMsg{};
         case ClientMsgType::TournamentJoin: {
             TournamentJoinMsg msg;
-            packet >> msg.name >> msg.timeControl >> msg.variant;
+            int32_t rounds = 0;
+            packet >> msg.name >> msg.timeControl >> msg.variant >> rounds;
             if (!static_cast<bool>(packet)) return std::nullopt;
+            if (rounds < 0 || rounds > 7) return std::nullopt;
+            msg.rounds = rounds;
             return msg;
         }
         case ClientMsgType::TournamentLeave:
@@ -1095,6 +1101,14 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                 if (!readFlag(packet, row.playing)) return std::nullopt;
                 msg.rows.push_back(std::move(row));
             }
+            int32_t mode = 0, round = 0;
+            packet >> mode >> round;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (mode < 0 || mode > 1) return std::nullopt;
+            if (round < 0 || (roundsTarget > 0 && round > roundsTarget))
+                return std::nullopt;
+            msg.mode = mode;
+            msg.round = round;
             return msg;
         }
         case ServerMsgType::SpectateState: {
