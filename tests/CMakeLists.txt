@@ -44,6 +44,7 @@ if(BUILD_TESTING)
         server/spectator_test.cpp
         server/bot_match_test.cpp
         server/tournament_test.cpp
+        server/swiss_test.cpp
         client/connection_test.cpp
         client/move_navigator_test.cpp
         client/board_interaction_test.cpp
