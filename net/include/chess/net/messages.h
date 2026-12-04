@@ -137,16 +137,19 @@ struct RematchRequestMsg {};
 struct RematchAcceptMsg {};
 struct RematchDeclineMsg {};
 
-// Arena (12.3): join the tournament lobby for one (timeControl, variant)
-// combination. The name rides along only for guest connections (the same
-// validation JoinMsg applies server-side); logged-in players leave it
-// empty — the server keeps the account name. Joining an arena already
-// joined by this connection is an idempotent re-affirmation; joining a
-// different arena silently moves this connection over.
+// Arena (12.3) / Swiss (18.3): join the tournament lobby for one
+// (timeControl, variant) combination. The name rides along only for guest
+// connections (the same validation JoinMsg applies server-side); logged-in
+// players leave it empty — the server keeps the account name. Joining an
+// event already joined by this connection is an idempotent re-affirmation;
+// joining a different event silently moves this connection over.
+// `rounds` 0 = arena; 3/5/7 = Swiss with that many rounds (anything else is
+// treated as arena). Appended last: legacy packets fail deserialization.
 struct TournamentJoinMsg {
     std::string name;
     std::string timeControl;
     std::string variant;
+    int rounds = 0;
 };
 
 // Stop pairing me in the arena: the row (and its scores) drops and no
@@ -269,8 +272,11 @@ struct WelcomeMsg {
     // Arena game (12.3): the pairing came from a tournament lobby rather
     // than the matchmaking queue. Arena games never rate; the client's
     // game-over screen swaps its rematch controls for "return to arena".
-    // Trailing appended — legacy-shaped packets fail to deserialize.
+    // `rounds` distinguishes the formats on the return path: 0 = arena,
+    // N = a Swiss event of N rounds. Trailing appended — legacy-shaped
+    // packets fail to deserialize.
     bool arena = false;
+    int rounds = 0;
 };
 
 struct OpponentJoinedMsg {
@@ -428,10 +434,12 @@ struct ServerRematchDeclineMsg {
 
 // ── Arena (12.3) ────────────────────────────────────────────────────────────
 
-// One row of the arena standings. Points run W=2 / D=1 / L=0; rows are
-// ordered points-DESC, then name ASC (server-side sort, deterministic).
-// `self` marks the recipient's own row; `playing` marks a row whose player
-// is seated in a live game right now.
+// One row of an arena/Swiss standings table. Arena points run W=2 / D=1 / L=0;
+// Swiss rows carry the same encoding (half-points, bye = 2) and the client
+// halves them when mode is Swiss. Rows are ordered points-DESC, then name
+// ASC (server-side sort, deterministic). `self` marks the recipient's own
+// row; `playing` marks a row whose player is seated in a live game right
+// now.
 struct TournamentRowMsg {
     std::string name;
     int points = 0;
@@ -442,14 +450,18 @@ struct TournamentRowMsg {
     bool playing = false;
 };
 
-// Full standings snapshot: broadcast to every arena member after joins,
-// leaves and finished games, and answered single-copy to
-// TournamentStandingsRequestMsg. phase: 0 = running, 1 = final (the fixed
-// rounds-per-player quota is met; the lobby shows the end table).
+// Full standings snapshot: broadcast to every arena/Swiss member after
+// joins, leaves and finished games, and answered single-copy to
+// TournamentStandingsRequestMsg. phase: 0 = running, 1 = final.
+// mode 0 = arena (W=2/D=1, fixed quota), 1 = Swiss (points are half-points:
+// halve them for display; `round` is 0 during the join window, else 1..N).
+// roundsTarget is the arena quota or the Swiss round count.
 struct TournamentStateMsg {
     int phase = 0;
     int roundsTarget = 0;
     std::vector<TournamentRowMsg> rows;
+    int mode = 0;
+    int round = 0;
 };
 
 // ── Spectators (12.4) ───────────────────────────────────────────────────────

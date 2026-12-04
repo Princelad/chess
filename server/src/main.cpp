@@ -22,6 +22,8 @@ static void printUsage(const char* prog)
               "                    default: 30000)\n"
               "  --arena-rounds <N> Games per entrant before the arena ends\n"
               "                    (12.3, default: 3)\n"
+              "  --swiss-join-ms <ms> Swiss join window before round 1 (18.3,\n"
+              "                    default: 30000)\n"
               "  --bot-personas <spec> Persona presets for spawned bots (17.3):\n"
               "                    Name=depth:movetime[:skill], comma-separated\n"
               "                    (e.g. \"Sable=4:500:6,Oracle=0:2000\"; bots\n"
@@ -77,6 +79,12 @@ int main(int argc, char* argv[])
             config.arenaRounds = std::atoi(argv[++i]);
             if (config.arenaRounds < 1) {
                 LOG_ERROR("Arena rounds must be at least 1");
+                return 1;
+            }
+        } else if (arg == "--swiss-join-ms" && i + 1 < argc) {
+            config.swissJoinMs = std::atoll(argv[++i]);
+            if (config.swissJoinMs < 0) {
+                LOG_ERROR("Swiss join window must be non-negative");
                 return 1;
             }
         } else if (arg == "--bots") {

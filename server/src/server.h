@@ -29,6 +29,9 @@ struct ServerConfig {
     // Arena (12.3): fixed rounds per entrant; the arena ends once every
     // member has played this many games, then broadcasts the final table.
     int arenaRounds = 3;
+    // Swiss (18.3): how long a fresh event stays open for joins before its
+    // first round is paired. Tests shorten it; production default is 30 s.
+    long long swissJoinMs = 30000;
     // 17.3 persona bots: the spawned bots cycle through this cast
     // (--bot-personas "Sable=4:500:6,Oracle=0:2000"; empty = the flat
     // Bot-N naming at config.botDepth as before).

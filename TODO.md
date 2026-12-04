@@ -929,18 +929,18 @@ renumbered)
   - [x] Client `ChallengeScreen` from the hub's "Play a friend" card: TC + variant + color cyclers, "Create code" → code with Copy, "Join with code" field, waiting state with Cancel; Esc returns home
   - Tests: protocol round-trip/garbage; `ChallengeRegistry` create/accept/cancel/expiry/one-per-connection; e2e create → accept → both `WelcomeMsg` with the chosen colors and TC
 
-- [ ] **18.2 Open-game lobby browser**
+- [x] **18.2 Open-game lobby browser**
   - [x] Protocol: `LobbyRequestMsg{}` -> `LobbyListMsg{waiting: [{name, rating, tc, variant}], games: [{white, black, tc, variant, watchers}]}`, answered in any connection state, capped at 50 each (`net::MaxLobbyRows`)
   - [x] Server snapshot of the matchmaker queue + live matches with a present seat; names/ratings only (already public via the leaderboard). Waiting ratings are the 11.1b per-class figure for the row's TC (guests read 1500)
   - [x] `PairWithMsg{opponent, tc, variant, name}` (trailing guest display name; accounts ignore it): directed pairing — the server re-verifies the target is still queued on those exact terms, then pairs; a stale click answers "That player is no longer waiting"
   - [x] Client `LobbyScreen`: waiting-players panel (click = pair) + live-games panel (click = `SpectateMsg`), 2 s refresh while open, stops polling on exit
   - [x] Tests: `LobbyListMsg` snapshot + caps; e2e directed pairing; stale-target refusal
 
-- [ ] **18.3 Swiss tournaments**
-  - [ ] Pure `server/src/swiss.{h,cpp}`: join window → N rounds → final table; `swissPair` (score groups, adjacent pairing, no repeat, odd = bye worth 1) as a pure testable function
-  - [ ] `TournamentJoinMsg` grows trailing `rounds` (0 = arena, 3/5/7 = Swiss); key `"swiss|tc|variant|rounds"`; join deadline `--swiss-join-ms` (default 30 s); a round advances only when every round game is finished
-  - [ ] Scoring W=1 / D=0.5 / L=0; standings by score, then wins, then name; **unrated** (arena parity)
-  - [ ] `TournamentLobbyScreen` gains a mode + rounds cycler and a "Round 2/5 - 1 game in progress" status; standings table reused unchanged
+- [x] **18.3 Swiss tournaments**
+  - [x] Pure `server/src/swiss.{h,cpp}`: join window → N rounds → final table; `swissPair` (score groups, adjacent pairing, no repeat, odd = bye worth 1) as a pure testable function
+  - [x] `TournamentJoinMsg` grows trailing `rounds` (0 = arena, 3/5/7 = Swiss); key `"swiss|tc|variant|rounds"`; join deadline `--swiss-join-ms` (default 30 s); a round advances only when every round game is finished
+  - [x] Scoring W=1 / D=0.5 / L=0; standings by score, then wins, then name; **unrated** (arena parity)
+  - [x] `TournamentLobbyScreen` gains a mode + rounds cycler and a "Round 2/5 - 1 game in progress" status; standings table reused unchanged
   - Tests: `swissPair` (4/6/8 players, score groups, no rematch, bye), `SwissState` lifecycle, e2e 4-player/2-round event
 
 - [ ] **18.4 TV / auto-spectate**

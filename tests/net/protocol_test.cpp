@@ -462,6 +462,29 @@ TEST(ProtocolRoundTrip, ServerWelcomeCarriesVariantAndStartFen)
               "bqnb1rkr/pppppppp/8/8/8/8/PPPPPPPP/BQNB1RKR w KQkq - 0 1");
 }
 
+TEST(ProtocolRoundTrip, ServerWelcomeCarriesSwissRounds)
+{
+    ServerMessage msg = WelcomeMsg{Color::Black, "Bob", 1500.0, 350.0, false,
+                                   "", "", "", "", true, 5};
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<WelcomeMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_TRUE(m->arena);
+    EXPECT_EQ(m->rounds, 5);
+}
+
+TEST(ProtocolGarbage, ServerWelcomeRoundOutOfRangeFails)
+{
+    for (int rounds : {-1, 8}) {
+        ServerMessage msg = WelcomeMsg{Color::White, "Bob", 1500.0, 350.0,
+                                       false, "", "", "", "", true, rounds};
+        sf::Packet p = freshPacket(serializeServer(msg));
+        EXPECT_FALSE(deserializeServer(p).has_value()) << rounds;
+    }
+}
+
 TEST(ProtocolGarbage, ClientJoinLegacyShapeFails)
 {
     // Append-only v2: a pre-12.1 Join packet (no variant field) must fail
@@ -1364,7 +1387,7 @@ TEST(ProtocolDebug, ServerContainsTypeName)
 
 TEST(ProtocolRoundTrip, ClientTournamentJoin)
 {
-    ClientMessage msg = TournamentJoinMsg{"Alice", "5+3", "chess960"};
+    ClientMessage msg = TournamentJoinMsg{"Alice", "5+3", "chess960", 5};
     sf::Packet p = freshPacket(serializeClient(msg));
     auto result = deserializeClient(p);
     ASSERT_TRUE(result.has_value());
@@ -1373,6 +1396,16 @@ TEST(ProtocolRoundTrip, ClientTournamentJoin)
     EXPECT_EQ(m->name, "Alice");
     EXPECT_EQ(m->timeControl, "5+3");
     EXPECT_EQ(m->variant, "chess960");
+    EXPECT_EQ(m->rounds, 5);
+}
+
+TEST(ProtocolGarbage, TournamentJoinRoundOutOfRangeFails)
+{
+    for (int rounds : {-1, 8}) {
+        sf::Packet p = freshPacket(serializeClient(
+            ClientMessage{TournamentJoinMsg{"Alice", "5+3", "", rounds}}));
+        EXPECT_FALSE(deserializeClient(p).has_value()) << rounds;
+    }
 }
 
 TEST(ProtocolRoundTrip, ClientTournamentLeave)
@@ -1398,7 +1431,8 @@ TEST(ProtocolRoundTrip, ServerTournamentState)
     ServerMessage msg = TournamentStateMsg{
         0, 3,
         {TournamentRowMsg{"Alice", 4, 2, 0, 0, true, false},
-         TournamentRowMsg{"Bob", 1, 0, 1, 1, false, true}}};
+         TournamentRowMsg{"Bob", 1, 0, 1, 1, false, true}},
+        1, 2};
     sf::Packet p = freshPacket(serializeServer(msg));
     auto result = deserializeServer(p);
     ASSERT_TRUE(result.has_value());
@@ -1406,6 +1440,8 @@ TEST(ProtocolRoundTrip, ServerTournamentState)
     ASSERT_NE(m, nullptr);
     EXPECT_EQ(m->phase, 0);
     EXPECT_EQ(m->roundsTarget, 3);
+    EXPECT_EQ(m->mode, 1);
+    EXPECT_EQ(m->round, 2);
     ASSERT_EQ(m->rows.size(), 2u);
     EXPECT_EQ(m->rows[0].name, "Alice");
     EXPECT_EQ(m->rows[0].points, 4);
@@ -1414,6 +1450,24 @@ TEST(ProtocolRoundTrip, ServerTournamentState)
     EXPECT_EQ(m->rows[1].name, "Bob");
     EXPECT_EQ(m->rows[1].draws, 1);
     EXPECT_EQ(m->rows[1].playing, true);
+}
+
+TEST(ProtocolGarbage, TournamentStateModeAndRoundOutOfRangeFail)
+{
+    const auto state = [](int mode, int round) {
+        return TournamentStateMsg{
+            0, 3, {TournamentRowMsg{"Alice", 0, 0, 0, 0, false, false}},
+            mode, round};
+    };
+    for (const auto& msg : {state(2, 0), state(-1, 0), state(0, -1),
+                            state(0, 4)}) {
+        sf::Packet p = freshPacket(serializeServer(ServerMessage{msg}));
+        EXPECT_FALSE(deserializeServer(p).has_value());
+    }
+    // round 0 is legal while a Swiss join window is open.
+    sf::Packet p =
+        freshPacket(serializeServer(ServerMessage{state(1, 0)}));
+    EXPECT_TRUE(deserializeServer(p).has_value());
 }
 
 TEST(ProtocolGarbage, TournamentStatePhaseOutOfRangeFails)

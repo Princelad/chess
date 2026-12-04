@@ -44,6 +44,7 @@ if(BUILD_TESTING)
         server/spectator_test.cpp
         server/bot_match_test.cpp
         server/tournament_test.cpp
+        server/swiss_test.cpp
         client/connection_test.cpp
         client/move_navigator_test.cpp
         client/board_interaction_test.cpp
@@ -75,6 +76,7 @@ if(BUILD_TESTING)
         e2e/spectator_test.cpp
         e2e/challenge_test.cpp
         e2e/lobby_test.cpp
+        e2e/swiss_test.cpp
         client/puzzle_test.cpp
         client/board_layout_test.cpp
         client/eval_harness_test.cpp
