@@ -89,6 +89,9 @@ private:
     // sync and leave the watch again. Input stays board-read-only.
     void applySpectateState(const chess::net::SpectateStateMsg& msg);
     void leaveWatch();
+    // 18.4 TV: after the watched game ends, re-send the empty spectate
+    // sentinel so the stands hop to the next highest-rated live game.
+    void watchNextGame();
 
     // Reconnect & resume (11.2): automatic token-based rejoin after a
     // mid-game connection loss, with the game-over screen as the fallback.
@@ -138,7 +141,7 @@ private:
     bool rated_ = false;
     // Spectator view (12.4): when true the screen owns no seat — input is
     // read-only over the board, the leave button swaps in for the action
-    // buttons, and the game-over switch returns to the connect screen.
+    // buttons, and a game end offers the 18.4 TV hop or Leave.
     bool spectator_ = false;
     std::string whiteName_;
     int spectatorCount_ = 0;
@@ -160,8 +163,13 @@ private:
     // 15.4 quick-message chips above the chat input (online only; chips
     // disable for spectators — they can't chat, 12.4).
     std::array<Button, 3> chatChips_;
-    // Spectator-mode replacement row (12.4): a single leave button.
+    // Spectator-mode replacement row (12.4): a single leave button, plus
+    // the 18.4 TV "Next game" hop once the watched game has ended.
     Button leaveBtn_;
+    Button nextGameBtn_;
+    // 18.4: the watched game ended and the TV hop is on offer (the final
+    // board stays up with Next/Leave instead of dropping to a lobby).
+    bool spectatorFinished_ = false;
     // 11.3: an incoming takeback request joins the same offer row; our own
     // request is only a status line (the server already errors on
     // duplicate asks).

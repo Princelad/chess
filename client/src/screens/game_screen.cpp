@@ -7,7 +7,6 @@
 #include "ui/theme.h"
 #include "ui/rounded_rect.h"
 #include "game_over_screen.h"
-#include "connect_screen.h"
 #include "keyboard.h"
 #include "ui_helpers.h"
 #include "widgets/layout.h"
@@ -30,6 +29,38 @@ constexpr float ReconnectRetrySeconds = 1.f;
 constexpr float ReconnectGiveUpSeconds = 30.f;
 constexpr std::size_t MaxChatLog = 50;
 constexpr std::size_t MaxChatInput = 200;
+
+// 18.4 TV: the final result a watcher sees, worded like the game-over
+// screen but compressed to one HUD status line.
+std::string spectatorResultText(chess::net::GameResult result,
+                                chess::net::GameOverReason reason)
+{
+    const char* resultStr = "Unknown";
+    switch (result) {
+        case chess::net::GameResult::WhiteWins: resultStr = "White wins"; break;
+        case chess::net::GameResult::BlackWins: resultStr = "Black wins"; break;
+        case chess::net::GameResult::Draw: resultStr = "Draw"; break;
+        case chess::net::GameResult::Resignation: resultStr = "Resignation"; break;
+        case chess::net::GameResult::Abort: return "Game aborted";
+        default: break;
+    }
+    const char* reasonStr = "Unknown";
+    switch (reason) {
+        case chess::net::GameOverReason::Checkmate: reasonStr = "Checkmate"; break;
+        case chess::net::GameOverReason::Stalemate: reasonStr = "Stalemate"; break;
+        case chess::net::GameOverReason::FiftyMove: reasonStr = "Fifty-move rule"; break;
+        case chess::net::GameOverReason::Repetition: reasonStr = "Threefold repetition"; break;
+        case chess::net::GameOverReason::InsufficientMaterial: reasonStr = "Insufficient material"; break;
+        case chess::net::GameOverReason::Resignation: reasonStr = "Resignation"; break;
+        case chess::net::GameOverReason::Disconnection: reasonStr = "Disconnection"; break;
+        case chess::net::GameOverReason::Abort: reasonStr = "Aborted"; break;
+        case chess::net::GameOverReason::AgreedDraw: reasonStr = "Draw by agreement"; break;
+        case chess::net::GameOverReason::Timeout: reasonStr = "Won on time"; break;
+        default: break;
+    }
+    if (result == chess::net::GameResult::Draw) return reasonStr;
+    return std::string(reasonStr) + " - " + resultStr;
+}
 }
 
 GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
@@ -183,11 +214,16 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     });
 
     // Spectator mode (12.4): the action buttons give way to one Leave
-    // button; the chat input is disabled (watchers may not talk).
+    // button; the chat input is disabled (watchers may not talk). 18.4 TV
+    // adds a Next-game hop once the watched game ends.
     leaveBtn_.setLabel("Leave");
     leaveBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     leaveBtn_.setStyle(ui::buttonLeave());
     leaveBtn_.setOnClick([this] { leaveWatch(); });
+
+    nextGameBtn_.setLabel("Next game");
+    nextGameBtn_.setStyle(ui::buttonSuccess());
+    nextGameBtn_.setOnClick([this] { watchNextGame(); });
 
     if (spectator_) {
         chatInput_.setEnabled(false);
@@ -274,6 +310,9 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     keyCursor_ = {4, 4};
     annotations_.clear();
     gameOver_ = false;
+    spectatorFinished_ = false;
+    nextGameBtn_.setRect(panelLayout_.actionRect(1, 96.f));
+    leaveBtn_.setRect(panelLayout_.actionRect(0, 96.f));
     myTurn_ = false; // a watcher never has the move
     hud_.setInfo(opponentName_, myColor_, myTurn_, gameOver_);
     hud_.setGameOver(false);
@@ -284,12 +323,26 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
 
 void GameScreen::leaveWatch()
 {
-    // Tell the server to release the watch (its count relays on the next
-    // move), then back to the connect screen for another pick.
+    // Release the watch (its count relays on the next move), drop the
+    // browse-only link and go home (audit 9.3: egress is goHome(), never
+    // a hard-wired screen).
     if (app_.connection().state() == ConnectionState::Connected)
         app_.connection().spectateStop();
     app_.connection().disconnect();
-    app_.switchScreen(std::make_unique<ConnectScreen>(app_));
+    app_.goHome();
+}
+
+void GameScreen::watchNextGame()
+{
+    // 18.4: hop the stands to the next highest-rated live game. The
+    // incoming snapshot rebuilds this screen in place; "No games in
+    // progress" just lands in the status line over the final board.
+    if (app_.connection().state() != ConnectionState::Connected) {
+        hud_.setStatus("Connection lost", 2.f);
+        return;
+    }
+    app_.connection().spectate("");
+    hud_.setStatus("Looking for a game...", 3.f);
 }
 
 void GameScreen::layoutPanel()
@@ -795,6 +848,8 @@ void GameScreen::handleEvent(const sf::Event& event)
     }
 
     if (spectator_) {
+        if (spectatorFinished_ && nextGameBtn_.handleEvent(event, local))
+            return;
         if (leaveBtn_.handleEvent(event, local)) return;
     } else if (!gameOver_) {
         if (offer::visible(offerPrompt_)) {
@@ -1089,12 +1144,13 @@ void GameScreen::update(float dtSec)
 // game-over screen after the give-up window.
 void GameScreen::updateReconnect(float dtSec)
 {
-    // Audit 2.9: a spectator has no seat token and 12.4's egress is the
-    // connect screen — the old instant give-up pushed a GameOverScreen
-    // (Abort) instead of just leaving for the lobby.
+    // Audit 2.9: a spectator has no seat token — a dropped link goes home
+    // (the hub's drawer can dial again) instead of pushing a bogus Abort
+    // result screen. 18.4 keeps the same immediate egress.
     if (spectator_) {
         reconnectPhase_ = ReconnectPhase::None;
-        app_.switchScreen(std::make_unique<ConnectScreen>(app_));
+        app_.connection().disconnect();
+        app_.goHome();
         return;
     }
     // Defense: a game session with no token has nothing to resume — keep
@@ -1298,10 +1354,15 @@ void GameScreen::settleOfferPrompt(offer::Event event)
 void GameScreen::finishGameOver()
 {
     if (spectator_) {
-        // A watcher holds no seat: no result screen / rematch flow. The
-        // transition delay above let the finale play out; drop back to
-        // the connect screen.
-        leaveWatch();
+        // 18.4 TV: a watcher holds no seat — no result screen or rematch
+        // flow. The final board stays up with the result in the status
+        // line; Next game hops to the next live game, Leave goes home.
+        spectatorFinished_ = true;
+        nextGameBtn_.setRect(panelLayout_.actionRect(0, 96.f));
+        leaveBtn_.setRect(panelLayout_.actionRect(1, 96.f));
+        hud_.setStatus(spectatorResultText(gameOverTransition_.result(),
+                                           gameOverTransition_.reason()),
+                       999.f);
         return;
     }
 
@@ -1330,10 +1391,11 @@ void GameScreen::drawButtons(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    // 12.4: a watcher holds no seat — Leave is the only action, and the
-    // hit-test already routes this rect to leaveWatch(). Without this
-    // branch the row painted Resign/Draw/Takeback over a live game.
+    // 12.4: a watcher holds no seat — Leave is the only live action, and
+    // the hit-test already routes this rect to leaveWatch(). 18.4: once the
+    // watched game ends, Next game joins it on the row.
     if (spectator_) {
+        if (spectatorFinished_) nextGameBtn_.draw(window, font);
         leaveBtn_.draw(window, font);
         return;
     }
