@@ -20,9 +20,11 @@ namespace chess::client {
 class TournamentLobbyScreen : public Screen {
 public:
     // joinName: guest join name (accounts ignore it server-side; empty is
-    // fine for them, as app_.lastName() covers guests).
+    // fine for them, as app_.lastName() covers guests). rounds: 0 = arena
+    // (each member plays `roundsTarget` games), 3/5/7 = Swiss (18.3).
     TournamentLobbyScreen(App& app, std::string timeControl,
-                          std::string variant, std::string joinName = {});
+                          std::string variant, std::string joinName = {},
+                          int rounds = 0);
 
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
@@ -34,17 +36,24 @@ private:
     void enterGame(const chess::net::WelcomeMsg& welcome);
     void rebuildRows();
     void layoutRows();
+    // 18.3: mode/rounds cyclers only while the join window is open.
+    void setMode(int rounds);
+    void refreshCyclers();
 
     App& app_;
     std::string timeControl_;
     std::string variant_;
     std::string joinName_;
     bool joinSent_ = false;
+    // 0 = arena, 3/5/7 = Swiss rounds (18.3).
+    int rounds_ = 0;
 
     // Latest snapshot from TournamentStateMsg.
     std::vector<chess::net::TournamentRowMsg> rows_;
     int phase_ = 0; // 0 = running, 1 = ended
     int roundsTarget_ = 0;
+    int mode_ = 0;  // 0 = arena, 1 = Swiss
+    int round_ = 0; // 0 = join window, else 1..N
 
     // One label per rendered cell, rebuilt per snapshot: name, points and
     // the W-L-D column of each row plus the table header.
@@ -66,6 +75,8 @@ private:
     Label moreLabel_;
     Label statusLabel_;
     Label resultLabel_;
+    Button modeBtn_;
+    Button roundsBtn_;
     Button leaveBtn_;
 };
 

@@ -29,13 +29,15 @@ constexpr std::size_t MaxVisibleRows = 11;
 TournamentLobbyScreen::TournamentLobbyScreen(App& app,
                                              std::string timeControl,
                                              std::string variant,
-                                             std::string joinName)
+                                             std::string joinName,
+                                             int rounds)
     : app_(app)
     , timeControl_(std::move(timeControl))
     , variant_(std::move(variant))
     , joinName_(std::move(joinName))
+    , rounds_(rounds > 0 ? rounds : 0)
 {
-    title_.setText("Arena");
+    title_.setText(rounds_ > 0 ? "Swiss tournament" : "Arena");
     title_.setFontSize(ui::type::Result);
     title_.setColor(ui::pal::white);
 
@@ -43,6 +45,10 @@ TournamentLobbyScreen::TournamentLobbyScreen(App& app,
         ? "unlimited" : ("tc " + timeControl_);
     sub += variant_.empty()
         ? "   -   standard" : ("   -   " + variant_);
+    if (rounds_ > 0)
+        sub += "   -   Swiss, " + std::to_string(rounds_) + " rounds";
+    else
+        sub += "   -   arena";
     subtitle_.setText(sub);
     subtitle_.setFontSize(ui::type::Body);
     subtitle_.setColor(ui::pal::textDimmed);
@@ -57,14 +63,29 @@ TournamentLobbyScreen::TournamentLobbyScreen(App& app,
 
     statusLabel_.setFontSize(ui::type::Status);
     statusLabel_.setColor(ui::pal::warnBanner);
-    statusLabel_.setText("Joining the arena...");
+    statusLabel_.setText("Joining...");
 
     resultLabel_.setFontSize(ui::type::Result);
     resultLabel_.setColor(ui::pal::ok);
 
-    leaveBtn_.setLabel("Leave arena");
+    leaveBtn_.setLabel("Leave tournament");
     leaveBtn_.setStyle(ui::buttonDangerMuted());
     leaveBtn_.setOnClick([this] { leave(); });
+
+    // 18.3: format cyclers (argument order: [mode][rounds]). Changing the
+    // mode re-joins the other event — the server's move-over path drops the
+    // old membership when the new key differs.
+    modeBtn_.setStyle(ui::buttonCycle());
+    modeBtn_.setRect(sf::FloatRect(sf::Vector2f(680.f, 48.f),
+                                   sf::Vector2f(130.f, 34.f)));
+    modeBtn_.setOnClick([this] { setMode(rounds_ > 0 ? 0 : 3); });
+    roundsBtn_.setStyle(ui::buttonCycle());
+    roundsBtn_.setRect(sf::FloatRect(sf::Vector2f(820.f, 48.f),
+                                     sf::Vector2f(112.f, 34.f)));
+    roundsBtn_.setOnClick([this] {
+        setMode(rounds_ >= 7 ? 3 : (rounds_ >= 5 ? 7 : 5));
+    });
+    refreshCyclers();
 
     title_.setPosition({NameX, TitleY});
     subtitle_.setPosition({NameX, SubY});
@@ -86,8 +107,42 @@ void TournamentLobbyScreen::sendJoin()
     if (app_.connection().state() != ConnectionState::Connected)
         return;
     if (app_.connection().send(chess::net::TournamentJoinMsg{
-            joinName_, timeControl_, variant_}))
+            joinName_, timeControl_, variant_, rounds_}))
         joinSent_ = true;
+}
+
+void TournamentLobbyScreen::setMode(int rounds)
+{
+    if (rounds == rounds_) return;
+    rounds_ = rounds;
+    // Moving to the other event: the old membership drops server-side when
+    // the new key differs; locally just wait for the fresh snapshot.
+    joinSent_ = false;
+    rows_.clear();
+    round_ = 0;
+    phase_ = 0;
+    title_.setText(rounds_ > 0 ? "Swiss tournament" : "Arena");
+    std::string sub = timeControl_.empty()
+        ? "unlimited" : ("tc " + timeControl_);
+    sub += variant_.empty()
+        ? "   -   standard" : ("   -   " + variant_);
+    sub += rounds_ > 0
+        ? "   -   Swiss, " + std::to_string(rounds_) + " rounds"
+        : "   -   arena";
+    subtitle_.setText(sub);
+    rebuildRows();
+    refreshCyclers();
+    sendJoin();
+}
+
+void TournamentLobbyScreen::refreshCyclers()
+{
+    // Adjustable only while the join window is open.
+    const bool adjustable = phase_ == 0 && round_ == 0;
+    modeBtn_.setLabel(rounds_ > 0 ? "Mode: Swiss" : "Mode: Arena");
+    modeBtn_.setEnabled(adjustable);
+    roundsBtn_.setLabel("Rounds: " + std::to_string(rounds_));
+    roundsBtn_.setEnabled(adjustable && rounds_ > 0);
 }
 
 void TournamentLobbyScreen::leave()
@@ -112,7 +167,7 @@ void TournamentLobbyScreen::enterGame(const chess::net::WelcomeMsg& welcome)
     app_.switchScreen(std::make_unique<GameScreen>(
         app_, welcome.color, welcome.opponent, opponentRating,
         welcome.rated, welcome.timeControl, welcome.resumeToken,
-        welcome.startFen, welcome.arena));
+        welcome.startFen, welcome.arena, false, welcome.rounds));
 }
 
 void TournamentLobbyScreen::rebuildRows()
@@ -129,7 +184,13 @@ void TournamentLobbyScreen::rebuildRows()
         widgets.name.setColor(row.self ? ui::pal::goldSelf
                                        : ui::pal::textHeader);
 
-        widgets.points.setText(std::to_string(row.points));
+        // 18.3: Swiss rows carry half-points on the wire (W=2/D=1/bye=2);
+        // halve them for display. Arena rows are already W=2/D=1.
+        if (mode_ == 1)
+            widgets.points.setText(std::to_string(row.points / 2)
+                + (row.points % 2 ? ".5" : ""));
+        else
+            widgets.points.setText(std::to_string(row.points));
         widgets.points.setFontSize(ui::type::Body);
         widgets.points.setColor(ui::pal::textCell);
 
@@ -190,33 +251,53 @@ void TournamentLobbyScreen::layoutRows()
         moreLabel_.setPosition({NameX, TableY + rows * RowH + 3.f});
 
     // Status line: round progress of our own row, or the result echo.
-    const chess::net::TournamentRowMsg* selfRow = nullptr;
-    for (const auto& row : rows_)
-        if (row.self) selfRow = &row;
+    if (mode_ == 1) {
+        if (phase_ == 1) {
+            statusLabel_.setText("Tournament finished - final standings above");
+        } else if (round_ == 0) {
+            statusLabel_.setText("Join window open - round 1 pairs soon");
+        } else {
+            int playing = 0;
+            for (const auto& row : rows_)
+                if (row.playing) ++playing;
+            const int games = (playing + 1) / 2;
+            statusLabel_.setText("Round " + std::to_string(round_) + "/"
+                + std::to_string(roundsTarget_)
+                + (games > 0
+                    ? " - " + std::to_string(games) + (games == 1
+                        ? " game in progress" : " games in progress")
+                    : " - waiting for the next pairing"));
+        }
+    } else {
+        const chess::net::TournamentRowMsg* selfRow = nullptr;
+        for (const auto& row : rows_)
+            if (row.self) selfRow = &row;
 
-    if (selfRow != nullptr && roundsTarget_ > 0
-        && selfRow->wins + selfRow->losses + selfRow->draws >= roundsTarget_)
-        statusLabel_.setText("You played all " + std::to_string(roundsTarget_)
-            + " rounds - waiting for the standings");
-    else if (selfRow != nullptr && roundsTarget_ > 0)
-        statusLabel_.setText(
-            "Round "
-            + std::to_string(selfRow->wins + selfRow->losses
-                             + selfRow->draws + 1)
-            + " of " + std::to_string(roundsTarget_)
-            + (selfRow->playing ? " - your game is running"
-                                : " - waiting for a pairing"));
-    else
-        statusLabel_.setText("Waiting for the first standings...");
+        if (selfRow != nullptr && roundsTarget_ > 0
+            && selfRow->wins + selfRow->losses + selfRow->draws >= roundsTarget_)
+            statusLabel_.setText("You played all " + std::to_string(roundsTarget_)
+                + " rounds - waiting for the standings");
+        else if (selfRow != nullptr && roundsTarget_ > 0)
+            statusLabel_.setText(
+                "Round "
+                + std::to_string(selfRow->wins + selfRow->losses
+                                 + selfRow->draws + 1)
+                + " of " + std::to_string(roundsTarget_)
+                + (selfRow->playing ? " - your game is running"
+                                    : " - waiting for a pairing"));
+        else
+            statusLabel_.setText("Waiting for the first standings...");
+    }
 
     resultLabel_.setText(phase_ == 1
-        ? std::string("Arena finished - final standings above")
+        ? std::string("Tournament finished - final standings above")
         : std::string());
     if (!resultLabel_.text().empty()) {
         auto rb = resultLabel_.bounds(app_.font());
         resultLabel_.setPosition({
             (App::WindowWidth - rb.size.x) / 2.f - rb.position.x, 500.f});
     }
+    refreshCyclers();
 }
 
 void TournamentLobbyScreen::handleEvent(const sf::Event& event)
@@ -237,6 +318,9 @@ void TournamentLobbyScreen::handleEvent(const sf::Event& event)
         local = app_.toLocal(mm->position);
 
     leaveBtn_.handleEvent(event, local);
+    if (modeBtn_.handleEvent(event, local)) return;
+    if (rounds_ > 0)
+        roundsBtn_.handleEvent(event, local);
 }
 
 void TournamentLobbyScreen::update(float /*dtSec*/)
@@ -252,6 +336,8 @@ void TournamentLobbyScreen::update(float /*dtSec*/)
         if (auto* state = std::get_if<chess::net::TournamentStateMsg>(&msg)) {
             phase_ = state->phase;
             roundsTarget_ = state->roundsTarget;
+            mode_ = state->mode;
+            round_ = state->round;
             rows_ = state->rows;
             rebuildRows();
             continue;
@@ -331,6 +417,9 @@ void TournamentLobbyScreen::draw(sf::RenderWindow& window)
         resultLabel_.draw(window, font);
     }
     leaveBtn_.draw(window, font);
+    modeBtn_.draw(window, font);
+    if (rounds_ > 0)
+        roundsBtn_.draw(window, font);
 }
 
 } // namespace chess::client

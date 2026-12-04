@@ -23,7 +23,8 @@ public:
                    std::vector<std::string> sanMoves,
                    bool arena = false,
                    const std::string& arenaTimeControl = {},
-                   const std::string& arenaVariant = {});
+                   const std::string& arenaVariant = {},
+                   int arenaRounds = 0);
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
@@ -64,6 +65,7 @@ private:
     bool arena_ = false;
     std::string arenaTimeControl_;
     std::string arenaVariant_;
+    int arenaRounds_ = 0;
 
     Button rematchBtn_;
     Button offerAcceptBtn_;

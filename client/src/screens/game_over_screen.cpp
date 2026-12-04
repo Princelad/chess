@@ -36,7 +36,8 @@ GameOverScreen::GameOverScreen(App& app,
                                std::vector<std::string> sanMoves,
                                bool arena,
                                const std::string& arenaTimeControl,
-                               const std::string& arenaVariant)
+                               const std::string& arenaVariant,
+                               int arenaRounds)
     : app_(app)
     , initialBoard_(std::move(initialBoard))
     , moves_(std::move(moves))
@@ -44,6 +45,7 @@ GameOverScreen::GameOverScreen(App& app,
     , arena_(arena)
     , arenaTimeControl_(arenaTimeControl)
     , arenaVariant_(arenaVariant)
+    , arenaRounds_(arenaRounds)
 {
     std::string reasonStr;
     switch (reason) {
@@ -107,7 +109,8 @@ GameOverScreen::GameOverScreen(App& app,
     // arena pairing is the "again" channel and arrives in the lobby (or
     // right here, pulling this seat back into GameScreen automatically).
     if (arena_) {
-        rematchBtn_.setLabel("Return to arena");
+        rematchBtn_.setLabel(arenaRounds_ > 0 ? "Return to Swiss"
+                                              : "Return to arena");
         rematchBtn_.setOnClick([this] { activateArenaLobby(); });
     }
 
@@ -264,7 +267,9 @@ void GameOverScreen::activateArenaLobby()
     // reconnects on its own (its join waits for a live connection forever):
     // refuse with a note instead of opening a dead lobby.
     if (app_.connection().state() != ConnectionState::Connected) {
-        setStatusText("Not connected - return to the arena from the menu");
+        setStatusText(arenaRounds_ > 0
+            ? "Not connected - return to the Swiss event from the menu"
+            : "Not connected - return to the arena from the menu");
         return;
     }
     // The join name rides along for guests (the server ignores it on
@@ -275,7 +280,8 @@ void GameOverScreen::activateArenaLobby()
     else
         joinName = app_.lastName();
     app_.switchScreen(std::make_unique<TournamentLobbyScreen>(
-        app_, arenaTimeControl_, arenaVariant_, std::move(joinName)));
+        app_, arenaTimeControl_, arenaVariant_, std::move(joinName),
+        arenaRounds_));
 }
 
 void GameOverScreen::activateMenu()
@@ -409,7 +415,7 @@ void GameOverScreen::update(float /*dtSec*/)
             app_.switchScreen(std::make_unique<GameScreen>(
                 app_, welcome->color, welcome->opponent, opponentRating,
                 welcome->rated, welcome->timeControl, welcome->resumeToken,
-                welcome->startFen, welcome->arena));
+                welcome->startFen, welcome->arena, false, welcome->rounds));
             return;
         }
         if (std::holds_alternative<chess::net::ServerRematchRequestMsg>(msg)) {

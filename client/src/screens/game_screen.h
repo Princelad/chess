@@ -37,7 +37,8 @@ public:
                const std::string& resumeToken = {},
                const std::string& startFen = {},
                bool arena = false,
-               bool spectator = false);
+               bool spectator = false,
+               int arenaRounds = 0);
     // Spectator view (12.4): built from the live-game sync snapshot — no
     // seat, read-only board, both cards in seat names. Delegates to the
     // player ctor (White-oriented view) then replays the SAN chain.
@@ -174,8 +175,9 @@ private:
     std::string startFen_;
     // Arena game (12.3): its game-over screen swaps the rematch row for
     // "return to arena" instead (the server refuses rematch offers on
-    // arena games anyway).
+    // arena games anyway). arenaRounds_ > 0 marks a Swiss event (18.3).
     bool arena_ = false;
+    int arenaRounds_ = 0;
 
     // Reconnect state machine (11.2). Idle until a real connection loss;
     // each step re-arms on new drops. RebindResumeFailed = token rejected

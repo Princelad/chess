@@ -37,7 +37,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
                        bool rated, const std::string& timeControl,
                        const std::string& resumeToken,
                        const std::string& startFen,
-                       bool arena, bool spectator)
+                       bool arena, bool spectator, int arenaRounds)
     : app_(app)
     , myColor_(myColor)
     , opponentName_(opponentName)
@@ -46,6 +46,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     , resumeToken_(resumeToken)
     , startFen_(startFen)
     , arena_(arena)
+    , arenaRounds_(arenaRounds)
     , spectator_(spectator)
     , boardView_(static_cast<float>(App::WindowWidth),
                  static_cast<float>(App::WindowHeight),
@@ -1313,7 +1314,8 @@ void GameScreen::finishGameOver()
     app_.switchScreen(std::make_unique<GameOverScreen>(
         app_, gameOverTransition_.result(), gameOverTransition_.reason(),
         hud_.navigator().initialBoard(), hud_.navigator().moves(),
-        hud_.navigator().sans(), arena_, timeControl_, variant));
+        hud_.navigator().sans(), arena_, timeControl_, variant,
+        arenaRounds_));
 }
 
 void GameScreen::refreshRatingsHud()

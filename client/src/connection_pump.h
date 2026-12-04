@@ -39,7 +39,7 @@ inline bool pumpPairing(App& app)
             app.switchScreen(std::make_unique<GameScreen>(
                 app, welcome->color, welcome->opponent, opponentRating,
                 welcome->rated, welcome->timeControl, welcome->resumeToken,
-                welcome->startFen, welcome->arena));
+                welcome->startFen, welcome->arena, false, welcome->rounds));
             return true;
         }
         if (auto* profile = std::get_if<chess::net::ProfileMsg>(&msg)) {
