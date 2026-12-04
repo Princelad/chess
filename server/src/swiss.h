@@ -24,6 +24,10 @@ struct SwissEntrant {
     int draws = 0;
     int byes = 0;
     bool inGame = false;
+    // Set once this round has consumed the row (game seated or bye awarded):
+    // the next pairing pass skips it, and the round counts as complete only
+    // when every remaining row is so marked and no game is running.
+    bool pairedThisRound = false;
     // Row ids already played: the pairing pass avoids a repeat while an
     // alternative exists.
     std::vector<std::int64_t> opponents;
@@ -70,6 +74,15 @@ public:
 
     const std::vector<SwissEntrant>& entrants() const { return entrants_; }
 
+    // Join-window deadline on the server's steady clock. A join window is
+    // over once `nowMs >= deadline` (checked by the caller's pass); the
+    // pure event itself never reads a clock.
+    void setJoinDeadline(std::int64_t ms) { joinDeadlineMs_ = ms; }
+    bool joinWindowElapsed(std::int64_t nowMs) const
+    {
+        return phase_ == SwissPhase::Joining && nowMs >= joinDeadlineMs_;
+    }
+
     // Join window closed: the first round is open (pairing is the caller's
     // job via swissPair). No-op outside Joining.
     void startEvent();
@@ -98,6 +111,7 @@ private:
     int round_ = 0;
     std::vector<SwissEntrant> entrants_;
     std::int64_t nextId_ = 1;
+    std::int64_t joinDeadlineMs_ = 0;
 };
 
 } // namespace chess::server

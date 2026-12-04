@@ -272,8 +272,11 @@ struct WelcomeMsg {
     // Arena game (12.3): the pairing came from a tournament lobby rather
     // than the matchmaking queue. Arena games never rate; the client's
     // game-over screen swaps its rematch controls for "return to arena".
-    // Trailing appended — legacy-shaped packets fail to deserialize.
+    // `rounds` distinguishes the formats on the return path: 0 = arena,
+    // N = a Swiss event of N rounds. Trailing appended — legacy-shaped
+    // packets fail to deserialize.
     bool arena = false;
+    int rounds = 0;
 };
 
 struct OpponentJoinedMsg {

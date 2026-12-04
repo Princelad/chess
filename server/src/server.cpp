@@ -26,6 +26,7 @@
 #include "match.h"
 #include "matchmaker.h"
 #include "send.h"
+#include "swiss.h"
 #include "tournament.h"
 
 #include <map>
@@ -542,6 +543,12 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
     // until the last member leaves; a fresh join reopens it.
     std::map<std::string, Tournament> arenas;
 
+    // Swiss (18.3): one event per (timeControl, variant, rounds) triple,
+    // keyed "swiss|tc|variant|rounds" so the shared connection slot
+    // (arenaKey/arenaEntrantId) can identify the membership and Match's
+    // game-over hook can tell the two formats apart by key.
+    std::map<std::string, SwissTournament> swissEvents;
+
     // One personalized standings copy for `recipient` (only their own row
     // carries the self flag). Also the arena's phase driver: when every
     // member played the full quota mid-broadcast, the phase flips to
@@ -587,6 +594,59 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                 sendArenaSnapshot(arena, *c);
     };
 
+    // Swiss standings (18.3): the same personalized snapshot shape, with
+    // mode = 1 and half-point scores (the client halves them for display).
+    auto sendSwissSnapshot = [&](SwissTournament& event, Client& recipient) {
+        auto rows = event.entrants();
+        std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) {
+            const int pa = swissPoints(a);
+            const int pb = swissPoints(b);
+            if (pa != pb) return pa > pb;
+            return a.name < b.name;
+        });
+        chess::net::TournamentStateMsg state;
+        state.phase = event.phase() == SwissPhase::Finished ? 1 : 0;
+        state.roundsTarget = event.rounds();
+        state.mode = 1;
+        state.round = event.round();
+        for (const auto& row : rows) {
+            chess::net::TournamentRowMsg wire;
+            wire.name = row.name;
+            wire.points = swissPoints(row);
+            wire.wins = row.wins;
+            wire.losses = row.losses;
+            wire.draws = row.draws;
+            wire.self = row.id == recipient.arenaEntrantId
+                && recipient.arenaKey == event.key();
+            wire.playing = row.inGame;
+            state.rows.push_back(std::move(wire));
+        }
+        sendTo(recipient, state);
+    };
+
+    auto broadcastSwiss = [&](SwissTournament& event) {
+        for (auto& c : clients)
+            if (c->arenaKey == event.key())
+                sendSwissSnapshot(event, *c);
+    };
+
+    // Drops this connection's membership from whichever format owns its
+    // tournament slot (arena or Swiss), broadcasting the shrunk table.
+    auto leaveMembership = [&](Client& c) {
+        if (c.arenaKey.empty() || c.arenaEntrantId == 0) return;
+        if (c.arenaKey.rfind("swiss|", 0) == 0) {
+            auto it = swissEvents.find(c.arenaKey);
+            if (it != swissEvents.end() && it->second.leave(c.arenaEntrantId))
+                broadcastSwiss(it->second);
+        } else {
+            auto it = arenas.find(c.arenaKey);
+            if (it != arenas.end() && it->second.leave(c.arenaEntrantId))
+                broadcastArena(it->second);
+        }
+        c.arenaKey.clear();
+        c.arenaEntrantId = 0;
+    };
+
     // Rated update on game over (phase 10.2): both participants must be
     // registered; guests and bots keep unrated games. Runs after the
     // GameOverMsg broadcast to present seats, while seats are still attached.
@@ -627,6 +687,19 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // that already left (their connection dropped, row reaped) simply
         // makes no row, so the survivor still gets their point.
         if (match.isArena()) {
+            // Swiss (18.3) shares the tournament marker; the key's prefix
+            // selects the right standings table.
+            if (match.arenaKey().rfind("swiss|", 0) == 0) {
+                auto swissIt = swissEvents.find(match.arenaKey());
+                if (swissIt != swissEvents.end()
+                    && swissIt->second.applyResult(white.name, black.name,
+                                                   result)) {
+                    LOG_INFO("Swiss result applied: " + white.name + " vs "
+                        + black.name + " (" + std::string(gameResultName(result)) + ")");
+                    broadcastSwiss(swissIt->second);
+                }
+                return;
+            }
             auto arenaIt = arenas.find(match.arenaKey());
             if (arenaIt != arenas.end()
                 && arenaIt->second.applyResult(white.name, black.name, result)) {
@@ -671,7 +744,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
     // match in turn needs that hook wired. The trailing `arena` flag
     // (12.3) marks a tournament pairing: never rated, the game carries
     // its arena key, and its rematch gates refuse inside Match itself.
-    std::function<Match*(Client&, Client&, bool arena)> startMatch;
+    // `rounds` + `tournamentKey` are the Swiss form (18.3): a non-empty key
+    // is stamped on the match instead of the derived arena key, and the
+    // welcome carries the round count for the return-to-lobby path.
+    std::function<Match*(Client&, Client&, bool arena, int rounds,
+                         const std::string& tournamentKey)> startMatch;
 
     // 17.3 persona lookup: a spawned bot's display name IS its persona
     // name, so an exact match over the config table restores the preset a
@@ -699,7 +776,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         Client* bot = white->isBot ? white : (black->isBot ? black : nullptr);
         const bool botSeatWhiteNext = bot == black;
         finished.detachAllSeats();
-        Match* match = startMatch(*black, *white, false);
+        Match* match = startMatch(*black, *white, false, 0, {});
         if (match != nullptr && bot != nullptr) {
             // 17.3: the rematched bot keeps the persona it was spawned
             // under (its name is the persona name when one was assigned).
@@ -713,7 +790,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         }
     };
 
-    startMatch = [&](Client& first, Client& second, bool arena) -> Match* {
+    startMatch = [&](Client& first, Client& second, bool arena, int rounds,
+                     const std::string& tournamentKey) -> Match* {
         first.state = ClientState::InMatch;
         second.state = ClientState::InMatch;
         // Chess960 (12.1): every fresh pairing rolls a random Start
@@ -731,9 +809,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                              config.reconnectGraceMs);
         // Arena game (12.3): the lobby key travels with the game so the
         // game-over hook finds the right standings table, and Match itself
-        // refuses the rematch trio.
+        // refuses the rematch trio. Swiss (18.3) stamps its own key.
         if (arena)
-            match->setArenaKey(first.timeControl + "|" + first.variant);
+            match->setArenaKey(tournamentKey.empty()
+                ? first.timeControl + "|" + first.variant
+                : tournamentKey);
         match->setGameOverCallback(onGameOver);
         match->setRematchCallback(onRematch);
         first.match = match.get();
@@ -765,13 +845,13 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         sendTo(first, chess::net::WelcomeMsg{
             chess::Color::White, second.name, secondRating, secondDeviation, rated,
             first.timeControl, match->resumeToken(chess::Color::White),
-            first.variant, std::move(startFen), arena});
+            first.variant, std::move(startFen), arena, rounds});
         // Black's seat must see the same rolled position — a copy, since
         // first's message already consumed the value via std::move above.
         sendTo(second, chess::net::WelcomeMsg{
             chess::Color::Black, first.name, firstRating, firstDeviation, rated,
             first.timeControl, match->resumeToken(chess::Color::Black),
-            first.variant, match->startFen(), arena});
+            first.variant, match->startFen(), arena, rounds});
         Match* rawMatch = match.get();
         matches.push_back(std::move(match));
         return rawMatch;
@@ -797,11 +877,21 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             if (m->clockRuns() || m->reconnecting())
                 hasRunningClock = true;
         }
+        // An open Swiss join window needs the pass to fire at its deadline
+        // (18.3): shrink the wait exactly like a live clock does.
+        bool swissJoinOpen = false;
+        for (const auto& [key, event] : swissEvents) {
+            (void)key;
+            if (event.phase() == SwissPhase::Joining) {
+                swissJoinOpen = true;
+                break;
+            }
+        }
         // The loop samples clocks and reconnect grace deadlines on each pass,
         // so shrink the select wait whenever either is running: flags and
         // grace expiries fire within ~100ms.
         auto waitTime = hasThinkingBot ? std::chrono::milliseconds(50)
-            : hasRunningClock ? std::chrono::milliseconds(100)
+            : (hasRunningClock || swissJoinOpen) ? std::chrono::milliseconds(100)
             : std::chrono::seconds(1);
         // The polls run every pass even when the wait expired with no
         // events — a flag may fall (or a grace lapse) for a player simply
@@ -930,7 +1020,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                         continue;
                     detachFinishedMatchFor(*left);
                     detachFinishedMatchFor(*right);
-                    Match* match = startMatch(*left, *right, true);
+                    Match* match = startMatch(*left, *right, true, 0, {});
                     if (match == nullptr)
                         continue;
                     // Seat the rows for the next pass: both are in game,
@@ -955,6 +1045,95 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             }
 
             ++arenaIt;
+        }
+
+        // ── Swiss pass (18.3) ────────────────────────────────────────────
+        // Same cadence as the arena pass (before the select wait): a join
+        // window closing or the last round game resolving must pair the
+        // next round without waiting for a socket event.
+        for (auto swissIt = swissEvents.begin(); swissIt != swissEvents.end();) {
+            SwissTournament& event = swissIt->second;
+
+            // Orphan rows: a dropped connection's row is reaped here
+            // (snapshot the ids first — leave() erases in place).
+            bool reaped = false;
+            {
+                std::vector<std::int64_t> ids;
+                for (const auto& row : event.entrants())
+                    ids.push_back(row.id);
+                for (const auto id : ids)
+                    if (findArenaClient(clients, event.key(), id) == nullptr)
+                        reaped = event.leave(id) || reaped;
+            }
+            if (event.entrants().empty()) {
+                swissIt = swissEvents.erase(swissIt);
+                continue;
+            }
+            if (reaped)
+                broadcastSwiss(event);
+
+            // Join window elapsed: open round 1; the pairing below seats it.
+            if (event.joinWindowElapsed(nowMs)) {
+                event.startEvent();
+                broadcastSwiss(event);
+            }
+
+            if (event.phase() == SwissPhase::Playing) {
+                // A resolved round advances (or finishes the event).
+                if (event.roundComplete()) {
+                    event.advance();
+                    broadcastSwiss(event);
+                }
+                // Pair every member this round has not consumed yet whose
+                // connection is free.
+                if (event.phase() == SwissPhase::Playing) {
+                    std::vector<SwissEntrant> idle;
+                    for (const auto& row : event.entrants()) {
+                        if (row.inGame || row.pairedThisRound)
+                            continue;
+                        const Client* c =
+                            findArenaClient(clients, event.key(), row.id);
+                        if (c == nullptr || !isArenaIdle(*c))
+                            continue;
+                        idle.push_back(row);
+                    }
+
+                    bool seated = false;
+                    const SwissPairing pairing = swissPair(idle);
+                    if (pairing.bye.has_value()) {
+                        event.giveBye(idle[*pairing.bye].id);
+                        seated = true;
+                    }
+                    for (const auto& [leftIdx, rightIdx] : pairing.pairs) {
+                        Client* left = findArenaClient(
+                            clients, event.key(), idle[leftIdx].id);
+                        Client* right = findArenaClient(
+                            clients, event.key(), idle[rightIdx].id);
+                        if (left == nullptr || right == nullptr || left == right)
+                            continue;
+                        detachFinishedMatchFor(*left);
+                        detachFinishedMatchFor(*right);
+                        Match* match = startMatch(*left, *right, true,
+                                                  event.rounds(), event.key());
+                        if (match == nullptr)
+                            continue;
+                        auto markRow = [&](std::int64_t rowId,
+                                           std::int64_t opponentId) {
+                            if (auto* row = event.entrant(rowId)) {
+                                row->opponents.push_back(opponentId);
+                                event.markPlaying(rowId, true);
+                            }
+                        };
+                        markRow(idle[leftIdx].id, idle[rightIdx].id);
+                        markRow(idle[rightIdx].id, idle[leftIdx].id);
+                        seated = true;
+                    }
+                    if (seated)
+                        broadcastSwiss(event);
+                }
+            }
+
+            ++swissIt;
         }
 
         if (!selector.wait(waitTime))
@@ -1183,9 +1362,60 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
 
                             const std::string variant =
                                 chess::net::sanitizeVariant(arenaJoin->variant);
-                            const std::string key =
-                                canonicalTimeControl(arenaJoin->timeControl)
-                                + "|" + variant;
+                            const std::string canonicalTc =
+                                canonicalTimeControl(arenaJoin->timeControl);
+
+                            // Swiss (18.3): `rounds` > 0 selects the format.
+                            // The key carries the round count so two events on
+                            // the same terms with different lengths never
+                            // share a table.
+                            if (arenaJoin->rounds > 0) {
+                                const std::string key = "swiss|" + canonicalTc
+                                    + "|" + variant + "|"
+                                    + std::to_string(arenaJoin->rounds);
+                                auto eventIt = swissEvents.find(key);
+                                if (eventIt == swissEvents.end()) {
+                                    eventIt = swissEvents.try_emplace(
+                                        key, key, arenaJoin->rounds).first;
+                                    eventIt->second.setJoinDeadline(
+                                        nowMs + config.swissJoinMs);
+                                }
+                                SwissTournament& event = eventIt->second;
+                                if (client.arenaKey == key
+                                    && event.has(client.arenaEntrantId)) {
+                                    // Return-to-lobby re-affirmation.
+                                    sendSwissSnapshot(event, client);
+                                    return;
+                                }
+                                std::string joinError;
+                                auto rowId = event.join(playerName, joinError);
+                                if (!rowId.has_value()) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        joinError});
+                                    return;
+                                }
+                                // A fresh or reopened event (Finished ->
+                                // Joining on join) starts its window with
+                                // the first member.
+                                if (event.entrants().size() == 1)
+                                    event.setJoinDeadline(
+                                        nowMs + config.swissJoinMs);
+                                if (!client.arenaKey.empty()
+                                    && client.arenaKey != key)
+                                    leaveMembership(client);
+                                client.timeControl = canonicalTc;
+                                client.variant = variant;
+                                client.name = playerName;
+                                client.arenaKey = key;
+                                client.arenaEntrantId = *rowId;
+                                broadcastSwiss(event);
+                                LOG_INFO("Swiss join: " + client.name
+                                    + " (" + key + ", rows="
+                                    + std::to_string(event.entrants().size()) + ")");
+                                return;
+                            }
+
+                            const std::string key = canonicalTc + "|" + variant;
 
                             auto arenaIt = arenas.find(key);
                             if (arenaIt == arenas.end()) {
@@ -1218,18 +1448,14 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 return;
                             }
 
-                            // Moving over from a different arena? Leave it
+                            // Moving over from a different event? Leave it
                             // quietly first (only now that the new row is
-                            // secured).
-                            if (!client.arenaKey.empty() && client.arenaKey != key) {
-                                auto oldIt = arenas.find(client.arenaKey);
-                                if (oldIt != arenas.end()
-                                    && oldIt->second.leave(client.arenaEntrantId))
-                                    broadcastArena(oldIt->second);
-                            }
+                            // secured) — the old slot may be an arena or a
+                            // Swiss event.
+                            if (!client.arenaKey.empty() && client.arenaKey != key)
+                                leaveMembership(client);
 
-                            client.timeControl =
-                                canonicalTimeControl(arenaJoin->timeControl);
+                            client.timeControl = canonicalTc;
                             // Audit: the variant must live on the
                             // connection exactly like the TC — startMatch
                             // reads first.variant to roll the SP and to
@@ -1255,15 +1481,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                     "Finish the game first"});
                                 return;
                             }
-                            if (!client.arenaKey.empty()
-                                && client.arenaEntrantId != 0) {
-                                auto arenaIt = arenas.find(client.arenaKey);
-                                if (arenaIt != arenas.end()
-                                    && arenaIt->second.leave(client.arenaEntrantId))
-                                    broadcastArena(arenaIt->second);
-                            }
-                            client.arenaKey.clear();
-                            client.arenaEntrantId = 0;
+                            leaveMembership(client);
                             }();
                         }
                         else if (std::get_if<
@@ -1271,15 +1489,30 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                      &*msg)) {
                             // Snapshot for the requester only (the other
                             // members already have the live table).
-                            auto arenaIt = arenas.find(client.arenaKey);
                             if (client.arenaKey.empty()
-                                || client.arenaEntrantId == 0
-                                || arenaIt == arenas.end()
-                                || !arenaIt->second.has(client.arenaEntrantId)) {
+                                || client.arenaEntrantId == 0) {
                                 sendTo(client, chess::net::ErrorMsg{
                                     "This connection is not in an arena"});
+                            } else if (client.arenaKey.rfind("swiss|", 0) == 0) {
+                                auto swissIt = swissEvents.find(client.arenaKey);
+                                if (swissIt == swissEvents.end()
+                                    || !swissIt->second.has(
+                                        client.arenaEntrantId)) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        "This connection is not in an arena"});
+                                } else {
+                                    sendSwissSnapshot(swissIt->second, client);
+                                }
                             } else {
-                                sendArenaSnapshot(arenaIt->second, client);
+                                auto arenaIt = arenas.find(client.arenaKey);
+                                if (arenaIt == arenas.end()
+                                    || !arenaIt->second.has(
+                                        client.arenaEntrantId)) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        "This connection is not in an arena"});
+                                } else {
+                                    sendArenaSnapshot(arenaIt->second, client);
+                                }
                             }
                         }
                         else if (auto* spectate =
@@ -1385,9 +1618,9 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             // The creator picked a seat; White is always
                             // startMatch's first argument.
                             if (color == chess::Color::White)
-                                startMatch(creator, client, false);
+                                startMatch(creator, client, false, 0, {});
                             else
-                                startMatch(client, creator, false);
+                                startMatch(client, creator, false, 0, {});
                             LOG_INFO("Challenge accepted: " + creator.name
                                 + " vs " + client.name);
                             }();
@@ -1450,7 +1683,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             // queue parity puts the waiting player White.
                             client.timeControl = target->timeControl;
                             client.variant = target->variant;
-                            startMatch(*target, client, false);
+                            startMatch(*target, client, false, 0, {});
                             LOG_INFO("Lobby pair: " + target->name + " vs "
                                 + client.name);
                             }();
@@ -1474,20 +1707,12 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                         case ClientState::Connected:
                             if (auto* login = std::get_if<chess::net::LoginMsg>(&*msg)) {
                                 // Audit 1.8: a login re-brands the connection
-                                // (guest name → account name). Arena rows are
-                                // scored by NAME, so the membership must go —
-                                // a kept row would never match the post-game
-                                // scoring call and the member would strand
-                                // the arena (row stuck inGame, quota unmet).
-                                if (!client.arenaKey.empty()
-                                    && client.arenaEntrantId != 0) {
-                                    auto arenaIt = arenas.find(client.arenaKey);
-                                    if (arenaIt != arenas.end()
-                                        && arenaIt->second.leave(client.arenaEntrantId))
-                                        broadcastArena(arenaIt->second);
-                                }
-                                client.arenaKey.clear();
-                                client.arenaEntrantId = 0;
+                                // (guest name → account name). Tournament
+                                // rows are scored by NAME, so the membership
+                                // must go — a kept row would never match the
+                                // post-game scoring call and the member would
+                                // strand the event (row stuck inGame).
+                                leaveMembership(client);
                                 handleLogin(client, *login, players);
                             } else if (auto* join = std::get_if<chess::net::JoinMsg>(&*msg)) {
                                 // Audit 1.10: queueing unbinds the stands.
@@ -1513,7 +1738,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 client.state = ClientState::Queued;
                                 auto pair = matchmaker.enqueue(client);
                                 if (pair.has_value()) {
-                                    startMatch(*pair->first, *pair->second, false);
+                                    startMatch(*pair->first, *pair->second, false, 0, {});
                                 } else if (config.botsEnabled) {
                                     auto botCount = std::count_if(clients.begin(), clients.end(),
                                         [](const auto& c) { return c->isBot; });
@@ -1611,7 +1836,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
 
             auto botPair = matchmaker.enqueue(*botPtr);
             if (botPair.has_value()) {
-                auto match = startMatch(*botPair->first, *botPair->second, false);
+                auto match = startMatch(*botPair->first, *botPair->second, false, 0, {});
                 chess::Color botColor = botPair->first->isBot ? chess::Color::White : chess::Color::Black;
                 match->startBot(botColor,
                                 persona ? persona->depth : config.botDepth,

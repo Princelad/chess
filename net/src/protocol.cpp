@@ -317,6 +317,7 @@ bool writeServer(sf::Packet& packet, const WelcomeMsg& msg)
     packet << msg.timeControl << msg.resumeToken
            << msg.variant << msg.startFen;
     writeFlag(packet, msg.arena);
+    packet << static_cast<int32_t>(msg.rounds);
     return static_cast<bool>(packet);
 }
 
@@ -899,6 +900,11 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                    >> msg.variant >> msg.startFen;
             if (!static_cast<bool>(packet)) return std::nullopt;
             if (!readFlag(packet, msg.arena)) return std::nullopt;
+            int32_t rounds = 0;
+            packet >> rounds;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (rounds < 0 || rounds > 7) return std::nullopt;
+            msg.rounds = rounds;
             msg.color = static_cast<Color>(color);
             return msg;
         }

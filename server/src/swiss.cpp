@@ -162,6 +162,8 @@ void SwissTournament::startEvent()
         return;
     phase_ = SwissPhase::Playing;
     round_ = 1;
+    for (auto& entrant : entrants_)
+        entrant.pairedThisRound = false;
 }
 
 bool SwissTournament::applyResult(const std::string& whiteName,
@@ -203,20 +205,30 @@ bool SwissTournament::roundComplete() const
 {
     if (phase_ != SwissPhase::Playing)
         return false;
-    return std::none_of(entrants_.begin(), entrants_.end(),
-                        [](const SwissEntrant& e) { return e.inGame; });
+    // A fresh round has nobody paired yet: not complete until the pairing
+    // pass has consumed every remaining row (game or bye) and every game
+    // has resolved.
+    for (const auto& entrant : entrants_) {
+        if (entrant.inGame || !entrant.pairedThisRound)
+            return false;
+    }
+    return true;
 }
 
 void SwissTournament::markPlaying(std::int64_t id, bool playing)
 {
-    if (auto* row = entrant(id))
+    if (auto* row = entrant(id)) {
         row->inGame = playing;
+        if (playing) row->pairedThisRound = true;
+    }
 }
 
 void SwissTournament::giveBye(std::int64_t id)
 {
-    if (auto* row = entrant(id))
+    if (auto* row = entrant(id)) {
         ++row->byes;
+        row->pairedThisRound = true;
+    }
 }
 
 bool SwissTournament::advance()
@@ -228,6 +240,8 @@ bool SwissTournament::advance()
         return true;
     }
     ++round_;
+    for (auto& entrant : entrants_)
+        entrant.pairedThisRound = false;
     return true;
 }
 

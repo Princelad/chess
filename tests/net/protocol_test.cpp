@@ -462,6 +462,29 @@ TEST(ProtocolRoundTrip, ServerWelcomeCarriesVariantAndStartFen)
               "bqnb1rkr/pppppppp/8/8/8/8/PPPPPPPP/BQNB1RKR w KQkq - 0 1");
 }
 
+TEST(ProtocolRoundTrip, ServerWelcomeCarriesSwissRounds)
+{
+    ServerMessage msg = WelcomeMsg{Color::Black, "Bob", 1500.0, 350.0, false,
+                                   "", "", "", "", true, 5};
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<WelcomeMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_TRUE(m->arena);
+    EXPECT_EQ(m->rounds, 5);
+}
+
+TEST(ProtocolGarbage, ServerWelcomeRoundOutOfRangeFails)
+{
+    for (int rounds : {-1, 8}) {
+        ServerMessage msg = WelcomeMsg{Color::White, "Bob", 1500.0, 350.0,
+                                       false, "", "", "", "", true, rounds};
+        sf::Packet p = freshPacket(serializeServer(msg));
+        EXPECT_FALSE(deserializeServer(p).has_value()) << rounds;
+    }
+}
+
 TEST(ProtocolGarbage, ClientJoinLegacyShapeFails)
 {
     // Append-only v2: a pre-12.1 Join packet (no variant field) must fail
