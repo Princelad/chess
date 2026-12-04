@@ -109,6 +109,29 @@ TEST(SwissPair, EmptyAndSingleton)
     ASSERT_TRUE(single.bye.has_value());
 }
 
+TEST(SwissPair, EightPlayersPairEveryoneOnce)
+{
+    // Scores 8, 6, 6, 4, 4, 2, 2, 0: every entrant pairs exactly once with no
+    // bye (score adjacency, not same-score groups).
+    std::vector<SwissEntrant> idle = {row(1, "A", 8), row(2, "B", 6),
+                                      row(3, "C", 6), row(4, "D", 4),
+                                      row(5, "E", 4), row(6, "F", 2),
+                                      row(7, "G", 2), row(8, "H", 0)};
+    const auto pairing = swissPair(idle);
+    EXPECT_FALSE(pairing.bye.has_value());
+    ASSERT_EQ(pairing.pairs.size(), 4u);
+    std::set<std::int64_t> seen;
+    for (const auto& [l, r] : pairing.pairs) {
+        seen.insert(idle[l].id);
+        seen.insert(idle[r].id);
+    }
+    EXPECT_EQ(seen.size(), 8u);
+    // Score groups, adjacent pairing: 8v6, 6v4, 4v2, 2v0.
+    EXPECT_EQ(pairIds(idle, pairing),
+              (std::set<std::pair<std::int64_t, std::int64_t>>{
+                  {1, 2}, {3, 4}, {5, 6}, {7, 8}}));
+}
+
 TEST(SwissPair, Deterministic)
 {
     std::vector<SwissEntrant> idle = {row(4, "D", 3), row(1, "A", 0),
