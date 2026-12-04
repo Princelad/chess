@@ -602,6 +602,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             const int pa = swissPoints(a);
             const int pb = swissPoints(b);
             if (pa != pb) return pa > pb;
+            if (a.wins != b.wins) return a.wins > b.wins;
             return a.name < b.name;
         });
         chess::net::TournamentStateMsg state;
