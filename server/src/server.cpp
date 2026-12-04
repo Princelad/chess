@@ -26,6 +26,7 @@
 #include "match.h"
 #include "matchmaker.h"
 #include "send.h"
+#include "spectate_select.h"
 #include "swiss.h"
 #include "tournament.h"
 
@@ -231,19 +232,6 @@ static void sendFreshProfile(Client& rejoiner, const Match& match,
         sendProfileTo(rejoiner, *row);
 }
 
-// Case-insensitive seat-name match for spectate lookups (12.4): the same
-// relaxation the account NOCASE checks use, so a typed "alice" finds
-// "Alice" — a watcher should not lose a game over case.
-static bool spectateNameEquals(const std::string& a, const std::string& b)
-{
-    if (a.size() != b.size()) return false;
-    for (std::size_t i = 0; i < a.size(); ++i)
-        if (std::tolower(static_cast<unsigned char>(a[i]))
-            != std::tolower(static_cast<unsigned char>(b[i])))
-            return false;
-    return true;
-}
-
 // The SpectateStateMsg for one match (12.4) — Match owns the snapshot so
 // the takeback path re-sends it identically.
 static chess::net::SpectateStateMsg spectateSnapshotOf(const Match& match)
@@ -252,10 +240,10 @@ static chess::net::SpectateStateMsg spectateSnapshotOf(const Match& match)
 }
 
 // Binds a connection as a live-game watcher (12.4): the non-empty name
-// picks the match whose seat carries it (either side), the empty name
-// picks any running game — the first one, deterministic for tests and
-// for the one-click Watch flow. Only idle (Connected) connections may
-// spectate; seated/queued ones have their own game to mind.
+// picks the match whose seat carries it (either side); the empty name is
+// 18.4's TV channel — the highest combined-rated live game. Only idle
+// (Connected) connections may spectate; seated/queued ones have their own
+// game to mind.
 static void handleSpectate(Client& client, const chess::net::SpectateMsg& msg,
                            const MatchVec& matches)
 {
@@ -280,22 +268,7 @@ static void handleSpectate(Client& client, const chess::net::SpectateMsg& msg,
         client.spectating = nullptr;
     }
 
-    Match* target = nullptr;
-    for (auto& match : matches) {
-        if (!match->isActive())
-            continue;
-        if (msg.name.empty()) {
-            target = match.get(); // any live game: first one wins
-            break;
-        }
-        const auto white = match->seat(chess::Color::White);
-        const auto black = match->seat(chess::Color::Black);
-        if (spectateNameEquals(white.name, msg.name)
-            || spectateNameEquals(black.name, msg.name)) {
-            target = match.get();
-            break;
-        }
-    }
+    Match* target = chess::server::selectSpectateTarget(matches, msg.name);
 
     if (target == nullptr) {
         sendTo(client, chess::net::ErrorMsg{

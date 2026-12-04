@@ -186,6 +186,33 @@ TEST_F(SpectatorE2eTest, GameOverUnbindsAndInformsTheStands)
     EXPECT_EQ(err->message, "No games in progress");
 }
 
+TEST_F(SpectatorE2eTest, NextGameRebindsToAnotherLiveMatch)
+{
+    // Two live games; the watcher follows the first one to its end, then
+    // re-sends the empty sentinel — the TV re-bind must land on the other
+    // game (the finished match is no longer active).
+    sf::TcpSocket white1 = connectClient();
+    sf::TcpSocket black1 = connectClient();
+    joinBoth(white1, black1, "Alice", "Bob");
+
+    sf::TcpSocket white2 = connectClient();
+    sf::TcpSocket black2 = connectClient();
+    joinBoth(white2, black2, "Carol", "Dave");
+
+    sf::TcpSocket watcher = connectClient();
+    auto first = spectate(watcher, "Alice");
+    ASSERT_TRUE(first.has_value());
+
+    sendMsg(white1, chess::net::ResignMsg{});
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(watcher).has_value());
+
+    sendMsg(watcher, chess::net::SpectateMsg{""});
+    auto next = await<chess::net::SpectateStateMsg>(watcher);
+    ASSERT_TRUE(next.has_value());
+    EXPECT_EQ(next->whiteName, "Carol");
+    EXPECT_EQ(next->blackName, "Dave");
+}
+
 TEST_F(SpectatorE2eTest, TakebackResyncsTheWatchedChain)
 {
     sf::TcpSocket white = connectClient();

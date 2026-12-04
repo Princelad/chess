@@ -911,7 +911,7 @@ fields survive as a collapsible drawer; suite green; protocol untouched
 
 ---
 
-## Phase 18 — Challenges, lobbies & Swiss (`client/` + `server/` + `net/`) — planned (`v2.1.0`)
+## Phase 18 — Challenges, lobbies & Swiss (`client/` + `server/` + `net/`)
 
 **Goal:** close the "this isn't a real chess site yet" gap — play a specific
 friend, pick an opponent from a lobby, and run a proper Swiss event instead of
@@ -943,14 +943,14 @@ renumbered)
   - [x] `TournamentLobbyScreen` gains a mode + rounds cycler and a "Round 2/5 - 1 game in progress" status; standings table reused unchanged
   - Tests: `swissPair` (4/6/8 players, score groups, no rematch, bye), `SwissState` lifecycle, e2e 4-player/2-round event
 
-- [ ] **18.4 TV / auto-spectate**
-  - [ ] The empty `SpectateMsg` sentinel now picks the **highest-rated live match** (combined rating), not "first active"
-  - [ ] Spectator game-over gains "Next game" (re-sends the empty spectate) beside Leave; hub "Watch TV" card
+- [x] **18.4 TV / auto-spectate**
+  - [x] The empty `SpectateMsg` sentinel now picks the **highest-rated live match** (combined rating), not "first active"
+  - [x] Spectator game-over gains "Next game" (re-sends the empty spectate) beside Leave; hub "Watch TV" card
   - Tests: server selection prefers the higher-rated match; spectator next-game e2e
 
-- [ ] **18.5 Consistency + release pass**
-  - [ ] Hub cards (Play a friend / Lobby / TV) wired, tokens-only paint, no dead menu entries
-  - [ ] README + screenshots, `AGENTS.md` contract bullets, version-table row, `kAppVersion = "2.1.0"`
+- [x] **18.5 Consistency + release pass**
+  - [x] Hub cards (Play a friend / Lobby / TV) wired, tokens-only paint, no dead menu entries
+  - [x] README + screenshots, `AGENTS.md` contract bullets, version-table row, `kAppVersion = "2.1.0"`
   - Tests: full suite + zero-warning GCC/Clang
 
 **Deliberately out:** inviting an idle named player, correspondence chess, new

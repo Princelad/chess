@@ -132,10 +132,10 @@ ConnectScreen::ConnectScreen(App& app)
     arenaBtn_.setStyle(ui::buttonBronze());
     arenaBtn_.setOnClick([this] { startBrowse(BrowseTarget::Arena); });
 
-    // Watch (12.4): a fourth browse-style entry — connect, optionally log
-    // in, then spectate. The name field is the spectate target: it follows
-    // that named player's live game on either side.
-    watchBtn_.setLabel("Watch");
+    // Watch TV (18.4): connect then spectate the highest-rated live game —
+    // the empty sentinel. No name/login needed (watching is anonymous);
+    // by-name watching stays on the Lobby's live-game rows.
+    watchBtn_.setLabel("Watch TV");
     watchBtn_.setStyle(ui::buttonSlate());
     watchBtn_.setOnClick([this] { startBrowse(BrowseTarget::Watch); });
 
@@ -364,11 +364,10 @@ void ConnectScreen::openBrowseTarget()
         app_.switchScreen(std::make_unique<TournamentLobbyScreen>(
             app_, timeControl(), variant(), std::move(joinName)));
     } else if (browseTarget_ == BrowseTarget::Watch) {
-        // The name field is the spectate target (empty would mean "any
-        // running game" server-side; the button stays behind the join
-        // gate so it always carries a follow name).
-        const std::string target = name();
-        app_.connection().spectate(target);
+        // 18.4 TV: the empty sentinel picks the highest-rated live game
+        // server-side. The name field is deliberately unused — by-name
+        // watching goes through the Lobby's live-game rows instead.
+        app_.connection().spectate("");
         app_.switchScreen(std::make_unique<GameScreen>(
             app_, Color::White, std::string{}, std::nullopt, false,
             std::string{}, std::string{}, std::string{}, false, true));
@@ -398,7 +397,12 @@ void ConnectScreen::openBrowseTarget()
 // leaderboard is the global top-N either way.
 void ConnectScreen::startBrowse(BrowseTarget target)
 {
-    if (name().empty() || phase_ != ConnectPhase::Idle) return;
+    if (phase_ != ConnectPhase::Idle) return;
+    // TV needs no identity (18.4); every other browse target is a
+    // named connection (archive's "my games" filter, arena/challenge
+    // guest names).
+    const bool needsName = target != BrowseTarget::Watch;
+    if (needsName && name().empty()) return;
 
     const auto portNum = parsePort(fields_[1].text());
     if (!portNum) {
@@ -406,7 +410,10 @@ void ConnectScreen::startBrowse(BrowseTarget target)
         return;
     }
 
-    app_.setLastConnection(fields_[0].text(), fields_[1].text(), fields_[2].text());
+    // An unnamed TV dial keeps the previously saved name (a cleared field
+    // must not erase the player's remembered identity).
+    app_.setLastConnection(fields_[0].text(), fields_[1].text(),
+                           name().empty() ? app_.lastName() : name());
     app_.clearProfile();
     error_.setText("");
     browseTarget_ = target;
@@ -559,7 +566,8 @@ void ConnectScreen::update(float dtSec)
     {
         // Archives need the profile only for the "my games" filter, the
         // leaderboard not at all; the login still refreshes last_seen/RD.
-        if (!password().empty()) {
+        // TV never logs in (18.4): watching is anonymous.
+        if (browseTarget_ != BrowseTarget::Watch && !password().empty()) {
             phase_ = ConnectPhase::AwaitingProfile;
             status_.setText("Logging in...");
             app_.connection().send(
