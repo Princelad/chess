@@ -28,6 +28,7 @@ src/connection.cpp
     src/screens/game_over_screen.cpp
     src/screens/history_screen.cpp
     src/screens/leaderboard_screen.cpp
+    src/screens/friends_screen.cpp
     src/screens/local_game_screen.cpp
     src/screens/persona_select_screen.cpp
     src/screens/play_hub_screen.cpp
