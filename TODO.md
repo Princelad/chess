@@ -59,6 +59,11 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | Audit — round 10 | `v2.0.11` | Offer-prompt lifecycle, rematch handover over pushed screens, draw-offer responders |
 | Audit — round 11 | `v2.0.12` | Engine teardown/fd hygiene, connection socket teardown + off-thread DNS, GameScreen spectator/input fixes |
 | 18 — Challenges, lobbies & Swiss | `v2.1.0` | Play-a-friend invites, open-game browser, Swiss tournaments, TV |
+| 19 — Social layer & profiles | `v2.2.0` | Friends, presence, profiles, direct invites, lobby chat |
+| 20 — Variant expansion | `v2.3.0` | King of the Hill, Three-check, Antichess, Crazyhouse |
+| 21 — Learning & content | `v2.4.0` | Opening explorer, puzzle themes/rating, PGN import, studies |
+| 22 — Daily / correspondence chess | `v2.5.0` | Persistent multi-day games across logins and restarts |
+| 23 — Platform, accessibility & fair play | `v2.6.0` | Windows/macOS, a11y, i18n, reporting and moderation |
 
 ---
 
@@ -953,9 +958,10 @@ renumbered)
   - [x] README + screenshots, `AGENTS.md` contract bullets, version-table row, `kAppVersion = "2.1.0"`
   - Tests: full suite + zero-warning GCC/Clang
 
-**Deliberately out:** inviting an idle named player, correspondence chess, new
-variants, profiles/rating graphs, board editor, chat lobby. Those are separate
-phases.
+**Phases 19–23 below cover the old deliberately-out list** — inviting an idle
+named player, correspondence chess, new variants, profiles/rating graphs and a
+chat lobby. Still deliberately out after this arc: board editor, team battles,
+correspondence tournaments, server-side engine analysis, mobile/web client.
 
 ### Phase 18 contract rules (for AGENTS.md)
 
@@ -963,6 +969,206 @@ phases.
 - Lobby snapshots are read-only and capped; a directed pair re-validates the target's queue entry at click time.
 - Swiss never rides the arena pass: a round advances only when all its games are finished; pairing is the pure `swissPair`.
 - TV is the empty spectate sentinel, now highest-rated; "Next game" re-sends it.
+
+---
+
+## Phase 19 — Social layer & profiles (`client/` + `server/` + `db/` + `net/`)
+
+**Goal:** the social surface a real chess site needs: friends and presence,
+player profiles with per-class ratings and history, direct invites to an idle
+player, and a shared lobby chat. Everything builds on the existing account,
+challenge and rating machinery; no rules-engine changes.
+
+**Exit version:** `v2.2.0` — add/remove friends, see who is online, open any
+player's profile, invite an online player directly, and chat in the lobby;
+protocol append-only; suite green.
+
+- [x] **19.1 Friends + presence schema (rev 4)**
+  - [x] `friendships(a_id, b_id, status, requested_by, created_at)` with the canonical pair stored in id order (`PRIMARY KEY` + `CHECK(a_id < b_id)`), status `pending`/`accepted`; `requested_by` keeps a pending request's direction; request/accept/decline/remove store methods on `PlayerStore` (a cross request auto-accepts)
+  - [x] `rating_history(player_id, class, rating, deviation, at)` written by `applyRatedGame` (one row per player per rated game) so profiles draw a rating graph without replaying Glicko
+  - [x] Server presence derived by scanning live connections for the account id (no separate map — the client vector is small and always authoritative on login/disconnect); guests never appear as friends (name-only identity)
+  - Tests: friendship canonical-pair uniqueness, accept/decline/remove, rating-history append, presence flips in e2e
+
+- [x] **19.2 Friends protocol + panel**
+  - [x] Append-only tags: `FriendListRequest` / `FriendRequest` / `FriendAccept` / `FriendDecline` / `FriendRemove` (29-33) and server `FriendList` / `FriendNotice` (26-27); `FriendListMsg` (name, online, rating, status) and `FriendNoticeMsg` (request/accept/online change); list answered in any connection state (archive/leaderboard parity)
+  - [x] Friends panel reached from the hub card: online-first list with avatars, add-by-name field, accept/decline/remove, Challenge/Watch buttons reusing the existing challenge/spectator paths
+  - Tests: protocol round-trip/garbage; e2e request -> accept -> both lists show the friendship; presence flips online/offline
+
+- [ ] **19.3 Player profiles**
+  - [ ] `PlayerProfileRequestMsg{name}` → `PlayerProfileMsg` (new tag, not the own-identity `ProfileMsg`): joined date, per-class rows, recent archive entries, online state, friendship state; trailing-safe fields
+  - [ ] `ProfileScreen` reachable from leaderboard rows, lobby rows, friends, chat names and the game-over opponent; per-class rating table + W/L/D, rating sparkline from `rating_history`, recent games opening the archive viewer
+  - Tests: aggregation for a sparse class set (factory defaults, no materialized rows), guest profile (name-only, no account fields), unknown name error
+
+- [ ] **19.4 Direct invites (idle player)**
+  - [ ] `InviteMsg{target, tc, variant, color}` / `InviteAccept` / `InviteDecline`; server targets an online account, one pending invite per connection, 60 s expiry swept every pass; accept reuses the 18.1 challenge `startMatch` terms
+  - [ ] Incoming-invite prompt anywhere a connection is idle; decline notice to the inviter; an invite to a player already in a game answers "That player is busy"
+  - Tests: invite lifecycle/expiry/one-per-connection; e2e invite → accept → `WelcomeMsg`; self-invite and offline-target refusals
+
+- [ ] **19.5 Lobby chat**
+  - [ ] `LobbyChatMsg{text}` → `LobbyChatBroadcast{name, text}` relayed to every `Connected` connection; rate limit per connection; no persistence; refused from seats/spectators (match chat is unchanged)
+  - [ ] Client: lobby chat panel on the hub, reusing 11.8's timestamp/name-color/mute renderer; `/mute` stays client-local
+  - Tests: protocol round-trip; e2e relay to multiple connections and rate-limit refusal
+
+- [ ] **19.6 Consistency + release pass**
+  - [ ] Tokens-only paint for the new panels/screens; README + AGENTS contract bullets; version table + `kAppVersion = "2.2.0"`
+  - Tests: full suite + zero-warning GCC/Clang
+
+---
+
+## Phase 20 — Variant expansion (`core/` + `net/` + `server/` + `client/` + `db/`)
+
+**Goal:** a lichess-style variant menu beyond Chess960 — King of the Hill,
+Three-check, Antichess and Crazyhouse — without destabilizing standard or
+Chess960 play.
+
+**Exit version:** `v2.3.0` — all four variants playable online and locally,
+variant-aware hub/challenge/arena/lobby UI and archive labels; standard and
+Chess960 perft unchanged; protocol append-only.
+
+- [ ] **20.1 Core variant framework**
+  - [ ] `Variant` enum (Standard, Chess960, KingOfTheHill, ThreeCheck, Antichess, Crazyhouse) + `rules` dispatch for start position, move legality, win condition and draws; standard/FRC paths stay byte-identical
+  - [ ] `GameOverReason` appends variant reasons (`KingToCenter`, `ThreeChecks`, `AntichessWin`, `VariantDraw`); `evaluateGameState` takes the variant
+  - Tests: standard/Chess960 perft pins unchanged; variant dispatch unit tests
+
+- [ ] **20.2 KOTH + Three-check + Antichess**
+  - [ ] KOTH: a legal move that leaves the mover's king on d4/e4/d5/e5 wins; passing through the centre does not
+  - [ ] Three-check: track checks delivered per side (a double check counts once); the third wins; SAN check markers unchanged
+  - [ ] Antichess: captures are mandatory; win by losing all pieces; check/checkmate do not end the game; promotion may be to any non-king piece
+  - Tests: canned forced positions per variant, mandatory-capture checks, start-position movegen, SAN round-trips
+
+- [ ] **20.3 Crazyhouse**
+  - [ ] Pockets in `State` per color; captures flip the captured piece into the capturer's pocket; drop moves (`P@e4`, `N@f3`) with pawns barred from the first/eighth rank; movegen + make/unmake + SAN parse/format
+  - [ ] Client pockets UI (counts beside each player card) with click/drag-to-drop; BoardView drop highlighting
+  - Tests: drop generation/legality, pocket capture/restore, SAN round-trips, perft sanity positions
+
+- [ ] **20.4 Variant-aware protocol + UI**
+  - [ ] `sanitizeVariant` accepts the four new exact tags; hub, ChallengeScreen, Arena/Swiss and LobbyScreen variant cyclers list them; welcome/challenge/lobby/arena keys carry them unchanged
+  - [ ] Archive rows gain a trailing `variant` column (schema rev 5) and `ArchiveGameMsg` gains the trailing tag so KOTH/Three-check/Antichess (standard start FEN) replay correctly
+  - [ ] Game-over text, spectator HUD and report/analysis labels show the variant
+  - Tests: protocol round-trip per variant, archive replay per variant, e2e pairing per variant
+
+- [ ] **20.5 Rating policy**
+  - [ ] The four new variants ship **unrated** for this phase (arena parity) so no existing rating class is polluted; Chess960 keeps its current TC-keyed behavior. A variant-dimension rating split is a follow-up, not part of 20.
+  - Tests: a variant game leaves every `player_ratings` row untouched; the archive label says unrated
+
+- [ ] **20.6 Consistency + release pass**
+  - [ ] Tokens-only variant chrome; README variant table + AGENTS contract bullets; version table + `kAppVersion = "2.3.0"`
+  - Tests: full suite + zero-warning GCC/Clang
+
+---
+
+## Phase 21 — Learning & content (`client/` + `server/` + `db/` + `net/`)
+
+**Goal:** give players something to study between games: an opening explorer
+built from the archive, themed puzzles with a tactics rating, PGN import and
+saved studies in the analysis board.
+
+**Exit version:** `v2.4.0` — explorer panel in Analysis, puzzle themes/rating
+dashboard, PGN import and local studies; suite green.
+
+- [ ] **21.1 Opening explorer**
+  - [ ] `game_moves(game_id, ply, san, position_key)` populated on archive insert (schema rev 6) plus a one-shot backfill pass that replays existing archive rows; `position_key` = the four-field FEN (side to move, castling, ep included)
+  - [ ] `ExplorerRequestMsg{fen, limit}` → `ExplorerReplyMsg{rows[{san, games, whiteWins, draws, blackWins, avgRating}]}` answered in any connection state, capped rows
+  - [ ] AnalysisScreen explorer panel: top moves with counts/win split; clicking a row plays it; empty state for unindexed positions
+  - Tests: position-key normalization, aggregation counts/win rates, cap, backfill idempotence
+
+- [ ] **21.2 Puzzle themes + tactics rating**
+  - [ ] Tag the bundled puzzle set (mate-in-1/2, fork, pin, back-rank, endgame) via PGN headers or a sidecar; theme filter in PuzzleScreen and Rush pool selection
+  - [ ] Per-attempt result (solve/fail/hint) feeds a Glicko-2-style tactics rating, stored client-local for guests and server-side for accounts (schema rev 7); one overall rating, no per-theme split in this phase
+  - [ ] Puzzle dashboard: rating, solved/total, streak, per-theme accuracy
+  - Tests: tag round-trip, rating update math against pinned examples, dashboard aggregation
+
+- [ ] **21.3 PGN import + studies**
+  - [ ] Import a PGN by typed path or SFML file-drop into AnalysisScreen (parse with 8.4, reject junk with a status line)
+  - [ ] Save/reopen the current analysis as a study: mainline + per-ply annotations, stored under the config dir (client-local, no wire)
+  - Tests: import round-trip, junk refusal, study save/load round-trip
+
+- [ ] **21.4 Lessons (optional, may defer)**
+  - [ ] Bundled annotated lesson PGNs + a lesson browser that steps through comments/highlights
+  - [ ] If deferred, record it in AGENTS.md as an explicit non-goal of `v2.4.0`
+
+- [ ] **21.5 Consistency + release pass**
+  - [ ] Tokens-only new panels; README + AGENTS; version table + `kAppVersion = "2.4.0"`
+  - Tests: full suite + zero-warning GCC/Clang
+
+---
+
+## Phase 22 — Daily / correspondence chess (`server/` + `db/` + `net/` + `client/`)
+
+**Goal:** lichess/chess.com daily chess — games that survive server restarts
+and are played at days-per-move pace, not in one sitting. This is the arc's
+only structural server change: `Match` stays the live engine, daily games get
+their own persistent store.
+
+**Exit version:** `v2.5.0` — create/join daily games, play them across logins
+and server restarts, flag on deadline, see "your move" on login; suite green.
+
+- [ ] **22.1 Persistent daily store (schema rev 8)**
+  - [ ] `daily_games(id, white_id/name, black_id/name, variant, start_fen, days_per_move, rated, status, result, reason, san_moves, created_at, last_move_at, next_deadline)`; every move writes in one transaction
+  - [ ] Server `DailyManager` loads open games on startup, validates moves through the same rules engine (SAN chain replay), applies results, and sweeps deadlines every pass
+  - [ ] Accounts only (a guest has no durable identity); rated iff both are accounts, TC class keyed `daily`
+  - Tests: DB round-trip, restart recovery (a second manager reads the same games), concurrent games, junk SAN refusal
+
+- [ ] **22.2 Days-per-move clocks**
+  - [ ] Wire TC form `"1d"`/`"3d"`/`"7d"`/`"14d"` parsed beside `parseTimeControl`; deadline = `last_move_at + N days`; expiry = loss on time, checked by the pass
+  - [ ] Weekend/holiday pause deliberately out of scope for `v2.5.0` (documented)
+  - Tests: deadline math on UTC days, timeout result, no clock on live games
+
+- [ ] **22.3 Protocol**
+  - [ ] Append-only clients: `DailyCreate` / `DailyJoin` / `DailyList` / `DailyOpen` / `DailyMove` / `DailyResign` / `DailyDrawOffer` / `DailyDrawAnswer`; server `DailyListMsg`, `DailyStateMsg` (full SAN chain + deadlines + seats), `DailyNoticeMsg`
+  - [ ] Login reply grows a trailing "your move in N daily games" figure; draw offers persist with a 24 h expiry and are answered on next open
+  - Tests: protocol round-trip/garbage, list filtering, offer expiry, resume-on-login count
+
+- [ ] **22.4 Client daily screen**
+  - [ ] `DailyScreen`: my games (your move first), open game board in a daily mode of `GameScreen` (no premove/clock pill, optional move confirmation), create/join by id, resign/draw offer
+  - [ ] Hub "Daily" card + notification badge; opening a daily game replays the SAN chain and reuses the archive-style viewer controls
+  - Tests: list sorting/your-move marker, board replay, move send path
+
+- [ ] **22.5 Tests + release pass**
+  - [ ] End-to-end: two accounts create/join, play a move each, restart the server between moves, finish and rate
+  - [ ] Tokens-only new screen; README + AGENTS daily contract; version table + `kAppVersion = "2.5.0"`
+  - Tests: full suite + zero-warning GCC/Clang
+
+---
+
+## Phase 23 — Platform, accessibility & fair play (`client/` + `server/` + `uci/` + CI)
+
+**Goal:** widen who can run and trust the game: Windows support, an accessible
+client, a translatable UI, and basic fair-play/moderation tools.
+
+**Exit version:** `v2.6.0` — Windows build documented and CI-covered, macOS CI,
+accessibility settings, string-table i18n, report/moderation path; suite green.
+
+- [ ] **23.1 Windows engine bridge**
+  - [ ] Port `uci/src/engine.cpp` to `CreateProcess` + anonymous pipes (same `UciEngine` API, `#ifdef _WIN32`); job object so the child dies with the app
+  - [ ] Windows CI job (MSVC or mingw) covering core/net/db/tests; README platform table updated honestly
+  - Tests: existing UCI tests under the Windows job; fd-hygiene/teardown parity
+
+- [ ] **23.2 macOS CI**
+  - [ ] Homebrew sqlite/SFML configure+build+ctest job; fix any POSIX assumptions it exposes
+  - Tests: full suite on macOS
+
+- [ ] **23.3 Accessibility**
+  - [ ] Colorblind-safe board palettes (appended to the theme family, persistence rule intact) + high-contrast UI token switch
+  - [ ] Keyboard focus ring/order across every screen; reduced-motion setting disabling move animation, entrance and spinner; UI scale setting within the existing layout composer
+  - Tests: palette contrast floors, focus-order table, reduced-motion gate helpers (headless)
+
+- [ ] **23.4 Internationalization**
+  - [ ] String table module (`ui::strings`) replacing user-facing literals; `general.language` config key + Settings cycler; English default, one translated locale shipped as the proof
+  - Tests: key-completeness test (every key present in every locale), no literal leaks in the new screens
+
+- [ ] **23.5 Fair play + moderation**
+  - [ ] `reports(player_id, target, game_id, reason, created_at)` and `bans(player_id, until, reason)` (schema rev 9); `ReportPlayerMsg` from the game-over screen
+  - [ ] Heuristic flag on the archive row (accuracy + move-time outliers) surfaced to a server admin CLI (`chess-server --reports`, `--ban <name>`); login/join refuses a banned account; no automatic bans
+  - Tests: report/ban store round-trip, login refusal, heuristic unit slice
+
+- [ ] **23.6 Performance pass (optional 13.4 revisit)**
+  - [ ] Profile movegen with the existing perft suite before touching anything; bitboards/precomputed attack tables only if measurably slow
+  - Tests: perft unchanged; benchmark note in AGENTS.md
+
+- [ ] **23.7 Consistency + release pass**
+  - [ ] Tokens-only new chrome; README (platform/i18n/a11y) + AGENTS; version table + `kAppVersion = "2.6.0"`
+  - Tests: full suite + zero-warning GCC/Clang
 
 ---
 
