@@ -994,10 +994,11 @@ protocol append-only; suite green.
   - [x] Friends panel reached from the hub card: online-first list with avatars, add-by-name field, accept/decline/remove, Challenge/Watch buttons reusing the existing challenge/spectator paths
   - Tests: protocol round-trip/garbage; e2e request -> accept -> both lists show the friendship; presence flips online/offline
 
-- [ ] **19.3 Player profiles**
-  - [ ] `PlayerProfileRequestMsg{name}` → `PlayerProfileMsg` (new tag, not the own-identity `ProfileMsg`): joined date, per-class rows, recent archive entries, online state, friendship state; trailing-safe fields
-  - [ ] `ProfileScreen` reachable from leaderboard rows, lobby rows, friends, chat names and the game-over opponent; per-class rating table + W/L/D, rating sparkline from `rating_history`, recent games opening the archive viewer
-  - Tests: aggregation for a sparse class set (factory defaults, no materialized rows), guest profile (name-only, no account fields), unknown name error
+- [~] **19.3 Player profiles**
+  - [x] First slice: `PlayerProfileRequestMsg{name}` → `PlayerProfileMsg` (append-only client tag 34 / server tag 28, not the own-identity `ProfileMsg`): joined date, flat record, all five per-class rows, recent archive entries, online state, friendship state
+  - [x] `ProfileScreen` reachable from leaderboard rows and the friends panel; per-class rating table + W/L/D and recent games (no sparkline yet)
+  - [ ] Remaining: rating sparkline from `rating_history`, guest-shaped profiles, lobby/chat-name/game-over entry points, recent games opening the archive viewer
+  - Tests: aggregation for a sparse class set (factory defaults, no materialized rows), guest viewer allowed, unknown name error, recent games read from the archive
 
 - [ ] **19.4 Direct invites (idle player)**
   - [ ] `InviteMsg{target, tc, variant, color}` / `InviteAccept` / `InviteDecline`; server targets an online account, one pending invite per connection, 60 s expiry swept every pass; accept reuses the 18.1 challenge `startMatch` terms
