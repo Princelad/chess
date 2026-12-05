@@ -60,10 +60,35 @@ static std::string canonicalTimeControl(const std::string& tc)
 using ClientVec = std::vector<std::unique_ptr<Client>>;
 using MatchVec = std::vector<std::unique_ptr<Match>>;
 
+// 19.2: the online connection holding an account right now, or nullptr.
+static Client* onlineAccountClient(ClientVec& clients, std::int64_t accountId)
+{
+    for (const auto& other : clients)
+        if (!other->isBot && other->playerId.has_value()
+            && *other->playerId == accountId)
+            return other.get();
+    return nullptr;
+}
+
+// Tells every online accepted friend of `accountId` about a presence or
+// request change (kind uses FriendNoticeMsg's 0/1/2/3 vocabulary).
+static void notifyFriendsOfPresence(ClientVec& clients,
+    chess::db::PlayerStore* players, std::int64_t accountId, int kind)
+{
+    if (players == nullptr)
+        return;
+    for (const auto& row : players->friendsOf(accountId)) {
+        if (row.status != "accepted")
+            continue;
+        if (Client* target = onlineAccountClient(clients, row.playerId))
+            sendTo(*target, chess::net::FriendNoticeMsg{kind});
+    }
+}
+
 static ClientVec::iterator disconnectClient(
     ClientVec::iterator it, ClientVec& clients,
     sf::SocketSelector& selector, Matchmaker& matchmaker,
-    ChallengeRegistry& challenges)
+    ChallengeRegistry& challenges, chess::db::PlayerStore* players)
 {
     Client& client = **it;
     if (!client.isBot) {
@@ -84,6 +109,18 @@ static ClientVec::iterator disconnectClient(
         client.spectating->removeSpectator(client);
     // A dropped challenge dies with its creator (18.1).
     challenges.removeFor(client);
+    // 19.2: the account is offline only when no other connection still
+    // holds it — a mere reconnect must not flicker the friend list.
+    if (client.playerId.has_value()) {
+        const bool stillOnline = std::any_of(clients.begin(), clients.end(),
+            [&client](const auto& other) {
+                return other.get() != &client && other->playerId.has_value()
+                    && *other->playerId == *client.playerId;
+            });
+        if (!stillOnline)
+            notifyFriendsOfPresence(
+                clients, players, *client.playerId, 3);
+    }
     return clients.erase(it);
 }
 
@@ -119,6 +156,122 @@ static bool resolveGuestName(Client& client, chess::db::PlayerStore* players,
     }
     client.name = name;
     return true;
+}
+
+// 19.2: answers FriendListRequestMsg and every successful mutation with the
+// caller's fresh list, online rows first (the client never sorts).
+static void sendFriendList(Client& client, ClientVec& clients,
+                           chess::db::PlayerStore* players)
+{
+    if (players == nullptr || client.isBot || !client.playerId.has_value()) {
+        sendTo(client, chess::net::ErrorMsg{"Friends need an account"});
+        return;
+    }
+    chess::net::FriendListMsg list;
+    for (const auto& row : players->friendsOf(*client.playerId)) {
+        if (list.friends.size()
+            >= static_cast<std::size_t>(chess::net::MaxFriendEntries))
+            break;
+        chess::net::FriendEntryMsg entry;
+        entry.name = row.name;
+        entry.rating = row.rating;
+        entry.online = onlineAccountClient(clients, row.playerId) != nullptr;
+        entry.status = row.status == "accepted" ? 0 : (row.incoming ? 1 : 2);
+        list.friends.push_back(std::move(entry));
+    }
+    std::stable_sort(list.friends.begin(), list.friends.end(),
+        [](const auto& a, const auto& b) { return a.online && !b.online; });
+    sendTo(client, list);
+}
+
+enum class FriendVerb { Request, Accept, Decline, Remove };
+
+static void handleFriendVerb(Client& client, ClientVec& clients,
+    chess::db::PlayerStore* players, FriendVerb verb,
+    const std::string& name)
+{
+    if (players == nullptr || client.isBot || !client.playerId.has_value()) {
+        sendTo(client, chess::net::ErrorMsg{"Friends need an account"});
+        return;
+    }
+    auto target = players->byName(name);
+    if (!target.has_value()) {
+        sendTo(client, chess::net::ErrorMsg{
+            "No account named '" + name + "'"});
+        return;
+    }
+    if (target->id == *client.playerId) {
+        sendTo(client, chess::net::ErrorMsg{"You can't friend yourself"});
+        return;
+    }
+
+    // Notice to the OTHER account after a successful mutation; -1 means the
+    // verb is silent (decline/remove).
+    int notice = -1;
+    switch (verb) {
+        case FriendVerb::Request: {
+            const auto result =
+                players->requestFriend(*client.playerId, target->id);
+            switch (result) {
+                case chess::db::FriendResult::Ok:
+                    notice = 0;
+                    break;
+                case chess::db::FriendResult::AutoAccepted:
+                    notice = 1;
+                    break;
+                case chess::db::FriendResult::AlreadyFriends:
+                    sendTo(client, chess::net::ErrorMsg{
+                        "Already friends with '" + target->name + "'"});
+                    return;
+                case chess::db::FriendResult::AlreadyRequested:
+                    sendTo(client, chess::net::ErrorMsg{
+                        "Friend request already sent to '"
+                        + target->name + "'"});
+                    return;
+                case chess::db::FriendResult::NotFound:
+                    sendTo(client, chess::net::ErrorMsg{
+                        "No account named '" + target->name + "'"});
+                    return;
+                case chess::db::FriendResult::Invalid:
+                    sendTo(client, chess::net::ErrorMsg{
+                        "You can't friend yourself"});
+                    return;
+                case chess::db::FriendResult::Error:
+                    sendTo(client, chess::net::ErrorMsg{
+                        players->errorMessage()});
+                    return;
+            }
+            break;
+        }
+        case FriendVerb::Accept:
+            if (!players->acceptFriend(*client.playerId, target->id)) {
+                sendTo(client, chess::net::ErrorMsg{
+                    "No friend request from '" + target->name + "'"});
+                return;
+            }
+            notice = 1;
+            break;
+        case FriendVerb::Decline:
+            if (!players->declineFriend(*client.playerId, target->id)) {
+                sendTo(client, chess::net::ErrorMsg{
+                    "No friend request from '" + target->name + "'"});
+                return;
+            }
+            break;
+        case FriendVerb::Remove:
+            if (!players->removeFriend(*client.playerId, target->id)) {
+                sendTo(client, chess::net::ErrorMsg{
+                    "No friendship with '" + target->name + "'"});
+                return;
+            }
+            break;
+    }
+
+    sendFriendList(client, clients, players);
+    if (notice >= 0) {
+        if (Client* other = onlineAccountClient(clients, target->id))
+            sendTo(*other, chess::net::FriendNoticeMsg{notice});
+    }
 }
 
 // GameResult name for logs (chess::net's own strings live in its
@@ -1161,7 +1314,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
 
                     if (packet.getDataSize() > MaxPacketSize) {
                         LOG_WARN("Packet too large (" + std::to_string(packet.getDataSize()) + " bytes), disconnecting");
-                        it = disconnectClient(it, clients, selector, matchmaker, challenges);
+                        it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
                         continue;
                     }
 
@@ -1295,6 +1448,33 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 list.games.push_back(std::move(row));
                             }
                             sendTo(client, list);
+                        }
+                        else if (std::get_if<chess::net::FriendListRequestMsg>(
+                                     &*msg)) {
+                            // 19.2: friends are answered in every state
+                            // (archive/leaderboard parity); guests are
+                            // refused inside the helper.
+                            sendFriendList(client, clients, players);
+                        }
+                        else if (auto* friendReq =
+                                std::get_if<chess::net::FriendRequestMsg>(&*msg)) {
+                            handleFriendVerb(client, clients, players,
+                                FriendVerb::Request, friendReq->name);
+                        }
+                        else if (auto* friendAccept =
+                                std::get_if<chess::net::FriendAcceptMsg>(&*msg)) {
+                            handleFriendVerb(client, clients, players,
+                                FriendVerb::Accept, friendAccept->name);
+                        }
+                        else if (auto* friendDecline =
+                                std::get_if<chess::net::FriendDeclineMsg>(&*msg)) {
+                            handleFriendVerb(client, clients, players,
+                                FriendVerb::Decline, friendDecline->name);
+                        }
+                        else if (auto* friendRemove =
+                                std::get_if<chess::net::FriendRemoveMsg>(&*msg)) {
+                            handleFriendVerb(client, clients, players,
+                                FriendVerb::Remove, friendRemove->name);
                         }
                         else if (auto* arenaJoin =
                                 std::get_if<chess::net::TournamentJoinMsg>(&*msg)) {
@@ -1687,7 +1867,14 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 // post-game scoring call and the member would
                                 // strand the event (row stuck inGame).
                                 leaveMembership(client);
+                                const auto priorAccount = client.playerId;
                                 handleLogin(client, *login, players);
+                                // 19.2: a fresh login announces the account
+                                // as online to its accepted friends.
+                                if (client.playerId.has_value()
+                                    && client.playerId != priorAccount)
+                                    notifyFriendsOfPresence(clients, players,
+                                        *client.playerId, 2);
                             } else if (auto* join = std::get_if<chess::net::JoinMsg>(&*msg)) {
                                 // Audit 1.10: queueing unbinds the stands.
                                 unbindSpectator(client);
@@ -1764,12 +1951,12 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                         LOG_WARN("Failed to deserialize message (bad " + std::to_string(client.badMessages) + "/" + std::to_string(MaxBadMessages) + ")");
                         if (client.badMessages >= MaxBadMessages) {
                             LOG_WARN("Too many bad messages, disconnecting");
-                            it = disconnectClient(it, clients, selector, matchmaker, challenges);
+                            it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
                             continue;
                         }
                     }
                 } else {
-                    it = disconnectClient(it, clients, selector, matchmaker, challenges);
+                    it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
                     continue;
                 }
             }
@@ -1843,7 +2030,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                 auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - client.lastActivity).count();
                 if (elapsed > config.timeout) {
                     LOG_INFO("Client idle timeout (" + std::to_string(elapsed) + "s), disconnecting");
-                    it = disconnectClient(it, clients, selector, matchmaker, challenges);
+                    it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
                     continue;
                 }
                 ++it;
