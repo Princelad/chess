@@ -118,6 +118,11 @@ public:
     std::optional<ClassRating> classRatingFor(
         std::int64_t playerId, const std::string& timeControl);
 
+    // All five class rows for a profile (19.3), in kRatingClasses order:
+    // stored values where they exist, factory defaults otherwise. Read-only
+    // — sparse accounts stay sparse.
+    std::vector<ClassRating> classRatingsFor(std::int64_t playerId);
+
     // Applies Glicko-2 idle-period deviation growth (10.2, extended 11.1b):
     // each class row the player owns grows independently — one growth step
     // per full rating period (day) since that row's last_rated_at, capped at
@@ -156,6 +161,10 @@ public:
 private:
     std::optional<Player> rowBy(Statement& stmt);
     static void scanRow(const Statement& stmt, Player& player);
+    // One player_ratings row by its exact class name; factory defaults when
+    // the row is missing (never written).
+    std::optional<ClassRating> classRowFor(
+        std::int64_t playerId, const std::string& ratingClass);
 
     Database& db_;
     std::string errorMessage_;

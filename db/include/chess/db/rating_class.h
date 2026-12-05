@@ -1,9 +1,16 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string_view>
 
 namespace chess::db {
+
+// Every rating class (19.3), in display order. Kept beside the classifier so
+// a taxonomy change cannot leave the profile aggregation stale.
+inline constexpr std::array<const char*, 5> kRatingClasses = {
+    "bullet", "blitz", "rapid", "classical", "unlimited"};
+
 
 // Rating classes by time control (10.2). The class taxonomy is ready now so
 // 11.1 clocks can key ratings per class the moment games carry a time

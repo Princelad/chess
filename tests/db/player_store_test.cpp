@@ -606,5 +606,43 @@ TEST(PlayerStore, RatingHistoryAppendsOneRowPerPlayerPerGame)
     EXPECT_EQ(stmt.step(), Statement::Step::Done);
 }
 
+TEST(PlayerStore, ClassRatingsForFillsDefaultsWithoutWriting)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto alice = players.registerPlayer("Alice", "pw");
+    const auto bob = players.registerPlayer("Bob", "pw");
+    ASSERT_TRUE(alice && bob);
+
+    const auto fresh = players.classRatingsFor(alice->id);
+    ASSERT_EQ(fresh.size(), 5u);
+    EXPECT_EQ(fresh[0].ratingClass, "bullet");
+    EXPECT_EQ(fresh[1].ratingClass, "blitz");
+    EXPECT_EQ(fresh[4].ratingClass, "unlimited");
+    for (const auto& row : fresh) {
+        EXPECT_EQ(row.playerId, alice->id);
+        EXPECT_DOUBLE_EQ(row.rating, 1500.0);
+        EXPECT_DOUBLE_EQ(row.ratingDeviation, 350.0);
+        EXPECT_EQ(row.wins, 0);
+    }
+
+    ASSERT_TRUE(players.applyRatedGame(alice->id, bob->id,
+        chess::net::GameResult::WhiteWins, "1+0").has_value());
+    const auto after = players.classRatingsFor(alice->id);
+    ASSERT_EQ(after.size(), 5u);
+    EXPECT_NE(after[0].rating, 1500.0) << "bullet moved";
+    EXPECT_EQ(after[0].wins, 1);
+    EXPECT_DOUBLE_EQ(after[1].rating, 1500.0) << "blitz untouched";
+    EXPECT_DOUBLE_EQ(after[4].rating, 1500.0) << "unlimited default";
+
+    // Sparse: only the two bullet rows were written.
+    Statement count;
+    ASSERT_TRUE(count.prepare(db.handle(),
+        "SELECT COUNT(*) FROM player_ratings"));
+    ASSERT_EQ(count.step(), Statement::Step::Ready);
+    EXPECT_EQ(count.columnInt(0), 2);
+}
+
 } // namespace
 } // namespace chess::db
