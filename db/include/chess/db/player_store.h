@@ -53,6 +53,29 @@ struct RatedUpdate {
     Player black;
 };
 
+// One friendship as seen from a particular account (19.1). The pair is
+// stored once in id order; `incoming` tells a pending request apart from
+// the viewer's own outgoing one.
+struct FriendRecord {
+    std::int64_t playerId = 0;
+    std::string name;
+    double rating = 1500.0;
+    std::string status; // "pending" | "accepted"
+    std::int64_t requestedBy = 0;
+    std::int64_t createdAt = 0;
+    bool incoming = false;
+};
+
+enum class FriendResult {
+    Ok,             // a new pending request was stored
+    AutoAccepted,   // the other side had already asked: now accepted
+    AlreadyFriends,
+    AlreadyRequested,
+    NotFound,
+    Invalid,
+    Error,
+};
+
 // SQL-backed account store over a Database.
 class PlayerStore {
 public:
@@ -115,6 +138,18 @@ public:
     // no class field yet) serves the mirrored "unlimited" class; per-class
     // boards wait for the phase 12 wire.
     std::vector<Player> topPlayers(int limit, int minGames = 1);
+
+    // Friendships (19.1): the pair is stored once with the smaller id first.
+    // A request the other side already asked is accepted on the spot.
+    FriendResult requestFriend(std::int64_t selfId, std::int64_t otherId);
+    // Accepts an incoming pending request; false when none is pending.
+    bool acceptFriend(std::int64_t selfId, std::int64_t otherId);
+    // Declines an incoming pending request; false when none is pending.
+    bool declineFriend(std::int64_t selfId, std::int64_t otherId);
+    // Removes the row whatever its state (friend or outgoing request).
+    bool removeFriend(std::int64_t selfId, std::int64_t otherId);
+    // Every row involving the account, name-ordered.
+    std::vector<FriendRecord> friendsOf(std::int64_t playerId);
 
     const std::string& errorMessage() const { return errorMessage_; }
 

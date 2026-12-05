@@ -119,7 +119,7 @@ TEST(Database, SchemaVersionStamp)
     Statement stmt;
     ASSERT_TRUE(stmt.prepare(db.handle(), "PRAGMA user_version"));
     ASSERT_EQ(stmt.step(), Statement::Step::Ready);
-    EXPECT_EQ(stmt.columnInt(0), 3);
+    EXPECT_EQ(stmt.columnInt(0), 4);
 }
 
 TEST(Database, MigrationAddsLastRatedColumn)
@@ -169,7 +169,7 @@ TEST(Database, MigrationAddsLastRatedColumn)
         Statement stmt;
         ASSERT_TRUE(stmt.prepare(db.handle(), "PRAGMA user_version"));
         ASSERT_EQ(stmt.step(), Statement::Step::Ready);
-        EXPECT_EQ(stmt.columnInt(0), 3);
+        EXPECT_EQ(stmt.columnInt(0), 4);
 
         PlayerStore players(db);
         const auto ada = players.byName("Ada");

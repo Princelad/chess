@@ -508,5 +508,103 @@ TEST(PlayerStore, IdleGrowthPerClassIndependently)
     EXPECT_EQ(flat.wins, 0);
 }
 
+TEST(PlayerStore, FriendRequestIsCanonicalAndCrossRequestAccepts)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto alice = players.registerPlayer("Alice", "pw");
+    const auto bob = players.registerPlayer("Bob", "pw");
+    ASSERT_TRUE(alice && bob);
+
+    EXPECT_EQ(players.requestFriend(alice->id, bob->id),
+              FriendResult::Ok);
+    auto bobView = players.friendsOf(bob->id);
+    ASSERT_EQ(bobView.size(), 1u);
+    EXPECT_EQ(bobView[0].name, "Alice");
+    EXPECT_EQ(bobView[0].status, "pending");
+    EXPECT_TRUE(bobView[0].incoming);
+
+    // The reverse request is the same canonical row, not a second one: the
+    // pair auto-accepts instead of duplicating.
+    EXPECT_EQ(players.requestFriend(bob->id, alice->id),
+              FriendResult::AutoAccepted);
+    EXPECT_EQ(players.requestFriend(alice->id, bob->id),
+              FriendResult::AlreadyFriends);
+
+    auto aliceView = players.friendsOf(alice->id);
+    ASSERT_EQ(aliceView.size(), 1u);
+    EXPECT_EQ(aliceView[0].name, "Bob");
+    EXPECT_EQ(aliceView[0].status, "accepted");
+    EXPECT_FALSE(aliceView[0].incoming);
+
+    Statement stmt;
+    ASSERT_TRUE(stmt.prepare(db.handle(),
+        "SELECT a_id < b_id, COUNT(*) FROM friendships"));
+    ASSERT_EQ(stmt.step(), Statement::Step::Ready);
+    EXPECT_EQ(stmt.columnInt(0), 1) << "stored in id order";
+    EXPECT_EQ(stmt.columnInt(1), 1) << "one row for the pair";
+}
+
+TEST(PlayerStore, FriendAcceptDeclineRemove)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto alice = players.registerPlayer("Alice", "pw");
+    const auto bob = players.registerPlayer("Bob", "pw");
+    const auto carol = players.registerPlayer("Carol", "pw");
+    ASSERT_TRUE(alice && bob && carol);
+
+    ASSERT_EQ(players.requestFriend(alice->id, bob->id), FriendResult::Ok);
+    EXPECT_FALSE(players.acceptFriend(alice->id, bob->id))
+        << "the requester cannot accept their own request";
+    EXPECT_TRUE(players.acceptFriend(bob->id, alice->id));
+    EXPECT_EQ(players.friendsOf(bob->id).front().status, "accepted");
+
+    ASSERT_EQ(players.requestFriend(carol->id, alice->id), FriendResult::Ok);
+    EXPECT_TRUE(players.declineFriend(alice->id, carol->id));
+    EXPECT_EQ(players.friendsOf(alice->id).size(), 1u);
+    EXPECT_TRUE(players.friendsOf(carol->id).empty());
+    EXPECT_FALSE(players.declineFriend(alice->id, carol->id));
+
+    EXPECT_TRUE(players.removeFriend(bob->id, alice->id));
+    EXPECT_TRUE(players.friendsOf(alice->id).empty());
+    EXPECT_FALSE(players.removeFriend(bob->id, alice->id));
+
+    EXPECT_EQ(players.requestFriend(alice->id, alice->id),
+              FriendResult::Invalid);
+    EXPECT_EQ(players.requestFriend(alice->id, 9999), FriendResult::NotFound);
+}
+
+TEST(PlayerStore, RatingHistoryAppendsOneRowPerPlayerPerGame)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto white = players.registerPlayer("Ada", "pw");
+    const auto black = players.registerPlayer("Bob", "pw");
+    ASSERT_TRUE(white && black);
+
+    const auto update = players.applyRatedGame(
+        white->id, black->id, chess::net::GameResult::WhiteWins, "3+2");
+    ASSERT_TRUE(update.has_value());
+
+    Statement stmt;
+    ASSERT_TRUE(stmt.prepare(db.handle(),
+        "SELECT player_id, class, rating, deviation FROM rating_history "
+        "ORDER BY player_id"));
+    ASSERT_EQ(stmt.step(), Statement::Step::Ready);
+    EXPECT_EQ(stmt.columnInt64(0), white->id);
+    EXPECT_EQ(stmt.columnText(1), "blitz");
+    EXPECT_DOUBLE_EQ(stmt.columnDouble(2), update->white.rating);
+    EXPECT_DOUBLE_EQ(stmt.columnDouble(3), update->white.ratingDeviation);
+    ASSERT_EQ(stmt.step(), Statement::Step::Ready);
+    EXPECT_EQ(stmt.columnInt64(0), black->id);
+    EXPECT_EQ(stmt.columnText(1), "blitz");
+    EXPECT_DOUBLE_EQ(stmt.columnDouble(2), update->black.rating);
+    EXPECT_EQ(stmt.step(), Statement::Step::Done);
+}
+
 } // namespace
 } // namespace chess::db

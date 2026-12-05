@@ -309,6 +309,15 @@ std::optional<RatedUpdate> PlayerStore::applyRatedGame(
         return std::nullopt;
     }
 
+    // 19.1: one rating-history sample per player per rated game.
+    Statement history;
+    if (!history.prepare(db_.handle(),
+            "INSERT INTO rating_history (player_id, class, rating, "
+            "deviation, at) VALUES (?, ?, ?, ?, ?)")) {
+        errorMessage_ = history.errorMessage();
+        return std::nullopt;
+    }
+
     const std::int64_t now = nowSeconds();
     ClassRating* classRows[2] = {&*whiteClass, &*blackClass};
     const Player* identity[2] = {&*white, &*black};
@@ -355,6 +364,17 @@ std::optional<RatedUpdate> PlayerStore::applyRatedGame(
                 errorMessage_ = mirror.errorMessage();
                 return std::nullopt;
             }
+        }
+
+        history.reset();
+        if (!history.bind(1, row.playerId)
+            || !history.bind(2, row.ratingClass)
+            || !history.bind(3, row.rating)
+            || !history.bind(4, row.ratingDeviation)
+            || !history.bind(5, now)
+            || history.step() != Statement::Step::Done) {
+            errorMessage_ = history.errorMessage();
+            return std::nullopt;
         }
     }
 
@@ -535,6 +555,200 @@ std::optional<Player> PlayerStore::applyIdleGrowth(
         return std::nullopt;
     }
     return player;
+}
+
+// ── Friendships (19.1) ──────────────────────────────────────────────────────
+
+namespace {
+
+// The pair is stored once, smaller id first; the CHECK constraint enforces it.
+struct PairIds {
+    std::int64_t a = 0;
+    std::int64_t b = 0;
+};
+
+PairIds canonicalPair(std::int64_t selfId, std::int64_t otherId)
+{
+    return selfId < otherId ? PairIds{selfId, otherId}
+                            : PairIds{otherId, selfId};
+}
+
+} // namespace
+
+FriendResult PlayerStore::requestFriend(
+    std::int64_t selfId, std::int64_t otherId)
+{
+    errorMessage_.clear();
+    if (selfId <= 0 || otherId <= 0 || selfId == otherId)
+        return FriendResult::Invalid;
+
+    Statement exists;
+    if (!exists.prepare(db_.handle(),
+            "SELECT COUNT(*) FROM players WHERE id = ? OR id = ?")) {
+        errorMessage_ = exists.errorMessage();
+        return FriendResult::Error;
+    }
+    if (!exists.bind(1, selfId) || !exists.bind(2, otherId)
+        || exists.step() != Statement::Step::Ready) {
+        errorMessage_ = exists.errorMessage();
+        return FriendResult::Error;
+    }
+    if (exists.columnInt(0) != 2)
+        return FriendResult::NotFound;
+
+    const PairIds pair = canonicalPair(selfId, otherId);
+    Statement find;
+    Statement write;
+    if (!find.prepare(db_.handle(),
+            "SELECT status, requested_by FROM friendships "
+            "WHERE a_id = ? AND b_id = ?")
+        || !write.prepare(db_.handle(),
+            "INSERT INTO friendships (a_id, b_id, status, requested_by, "
+            "created_at) VALUES (?, ?, 'pending', ?, ?)")
+        || !find.bind(1, pair.a) || !find.bind(2, pair.b)) {
+        errorMessage_ = find.errorMessage().empty() ? write.errorMessage()
+                                                     : find.errorMessage();
+        return FriendResult::Error;
+    }
+
+    const auto step = find.step();
+    if (step == Statement::Step::Ready) {
+        const std::string status = find.columnText(0);
+        const std::int64_t requester = find.columnInt64(1);
+        if (status == "accepted")
+            return FriendResult::AlreadyFriends;
+        if (requester == selfId)
+            return FriendResult::AlreadyRequested;
+        // The other side asked first: the two requests are mutual consent.
+        Statement accept;
+        if (!accept.prepare(db_.handle(),
+                "UPDATE friendships SET status = 'accepted' "
+                "WHERE a_id = ? AND b_id = ?")
+            || !accept.bind(1, pair.a) || !accept.bind(2, pair.b)
+            || accept.step() != Statement::Step::Done) {
+            errorMessage_ = accept.errorMessage();
+            return FriendResult::Error;
+        }
+        return FriendResult::AutoAccepted;
+    }
+    if (step != Statement::Step::Done) {
+        errorMessage_ = find.errorMessage();
+        return FriendResult::Error;
+    }
+
+    if (!write.bind(1, pair.a) || !write.bind(2, pair.b)
+        || !write.bind(3, selfId) || !write.bind(4, nowSeconds())
+        || write.step() != Statement::Step::Done) {
+        errorMessage_ = write.errorMessage();
+        return FriendResult::Error;
+    }
+    return FriendResult::Ok;
+}
+
+bool PlayerStore::acceptFriend(std::int64_t selfId, std::int64_t otherId)
+{
+    errorMessage_.clear();
+    const PairIds pair = canonicalPair(selfId, otherId);
+    Statement find;
+    if (!find.prepare(db_.handle(),
+            "SELECT status, requested_by FROM friendships "
+            "WHERE a_id = ? AND b_id = ?")
+        || !find.bind(1, pair.a) || !find.bind(2, pair.b)) {
+        errorMessage_ = find.errorMessage();
+        return false;
+    }
+    if (find.step() != Statement::Step::Ready
+        || find.columnText(0) != "pending"
+        || find.columnInt64(1) == selfId)
+        return false;
+
+    Statement accept;
+    if (!accept.prepare(db_.handle(),
+            "UPDATE friendships SET status = 'accepted' "
+            "WHERE a_id = ? AND b_id = ?")
+        || !accept.bind(1, pair.a) || !accept.bind(2, pair.b)
+        || accept.step() != Statement::Step::Done) {
+        errorMessage_ = accept.errorMessage();
+        return false;
+    }
+    return true;
+}
+
+bool PlayerStore::declineFriend(std::int64_t selfId, std::int64_t otherId)
+{
+    errorMessage_.clear();
+    const PairIds pair = canonicalPair(selfId, otherId);
+    Statement find;
+    if (!find.prepare(db_.handle(),
+            "SELECT status, requested_by FROM friendships "
+            "WHERE a_id = ? AND b_id = ?")
+        || !find.bind(1, pair.a) || !find.bind(2, pair.b)) {
+        errorMessage_ = find.errorMessage();
+        return false;
+    }
+    if (find.step() != Statement::Step::Ready
+        || find.columnText(0) != "pending"
+        || find.columnInt64(1) == selfId)
+        return false;
+    return removeFriend(selfId, otherId);
+}
+
+bool PlayerStore::removeFriend(std::int64_t selfId, std::int64_t otherId)
+{
+    errorMessage_.clear();
+    const PairIds pair = canonicalPair(selfId, otherId);
+    Statement exists;
+    if (!exists.prepare(db_.handle(),
+            "SELECT COUNT(*) FROM friendships WHERE a_id = ? AND b_id = ?")
+        || !exists.bind(1, pair.a) || !exists.bind(2, pair.b)) {
+        errorMessage_ = exists.errorMessage();
+        return false;
+    }
+    if (exists.step() != Statement::Step::Ready || exists.columnInt(0) == 0)
+        return false;
+
+    Statement drop;
+    if (!drop.prepare(db_.handle(),
+            "DELETE FROM friendships WHERE a_id = ? AND b_id = ?")
+        || !drop.bind(1, pair.a) || !drop.bind(2, pair.b)
+        || drop.step() != Statement::Step::Done) {
+        errorMessage_ = drop.errorMessage();
+        return false;
+    }
+    return true;
+}
+
+std::vector<FriendRecord> PlayerStore::friendsOf(std::int64_t playerId)
+{
+    errorMessage_.clear();
+    std::vector<FriendRecord> out;
+    Statement query;
+    if (!query.prepare(db_.handle(),
+            "SELECT p.id, p.name, p.rating, f.status, f.requested_by, "
+            "f.created_at FROM friendships f "
+            "JOIN players p ON p.id = CASE WHEN f.a_id = ? THEN f.b_id "
+            "ELSE f.a_id END "
+            "WHERE f.a_id = ? OR f.b_id = ? "
+            "ORDER BY p.name COLLATE NOCASE ASC")
+        || !query.bind(1, playerId) || !query.bind(2, playerId)
+        || !query.bind(3, playerId)) {
+        errorMessage_ = query.errorMessage();
+        return out;
+    }
+    while (query.step() == Statement::Step::Ready) {
+        FriendRecord row;
+        row.playerId = query.columnInt64(0);
+        row.name = query.columnText(1);
+        row.rating = query.columnDouble(2);
+        row.status = query.columnText(3);
+        row.requestedBy = query.columnInt64(4);
+        row.createdAt = query.columnInt64(5);
+        row.incoming = row.status == "pending" && row.requestedBy != playerId;
+        out.push_back(std::move(row));
+    }
+    if (!query.errorMessage().empty())
+        errorMessage_ = query.errorMessage();
+    return out;
 }
 
 } // namespace chess::db
