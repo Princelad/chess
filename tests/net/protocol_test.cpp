@@ -4,6 +4,9 @@
 #include <gtest/gtest.h>
 #include <SFML/Network/Packet.hpp>
 
+#include <initializer_list>
+#include <type_traits>
+
 namespace chess {
 namespace net {
 namespace {
@@ -1894,6 +1897,125 @@ TEST(ProtocolGarbage, ServerLobbyListNegativeWatchers)
       << static_cast<int32_t>(1)
       << std::string("A") << std::string("B")
       << std::string("1+0") << std::string() << static_cast<int32_t>(-1);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolRoundTrip, ClientFriendListRequest)
+{
+    ClientMessage msg = FriendListRequestMsg{};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_NE(std::get_if<FriendListRequestMsg>(&*result), nullptr);
+}
+
+TEST(ProtocolRoundTrip, ClientFriendRequest)
+{
+    ClientMessage msg = FriendRequestMsg{"Bob"};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<FriendRequestMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->name, "Bob");
+}
+
+TEST(ProtocolRoundTrip, ClientFriendAcceptDeclineRemove)
+{
+    for (const ClientMessage msg : std::initializer_list<ClientMessage>{
+             FriendAcceptMsg{"Bob"}, FriendDeclineMsg{"Bob"},
+             FriendRemoveMsg{"Bob"}}) {
+        sf::Packet p = freshPacket(serializeClient(msg));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        const auto* name = std::visit(
+            [](auto&& m) -> const std::string* {
+                using T = std::decay_t<decltype(m)>;
+                if constexpr (std::is_same_v<T, FriendAcceptMsg>
+                    || std::is_same_v<T, FriendDeclineMsg>
+                    || std::is_same_v<T, FriendRemoveMsg>)
+                    return &m.name;
+                return nullptr;
+            }, *result);
+        ASSERT_NE(name, nullptr);
+        EXPECT_EQ(*name, "Bob");
+    }
+}
+
+TEST(ProtocolRoundTrip, ServerFriendList)
+{
+    FriendListMsg msg;
+    msg.friends.push_back(FriendEntryMsg{"Ada", true, 1720.5, 0});
+    msg.friends.push_back(FriendEntryMsg{"Bob", false, 1490.0, 1});
+    ServerMessage server = msg;
+    sf::Packet p = freshPacket(serializeServer(server));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<FriendListMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    ASSERT_EQ(m->friends.size(), 2u);
+    EXPECT_EQ(m->friends[0].name, "Ada");
+    EXPECT_TRUE(m->friends[0].online);
+    EXPECT_DOUBLE_EQ(m->friends[0].rating, 1720.5);
+    EXPECT_EQ(m->friends[0].status, 0);
+    EXPECT_EQ(m->friends[1].status, 1);
+}
+
+TEST(ProtocolRoundTrip, ServerFriendNotice)
+{
+    ServerMessage msg = FriendNoticeMsg{2};
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<FriendNoticeMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->kind, 2);
+}
+
+TEST(ProtocolGarbage, ClientFriendRequestOversizedNameFails)
+{
+    // Tag 30 is FriendRequest.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(30)
+      << std::string(65, 'a');
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerFriendListTooManyRows)
+{
+    // Tag 26 is FriendList; the count is refused before allocation.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(26)
+      << static_cast<int32_t>(201);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerFriendListBadStatusFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(26)
+      << static_cast<int32_t>(1)
+      << std::string("Ada") << static_cast<int32_t>(3) << 1500.0
+      << static_cast<uint8_t>(0);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerFriendListNegativeRatingFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(26)
+      << static_cast<int32_t>(1)
+      << std::string("Ada") << static_cast<int32_t>(0) << -1.0
+      << static_cast<uint8_t>(0);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerFriendNoticeBadKindFails)
+{
+    // Tag 27 is FriendNotice; kinds are 0..3.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(27)
+      << static_cast<int32_t>(4);
     EXPECT_FALSE(deserializeServer(p).has_value());
 }
 

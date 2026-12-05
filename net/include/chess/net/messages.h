@@ -219,6 +219,28 @@ struct PairWithMsg {
     std::string name;
 };
 
+// ── Friends (19.1/19.2) ─────────────────────────────────────────────────────
+
+// Read the account's friend list. Answered in any connection state
+// (archive/leaderboard parity); guests get an ErrorMsg.
+struct FriendListRequestMsg {};
+
+// The four mutation verbs all name the other account. The server resolves
+// the name case-insensitively; every success answers with a fresh
+// FriendListMsg, and the other side (when online) gets a FriendNoticeMsg.
+struct FriendRequestMsg {
+    std::string name;
+};
+struct FriendAcceptMsg {
+    std::string name;
+};
+struct FriendDeclineMsg {
+    std::string name;
+};
+struct FriendRemoveMsg {
+    std::string name;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -248,7 +270,12 @@ using ClientMessage = std::variant<
     ChallengeAcceptMsg,
     ChallengeCancelMsg,
     LobbyRequestMsg,
-    PairWithMsg
+    PairWithMsg,
+    FriendListRequestMsg,
+    FriendRequestMsg,
+    FriendAcceptMsg,
+    FriendDeclineMsg,
+    FriendRemoveMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -519,6 +546,30 @@ struct LobbyListMsg {
     std::vector<LobbyGameMsg> games;
 };
 
+// One friend row (19.2): the flat players rating (per-class joins in 19.3),
+// whether any live connection holds the account right now, and the viewer's
+// perspective — 0 accepted, 1 incoming pending request, 2 outgoing pending
+// request.
+struct FriendEntryMsg {
+    std::string name;
+    bool online = false;
+    double rating = 1500.0;
+    int status = 0;
+};
+
+// The account's friend list, name-ordered; online players first when the
+// server can tell (it just re-sorts the same rows).
+struct FriendListMsg {
+    std::vector<FriendEntryMsg> friends;
+};
+
+// A change the recipient should reflect: 0 = a new request arrived,
+// 1 = the request was accepted, 2 = the friend came online, 3 = the friend
+// went offline. The client re-requests its list on any notice.
+struct FriendNoticeMsg {
+    int kind = 0;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -545,7 +596,9 @@ using ServerMessage = std::variant<
     TournamentStateMsg,
     SpectateStateMsg,
     ChallengeCreatedMsg,
-    LobbyListMsg
+    LobbyListMsg,
+    FriendListMsg,
+    FriendNoticeMsg
 >;
 
 } // namespace net

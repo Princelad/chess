@@ -23,6 +23,10 @@ constexpr int32_t MaxResumeMoves = 512;
 // this and the server stops building a list at the same maximum.
 constexpr int32_t MaxLobbyRows = 50;
 
+// The friend list's row cap (19.2); the server stops building at the same
+// maximum, so a genuine reply can never trip the wire guard.
+constexpr int32_t MaxFriendEntries = 200;
+
 // ── Serialization ───────────────────────────────────────────────────────────
 
 bool serialize(sf::Packet& packet, const ClientMessage& msg);

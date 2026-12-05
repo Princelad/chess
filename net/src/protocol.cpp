@@ -38,6 +38,11 @@ enum class ClientMsgType : uint8_t {
     ChallengeCancel,
     LobbyRequest,
     PairWith,
+    FriendListRequest,
+    FriendRequest,
+    FriendAccept,
+    FriendDecline,
+    FriendRemove,
 };
 
 enum class ServerMsgType : uint8_t {
@@ -67,6 +72,8 @@ enum class ServerMsgType : uint8_t {
     SpectateState,
     ChallengeCreated,
     LobbyList,
+    FriendList,
+    FriendNotice,
 };
 
 // Refuses absurd archive counts on deserialize: a corrupt or hostile packet
@@ -105,6 +112,10 @@ constexpr int32_t MaxChallengeTermLength = 16;
 // the JoinMsg-sized cap, terms the short "5+3"/"chess960" forms.
 constexpr int32_t MaxLobbyNameLength = 64;
 constexpr int32_t MaxLobbyTermLength = 16;
+
+// Friend (19.2) wire guards: names use the JoinMsg-sized cap, rows the
+// public MaxFriendEntries, status/notice kinds their enum ranges.
+constexpr int32_t MaxFriendNameLength = 64;
 
 // Booleans travel as uint8_t 0/1 (never read a non-0/1 byte back).
 bool writeFlag(sf::Packet& packet, bool value)
@@ -305,6 +316,36 @@ bool writeClient(sf::Packet& packet, const PairWithMsg& msg)
 {
     packet << static_cast<uint8_t>(ClientMsgType::PairWith)
            << msg.opponent << msg.timeControl << msg.variant << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, FriendListRequestMsg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::FriendListRequest);
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const FriendRequestMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::FriendRequest) << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const FriendAcceptMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::FriendAccept) << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const FriendDeclineMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::FriendDecline) << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const FriendRemoveMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::FriendRemove) << msg.name;
     return static_cast<bool>(packet);
 }
 
@@ -557,6 +598,24 @@ bool writeServer(sf::Packet& packet, const LobbyListMsg& msg)
     for (const auto& game : msg.games)
         packet << game.whiteName << game.blackName << game.timeControl
                << game.variant << game.spectators;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const FriendListMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::FriendList)
+           << static_cast<int32_t>(msg.friends.size());
+    for (const auto& row : msg.friends) {
+        packet << row.name << static_cast<int32_t>(row.status) << row.rating;
+        if (!writeFlag(packet, row.online)) return false;
+    }
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const FriendNoticeMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::FriendNotice)
+           << static_cast<int32_t>(msg.kind);
     return static_cast<bool>(packet);
 }
 
@@ -865,6 +924,40 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
                 || msg.timeControl.size() > MaxLobbyTermLength
                 || msg.variant.size() > MaxLobbyTermLength
                 || msg.name.size() > MaxLobbyNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::FriendListRequest:
+            return FriendListRequestMsg{};
+        case ClientMsgType::FriendRequest: {
+            FriendRequestMsg msg;
+            packet >> msg.name;
+            if (!static_cast<bool>(packet) || msg.name.empty()
+                || msg.name.size() > MaxFriendNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::FriendAccept: {
+            FriendAcceptMsg msg;
+            packet >> msg.name;
+            if (!static_cast<bool>(packet) || msg.name.empty()
+                || msg.name.size() > MaxFriendNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::FriendDecline: {
+            FriendDeclineMsg msg;
+            packet >> msg.name;
+            if (!static_cast<bool>(packet) || msg.name.empty()
+                || msg.name.size() > MaxFriendNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::FriendRemove: {
+            FriendRemoveMsg msg;
+            packet >> msg.name;
+            if (!static_cast<bool>(packet) || msg.name.empty()
+                || msg.name.size() > MaxFriendNameLength)
                 return std::nullopt;
             return msg;
         }
@@ -1200,6 +1293,38 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             }
             return msg;
         }
+        case ServerMsgType::FriendList: {
+            FriendListMsg msg;
+            int32_t count = 0;
+            packet >> count;
+            if (!static_cast<bool>(packet) || count < 0
+                || count > MaxFriendEntries)
+                return std::nullopt;
+            msg.friends.reserve(static_cast<std::size_t>(count));
+            for (int32_t i = 0; i < count; ++i) {
+                FriendEntryMsg row;
+                int32_t status = 0;
+                packet >> row.name >> status >> row.rating;
+                if (!static_cast<bool>(packet)
+                    || !readFlag(packet, row.online))
+                    return std::nullopt;
+                if (row.name.size() > MaxFriendNameLength
+                    || status < 0 || status > 2 || row.rating < 0)
+                    return std::nullopt;
+                row.status = status;
+                msg.friends.push_back(std::move(row));
+            }
+            return msg;
+        }
+        case ServerMsgType::FriendNotice: {
+            FriendNoticeMsg msg;
+            int32_t kind = 0;
+            packet >> kind;
+            if (!static_cast<bool>(packet) || kind < 0 || kind > 3)
+                return std::nullopt;
+            msg.kind = kind;
+            return msg;
+        }
         default:
             return std::nullopt;
     }
@@ -1281,6 +1406,16 @@ std::string debugString(const ClientMessage& msg)
             return "PairWith{opponent=\"" + escape(m.opponent) + "\", tc=\""
                 + escape(m.timeControl) + "\", variant=\""
                 + escape(m.variant) + "\"}";
+        else if constexpr (std::is_same_v<T, FriendListRequestMsg>)
+            return "FriendListRequest{}";
+        else if constexpr (std::is_same_v<T, FriendRequestMsg>)
+            return "FriendRequest{name=\"" + escape(m.name) + "\"}";
+        else if constexpr (std::is_same_v<T, FriendAcceptMsg>)
+            return "FriendAccept{name=\"" + escape(m.name) + "\"}";
+        else if constexpr (std::is_same_v<T, FriendDeclineMsg>)
+            return "FriendDecline{name=\"" + escape(m.name) + "\"}";
+        else if constexpr (std::is_same_v<T, FriendRemoveMsg>)
+            return "FriendRemove{name=\"" + escape(m.name) + "\"}";
     }, msg);
 }
 
@@ -1368,6 +1503,11 @@ std::string debugString(const ServerMessage& msg)
         else if constexpr (std::is_same_v<T, LobbyListMsg>)
             return "LobbyList{waiting=" + std::to_string(m.waiting.size())
                 + ", games=" + std::to_string(m.games.size()) + "}";
+        else if constexpr (std::is_same_v<T, FriendListMsg>)
+            return "FriendList{friends="
+                + std::to_string(m.friends.size()) + "}";
+        else if constexpr (std::is_same_v<T, FriendNoticeMsg>)
+            return "FriendNotice{kind=" + std::to_string(m.kind) + "}";
     }, msg);
 }
 
