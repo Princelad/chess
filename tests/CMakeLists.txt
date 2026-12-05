@@ -78,6 +78,7 @@ if(BUILD_TESTING)
         e2e/challenge_test.cpp
         e2e/lobby_test.cpp
         e2e/swiss_test.cpp
+        e2e/friends_test.cpp
         client/puzzle_test.cpp
         client/board_layout_test.cpp
         client/eval_harness_test.cpp

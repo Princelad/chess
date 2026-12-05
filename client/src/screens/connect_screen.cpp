@@ -4,6 +4,7 @@
 #include "ui_helpers.h"
 #include "challenge_screen.h"
 #include "game_screen.h"
+#include "friends_screen.h"
 #include "history_screen.h"
 #include "leaderboard_screen.h"
 #include "lobby_screen.h"
@@ -386,6 +387,14 @@ void ConnectScreen::openBrowseTarget()
         std::string joinName = mine && app_.profile().has_value()
             ? app_.profile()->name : name();
         app_.switchScreen(std::make_unique<LobbyScreen>(
+            app_, std::move(joinName)));
+        return;
+    } else if (browseTarget_ == BrowseTarget::Friends) {
+        // Friends (19.2): accounts only, but the refusal comes from the
+        // server so the screen can show it.
+        std::string joinName = mine && app_.profile().has_value()
+            ? app_.profile()->name : name();
+        app_.switchScreen(std::make_unique<FriendsScreen>(
             app_, std::move(joinName)));
         return;
     } else

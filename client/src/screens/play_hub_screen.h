@@ -56,6 +56,7 @@ private:
     Button variantBtn_;
     Button arenaBtn_;
     Button friendBtn_; // 18.1: private challenge ("play a friend")
+    Button friendsBtn_; // 19.2: account friend list
     Button drawerBtn_; // connect drawer toggle
     Button sideBtn_;   // vs-computer side cycler (Play as White/Black)
     bool playBlack_ = false;

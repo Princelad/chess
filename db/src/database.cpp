@@ -5,12 +5,13 @@
 namespace chess::db {
 namespace {
 
-// Schema revision 3 (phase 11.1b): per-rating-class rows keyed by
-// classifyTimeControl ("unlimited"/bullet/blitz/rapid/classical). Revision 2
-// (phase 10.2) brought accounts + completed games and last_rated_at for
+// Schema revision 4 (phase 19.1): friendships (one canonical pair row) and
+// rating_history (one point per player per rated game). Revision 3 (phase
+// 11.1b) added per-rating-class rows keyed by classifyTimeControl; revision
+// 2 (phase 10.2) brought accounts + completed games and last_rated_at for
 // idle-period deviation growth. Bump SchemaVersion and extend the migration
 // chain when the layout changes.
-constexpr int SchemaVersion = 3;
+constexpr int SchemaVersion = 4;
 
 const char* SchemaSql =
     "CREATE TABLE IF NOT EXISTS players (\n"
@@ -61,7 +62,31 @@ const char* SchemaSql =
     "    UNIQUE (player_id, class)\n"
     ");\n"
     "CREATE INDEX IF NOT EXISTS idx_player_ratings_board\n"
-    "    ON player_ratings (class, rating);\n";
+    "    ON player_ratings (class, rating);\n"
+    // Friendships (19.1): one row per pair, always stored a_id < b_id.
+    // requested_by keeps the direction of a pending request so each side
+    // can tell an incoming offer from its own outgoing one.
+    "CREATE TABLE IF NOT EXISTS friendships (\n"
+    "    a_id INTEGER NOT NULL REFERENCES players(id),\n"
+    "    b_id INTEGER NOT NULL REFERENCES players(id),\n"
+    "    status TEXT NOT NULL,\n"
+    "    requested_by INTEGER NOT NULL REFERENCES players(id),\n"
+    "    created_at INTEGER NOT NULL,\n"
+    "    PRIMARY KEY (a_id, b_id),\n"
+    "    CHECK (a_id < b_id)\n"
+    ");\n"
+    "CREATE INDEX IF NOT EXISTS idx_friendships_b ON friendships (b_id);\n"
+    // Rating history (19.1): one sample per player per rated game, so the
+    // profile graph never replays Glicko.
+    "CREATE TABLE IF NOT EXISTS rating_history (\n"
+    "    player_id INTEGER NOT NULL REFERENCES players(id),\n"
+    "    class TEXT NOT NULL,\n"
+    "    rating REAL NOT NULL,\n"
+    "    deviation REAL NOT NULL,\n"
+    "    at INTEGER NOT NULL\n"
+    ");\n"
+    "CREATE INDEX IF NOT EXISTS idx_rating_history_player\n"
+    "    ON rating_history (player_id, class, at);\n";
 
 } // namespace
 
@@ -237,8 +262,9 @@ bool Database::open(const std::string& path)
 
     // Migration chain: revision 1 databases (existing user files) gain the
     // last_rated_at column via ALTER; revision 3 seeds one "unlimited"
-    // per-class row per existing player from their single flat rating; fresh
-    // databases just get stamped.
+    // per-class row per existing player from their single flat rating;
+    // revision 4 only needs the new empty tables SchemaSql already created.
+    // Fresh databases just get stamped.
     // Audit 3.7: the whole chain runs in ONE transaction — SQLite DDL is
     // transactional, and the old autocommit-per-statement form bricked the
     // file permanently when a crash landed between the ALTER and the
