@@ -1,0 +1,45 @@
+#pragma once
+
+#include "app.h"
+#include "widgets/button.h"
+#include "widgets/label.h"
+#include "widgets/panel.h"
+
+#include <string>
+
+namespace chess::client {
+
+// Read-only public profile (19.3): per-class ratings, record, presence,
+// friendship state and recent games. Pushed over the opener's browse link,
+// so leaving is goBack() and never disconnects.
+class ProfileScreen : public Screen {
+public:
+    ProfileScreen(App& app, std::string playerName);
+
+    void handleEvent(const sf::Event& event) override;
+    void update(float dtSec) override;
+    void draw(sf::RenderWindow& window) override;
+
+private:
+    enum class Phase { Busy, Loaded, Failed };
+
+    void request();
+    void apply(const chess::net::PlayerProfileMsg& profile);
+    void leave();
+
+    App& app_;
+    std::string playerName_;
+    Phase phase_ = Phase::Busy;
+
+    Panel bg_;
+    Label title_;
+    Label subtitle_;
+    Label status_;
+    Label classesHeader_;
+    Label classesLabel_;
+    Label gamesHeader_;
+    Label gamesLabel_;
+    Button okBtn_;
+};
+
+} // namespace chess::client

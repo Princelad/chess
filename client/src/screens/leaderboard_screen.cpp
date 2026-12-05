@@ -1,6 +1,7 @@
 #include "leaderboard_screen.h"
 
 #include "avatars.h"
+#include "profile_screen.h"
 #include "ui/theme.h"
 
 #include "game_screen.h"
@@ -110,8 +111,14 @@ void LeaderboardScreen::layoutRows()
                           sf::Vector2f(PanelW - 40.f, RowH)),
             label);
         Button& row = rowButtons_.back();
-        // Rows are not clickable; muted colors like the archive list, with a
-        // distinct tint for the viewer's own account.
+        // 19.3: a row opens that account's profile over this same browse
+        // link; the opener keeps ownership of the socket.
+        const std::string name = entries_[i].name;
+        row.setOnClick([this, name] {
+            app_.pushScreen(std::make_unique<ProfileScreen>(app_, name));
+        });
+        // Muted colors like the archive list, with a distinct tint for the
+        // viewer's own account.
         if (own)
             row.setStyle(ui::buttonRowSelf());
         else
@@ -125,7 +132,7 @@ void LeaderboardScreen::layoutRows()
 
 void LeaderboardScreen::handleEvent(const sf::Event& event)
 {
-    // Rows are informational; only scrolling and leaving apply here.
+    // Scrolling and leaving apply here; row clicks are routed below.
     if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
         if (kp->code == sf::Keyboard::Key::Escape) {
             leaveScreen();
