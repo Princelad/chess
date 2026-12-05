@@ -2019,6 +2019,96 @@ TEST(ProtocolGarbage, ServerFriendNoticeBadKindFails)
     EXPECT_FALSE(deserializeServer(p).has_value());
 }
 
+TEST(ProtocolRoundTrip, ClientPlayerProfileRequest)
+{
+    ClientMessage msg = PlayerProfileRequestMsg{"Ada"};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<PlayerProfileRequestMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->name, "Ada");
+}
+
+TEST(ProtocolRoundTrip, ServerPlayerProfile)
+{
+    PlayerProfileMsg msg;
+    msg.name = "Ada";
+    msg.online = true;
+    msg.joinedAt = 1700000000;
+    msg.rating = 1720.5;
+    msg.deviation = 82.0;
+    msg.wins = 12;
+    msg.losses = 3;
+    msg.draws = 2;
+    msg.friendStatus = 1;
+    msg.classes.push_back(ProfileClassRowMsg{"blitz", 1720.5, 82.0, 12, 3, 2});
+    msg.recentGames.push_back(ArchiveEntryMsg{7, "Ada", "Bob", 0, 1700000000, true});
+    ServerMessage server = msg;
+    sf::Packet p = freshPacket(serializeServer(server));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<PlayerProfileMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->name, "Ada");
+    EXPECT_TRUE(m->online);
+    EXPECT_EQ(m->joinedAt, 1700000000);
+    EXPECT_DOUBLE_EQ(m->rating, 1720.5);
+    EXPECT_EQ(m->friendStatus, 1);
+    ASSERT_EQ(m->classes.size(), 1u);
+    EXPECT_EQ(m->classes[0].ratingClass, "blitz");
+    ASSERT_EQ(m->recentGames.size(), 1u);
+    EXPECT_EQ(m->recentGames[0].whiteName, "Ada");
+}
+
+TEST(ProtocolGarbage, ClientPlayerProfileRequestOversizedNameFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(34)
+      << std::string(65, 'a');
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerPlayerProfileNegativeRatingFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(28)
+      << std::string("Ada") << static_cast<uint8_t>(1)
+      << static_cast<int64_t>(1700000000)
+      << -1.0 << 82.0
+      << static_cast<int32_t>(1) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerPlayerProfileBadFriendStatusFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(28)
+      << std::string("Ada") << static_cast<uint8_t>(1)
+      << static_cast<int64_t>(1700000000)
+      << 1720.5 << 82.0
+      << static_cast<int32_t>(1) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(4)  // friendStatus
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerPlayerProfileTooManyClassesFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(28)
+      << std::string("Ada") << static_cast<uint8_t>(1)
+      << static_cast<int64_t>(1700000000)
+      << 1720.5 << 82.0
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(6);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
 } // namespace
 } // namespace net
 } // namespace chess

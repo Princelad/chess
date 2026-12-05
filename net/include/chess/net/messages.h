@@ -241,6 +241,14 @@ struct FriendRemoveMsg {
     std::string name;
 };
 
+// Read-only public profile of any account (19.3). Answered in every
+// connection state; guests may ask. The five rating classes always come
+// back (factory defaults where the account has not played) and the recent
+// games list is capped at MaxProfileGames.
+struct PlayerProfileRequestMsg {
+    std::string name;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -275,7 +283,8 @@ using ClientMessage = std::variant<
     FriendRequestMsg,
     FriendAcceptMsg,
     FriendDeclineMsg,
-    FriendRemoveMsg
+    FriendRemoveMsg,
+    PlayerProfileRequestMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -570,6 +579,34 @@ struct FriendNoticeMsg {
     int kind = 0;
 };
 
+// One rating-class row on a profile (19.3).
+struct ProfileClassRowMsg {
+    std::string ratingClass;
+    double rating = 1500.0;
+    double deviation = 350.0;
+    int wins = 0;
+    int losses = 0;
+    int draws = 0;
+};
+
+// A player's public profile (19.3). friendStatus is from the viewer's
+// perspective: 0 none, 1 friends, 2 incoming request, 3 outgoing request.
+// The flat figures mirror the players table (what the leaderboard shows);
+// classes always carries the five class rows.
+struct PlayerProfileMsg {
+    std::string name;
+    bool online = false;
+    std::int64_t joinedAt = 0;
+    double rating = 1500.0;
+    double deviation = 350.0;
+    int wins = 0;
+    int losses = 0;
+    int draws = 0;
+    int friendStatus = 0;
+    std::vector<ProfileClassRowMsg> classes;
+    std::vector<ArchiveEntryMsg> recentGames;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -598,7 +635,8 @@ using ServerMessage = std::variant<
     ChallengeCreatedMsg,
     LobbyListMsg,
     FriendListMsg,
-    FriendNoticeMsg
+    FriendNoticeMsg,
+    PlayerProfileMsg
 >;
 
 } // namespace net
