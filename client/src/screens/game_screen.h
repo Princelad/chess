@@ -153,6 +153,13 @@ private:
     TextField chatInput_;
     Panel chatLogBg_;
     Label chatLabel_;
+    // 19.3: the drawn chat-line name hitboxes (rebuilt every draw) so a
+    // right-click on a sender opens their profile.
+    struct ChatNameHit {
+        sf::FloatRect rect;
+        std::string name;
+    };
+    std::vector<ChatNameHit> chatNameHits_;
 
     void addChatLine(const std::string& name, const std::string& text);
     void addSystemChat(const std::string& text);

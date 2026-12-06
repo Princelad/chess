@@ -24,7 +24,8 @@ public:
                    bool arena = false,
                    const std::string& arenaTimeControl = {},
                    const std::string& arenaVariant = {},
-                   int arenaRounds = 0);
+                   int arenaRounds = 0,
+                   const std::string& opponentName = {});
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
@@ -39,6 +40,8 @@ private:
     void activateRematch();
     void activateMenu();
     void activateArchive();
+    // 19.3: the opponent's read-only profile over the live match link.
+    void activateProfile();
     void activateAnalyze();
     // 16.3: opens the engine-evaluated game report on this finished game.
     void activateReport();
@@ -66,11 +69,13 @@ private:
     std::string arenaTimeControl_;
     std::string arenaVariant_;
     int arenaRounds_ = 0;
+    std::string opponentName_;
 
     Button rematchBtn_;
     Button offerAcceptBtn_;
     Button offerDeclineBtn_;
     Button archiveBtn_;
+    Button profileBtn_;
     Button analyzeBtn_;
     Button reportBtn_;
     Button menuBtn_;

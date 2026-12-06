@@ -31,6 +31,10 @@ private:
     std::string playerName_;
     Phase phase_ = Phase::Busy;
     std::vector<chess::net::ProfileClassRowMsg> classes_;
+    std::vector<chess::net::ArchiveEntryMsg> recentGames_;
+    // 19.3: recent-game row hitboxes (rebuilt every draw) open the archive
+    // viewer on that game.
+    std::vector<std::pair<sf::FloatRect, std::int64_t>> gameHits_;
 
     Panel bg_;
     Label title_;

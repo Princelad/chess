@@ -29,8 +29,11 @@ public:
     // screen's browse-only link (the opener is destroyed by the switch, so
     // leaving must close the socket). A history screen pushed over the
     // game-over screen shares the match link and passes false.
+    // 19.3: `initialGameId` opens that record straight after the list loads
+    // (a profile's recent-game click).
     HistoryScreen(App& app, bool mineOnlyDefault,
-                  bool browseConnection = false);
+                  bool browseConnection = false,
+                  std::int64_t initialGameId = 0);
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
@@ -60,6 +63,7 @@ private:
     bool mineOnly_ = false;
     bool mineToggleable_ = false;
     bool browseConnection_ = false;
+    std::int64_t initialGameId_ = 0;
     std::vector<chess::net::ArchiveEntryMsg> entries_;
     std::optional<chess::net::ArchiveGameMsg> record_;
     std::size_t topRow_ = 0;      // first visible entry (window scroll)

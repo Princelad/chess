@@ -4,6 +4,7 @@
 #include "analysis_screen.h"
 #include "game_screen.h"
 #include "history_screen.h"
+#include "profile_screen.h"
 #include "report_screen.h"
 #include "tournament_lobby_screen.h"
 #include "widgets/layout.h"
@@ -37,7 +38,8 @@ GameOverScreen::GameOverScreen(App& app,
                                bool arena,
                                const std::string& arenaTimeControl,
                                const std::string& arenaVariant,
-                               int arenaRounds)
+                               int arenaRounds,
+                               const std::string& opponentName)
     : app_(app)
     , initialBoard_(std::move(initialBoard))
     , moves_(std::move(moves))
@@ -46,6 +48,7 @@ GameOverScreen::GameOverScreen(App& app,
     , arenaTimeControl_(arenaTimeControl)
     , arenaVariant_(arenaVariant)
     , arenaRounds_(arenaRounds)
+    , opponentName_(opponentName)
 {
     std::string reasonStr;
     switch (reason) {
@@ -143,6 +146,12 @@ GameOverScreen::GameOverScreen(App& app,
     archiveBtn_.setEnabled(
         app_.connection().state() == ConnectionState::Connected);
 
+    profileBtn_.setLabel("Profile");
+    profileBtn_.setStyle(ui::buttonBlue());
+    profileBtn_.setOnClick([this] { activateProfile(); });
+    profileBtn_.setEnabled(!opponentName_.empty()
+        && app_.connection().state() == ConnectionState::Connected);
+
     menuBtn_.setLabel("Menu");
     menuBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     menuBtn_.setStyle(ui::buttonPlain());
@@ -195,9 +204,19 @@ void GameOverScreen::layoutWidgets()
         sf::FloatRect(sf::Vector2f(0.f, RematchY),
                       sf::Vector2f(App::WindowWidth, BtnH)), btnSize));
 
-    archiveBtn_.setRect(layout::centerIn(
-        sf::FloatRect(sf::Vector2f(0.f, ArchiveBtnY),
-                      sf::Vector2f(App::WindowWidth, BtnH)), btnSize));
+    // 19.3: Profile | Match archive share the archive row (two half-width
+    // buttons like the Analyze | Report pair).
+    {
+        const float pairGap = 20.f;
+        const float pairTotal = OfferBtnW * 2.f + pairGap;
+        const float pairLeft = (App::WindowWidth - pairTotal) / 2.f;
+        profileBtn_.setRect(sf::FloatRect(
+            sf::Vector2f(pairLeft, ArchiveBtnY),
+            sf::Vector2f(OfferBtnW, BtnH)));
+        archiveBtn_.setRect(sf::FloatRect(
+            sf::Vector2f(pairLeft + OfferBtnW + pairGap, ArchiveBtnY),
+            sf::Vector2f(OfferBtnW, BtnH)));
+    }
 
     if (!moves_.empty()) {
         // Analyze | Report sit side by side on the analyze row (the offer
@@ -341,11 +360,22 @@ void GameOverScreen::activateArchive()
     app_.pushScreen(std::make_unique<HistoryScreen>(app_, mine));
 }
 
+void GameOverScreen::activateProfile()
+{
+    if (opponentName_.empty()) return;
+    if (app_.connection().state() != ConnectionState::Connected) return;
+    // Pushed: the result screen keeps the link (and the rematch
+    // conversation); the profile keeps the heartbeat and hands everything
+    // else back.
+    app_.pushScreen(std::make_unique<ProfileScreen>(app_, opponentName_));
+}
+
 void GameOverScreen::cycleFocus()
 {
     Button* order[] = {&rematchBtn_, &offerAcceptBtn_, &offerDeclineBtn_,
-                       &archiveBtn_, &analyzeBtn_, &reportBtn_, &menuBtn_};
-    constexpr int kFocusCount = 7;
+                       &profileBtn_, &archiveBtn_, &analyzeBtn_, &reportBtn_,
+                       &menuBtn_};
+    constexpr int kFocusCount = 8;
     for (int step = 1; step <= kFocusCount; ++step) {
         const int next = (focus_ + step) % kFocusCount;
         const bool visible = order[next] != &offerAcceptBtn_
@@ -386,6 +416,7 @@ void GameOverScreen::handleEvent(const sf::Event& event)
         if (offerAcceptBtn_.handleEvent(event, local)) return;
         if (offerDeclineBtn_.handleEvent(event, local)) return;
     }
+    if (profileBtn_.handleEvent(event, local)) return;
     if (archiveBtn_.handleEvent(event, local)) return;
     if (moves_.empty()) return;
     if (analyzeBtn_.handleEvent(event, local)) return;
@@ -471,6 +502,7 @@ void GameOverScreen::draw(sf::RenderWindow& window)
     } else {
         rematchBtn_.draw(window, font);
     }
+    profileBtn_.draw(window, font);
     archiveBtn_.draw(window, font);
     if (!moves_.empty()) {
         analyzeBtn_.draw(window, font);

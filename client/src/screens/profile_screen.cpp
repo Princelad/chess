@@ -1,5 +1,7 @@
 #include "profile_screen.h"
 
+#include "game_screen.h"
+#include "history_screen.h"
 #include "sparkline.h"
 #include "ui/theme.h"
 
@@ -198,14 +200,35 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
         games << gameLine(profile, profile.recentGames[i]);
     }
     gamesLabel_.setText(games.str().empty() ? "No games yet." : games.str());
+    recentGames_ = profile.recentGames;
+    gameHits_.clear();
 }
 
 void ProfileScreen::update(float)
 {
+    // Pushed over whichever live link opened it (leaderboard, friends,
+    // lobby, game over, an in-game chat name): the opener owns the socket,
+    // so keep the heartbeat alive. Everything this screen does not own is
+    // staged and put back in order (audit 9.2/10.2) - a queued move or a
+    // rematch offer must survive the visit.
     app_.connection().poll();
 
+    std::vector<chess::net::ServerMessage> foreign;
     while (app_.connection().hasMessages()) {
         auto msg = app_.connection().nextMessage();
+        if (auto* welcome = std::get_if<chess::net::WelcomeMsg>(&msg)) {
+            // A pairing while the profile is open (arena/lobby): the fresh
+            // game is the handover, exactly like pumpPairing.
+            std::optional<std::pair<double, double>> opponentRating;
+            if (welcome->rated)
+                opponentRating = std::make_pair(welcome->rating,
+                                                welcome->deviation);
+            app_.switchScreen(std::make_unique<GameScreen>(
+                app_, welcome->color, welcome->opponent, opponentRating,
+                welcome->rated, welcome->timeControl, welcome->resumeToken,
+                welcome->startFen, welcome->arena, false, welcome->rounds));
+            return;
+        }
         if (auto* profile = std::get_if<chess::net::PlayerProfileMsg>(&msg)) {
             apply(*profile);
         }
@@ -213,7 +236,15 @@ void ProfileScreen::update(float)
             phase_ = Phase::Failed;
             status_.setText(err->message);
         }
+        else if (auto* own = std::get_if<chess::net::ProfileMsg>(&msg)) {
+            app_.setProfile(*own);
+        }
+        else {
+            foreign.push_back(std::move(msg));
+        }
     }
+    for (auto it = foreign.rbegin(); it != foreign.rend(); ++it)
+        app_.connection().unreadMessage(std::move(*it));
 
     if (phase_ == Phase::Busy
         && app_.connection().state() != ConnectionState::Connected) {
@@ -238,6 +269,20 @@ void ProfileScreen::handleEvent(const sf::Event& event)
         local = app_.toLocal(rb->position);
     else if (const auto* mm = event.getIf<sf::Event::MouseMoved>())
         local = app_.toLocal(mm->position);
+
+    // 19.3: a recent-game row opens that record in the archive viewer over
+    // the same live link (the profile itself never owns a socket).
+    if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
+        if (mb->button == sf::Mouse::Button::Left) {
+            for (const auto& hit : gameHits_) {
+                if (hit.first.contains(local)) {
+                    app_.pushScreen(std::make_unique<HistoryScreen>(
+                        app_, false, false, hit.second));
+                    return;
+                }
+            }
+        }
+    }
 
     okBtn_.handleEvent(event, local);
 }
@@ -286,6 +331,21 @@ void ProfileScreen::draw(sf::RenderWindow& window)
 
     gamesHeader_.draw(window, font);
     gamesLabel_.draw(window, font);
+
+    // 19.3: rebuild the clickable recent-game rows (one line each).
+    gameHits_.clear();
+    if (!recentGames_.empty()) {
+        const float lineH = font.getLineSpacing(ui::type::Body);
+        const float top = gamesLabel_.position().y;
+        for (std::size_t i = 0; i < recentGames_.size(); ++i) {
+            gameHits_.push_back({
+                sf::FloatRect(
+                    {LeftX, top + lineH * static_cast<float>(i)},
+                    {PanelW - 40.f, lineH}),
+                recentGames_[i].id});
+        }
+    }
+
     okBtn_.draw(window, font);
 }
 

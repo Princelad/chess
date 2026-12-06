@@ -43,10 +43,11 @@ std::string formatDate(std::int64_t playedAt)
 } // namespace
 
 HistoryScreen::HistoryScreen(App& app, bool mineOnlyDefault,
-                             bool browseConnection)
+                             bool browseConnection, std::int64_t initialGameId)
     : app_(app)
     , mineOnly_(mineOnlyDefault)
     , browseConnection_(browseConnection)
+    , initialGameId_(initialGameId)
     , bg_(sf::FloatRect(sf::Vector2f(PanelX, PanelY),
                         sf::Vector2f(PanelW, PanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
@@ -327,6 +328,11 @@ void HistoryScreen::update(float)
                 request(); // fall back to showing something
             }
             layoutWidgets();
+            if (initialGameId_ != 0) {
+                const std::int64_t id = initialGameId_;
+                initialGameId_ = 0;
+                openDetail(id);
+            }
         }
         else if (auto* record = std::get_if<chess::net::ArchiveGameMsg>(&msg)) {
             record_ = std::move(*record);

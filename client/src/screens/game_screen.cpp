@@ -8,6 +8,7 @@
 #include "ui/rounded_rect.h"
 #include "game_over_screen.h"
 #include "keyboard.h"
+#include "profile_screen.h"
 #include "ui_helpers.h"
 #include "widgets/layout.h"
 
@@ -867,6 +868,21 @@ void GameScreen::handleEvent(const sf::Event& event)
     for (auto& chip : chatChips_)
         if (chip.handleEvent(event, local)) return;
 
+    // 19.3: a right-click on a chat sender's name opens their profile over
+    // the live match link (the game keeps running server-side; whatever
+    // arrives meanwhile is handed back untouched).
+    if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
+        if (mb->button == sf::Mouse::Button::Right) {
+            for (const auto& hit : chatNameHits_) {
+                if (hit.rect.contains(local)) {
+                    app_.pushScreen(std::make_unique<ProfileScreen>(
+                        app_, hit.name));
+                    return;
+                }
+            }
+        }
+    }
+
     if (spectator_) return; // the board is read-only from here on
     if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
         if (mb->button == sf::Mouse::Button::Left) {
@@ -1230,7 +1246,8 @@ void GameScreen::giveUpReconnect()
     app_.switchScreen(std::make_unique<GameOverScreen>(
         app_, net::GameResult::Abort, net::GameOverReason::Disconnection,
         hud_.navigator().initialBoard(), hud_.navigator().moves(),
-        hud_.navigator().sans()));
+        hud_.navigator().sans(), false, std::string(), std::string(), 0,
+        opponentName_));
 }
 
 // The board every SAN-chain reconstruction starts from (12.1): the welcome's
@@ -1376,7 +1393,7 @@ void GameScreen::finishGameOver()
         app_, gameOverTransition_.result(), gameOverTransition_.reason(),
         hud_.navigator().initialBoard(), hud_.navigator().moves(),
         hud_.navigator().sans(), arena_, timeControl_, variant,
-        arenaRounds_));
+        arenaRounds_, opponentName_));
 }
 
 void GameScreen::refreshRatingsHud()
@@ -1448,6 +1465,10 @@ void GameScreen::drawChat(sf::RenderWindow& window)
     const float panelW = panelLayout_.panelWidth;
     auto& font = app_.font();
 
+    // 19.3: name hitboxes are rebuilt every draw; a right-click there
+    // opens the sender's profile.
+    chatNameHits_.clear();
+
     sf::RectangleShape sep({panelW, 1.f});
     sep.setPosition({px, panelLayout_.chatSeparatorY});
     sep.setFillColor(ui::pal::stroke);
@@ -1504,6 +1525,13 @@ void GameScreen::drawChat(sf::RenderWindow& window)
                 ? ui::pal::goldChatSelf : chatNameColor(entry.name));
             namePart.setPosition({x, y});
             window.draw(namePart);
+
+            if (entry.name != YouName()) {
+                chatNameHits_.push_back({
+                    sf::FloatRect({x, y},
+                        {namePart.getLocalBounds().size.x, lineH}),
+                    entry.name});
+            }
 
             sf::Text line(font, fits(x + namePart.getLocalBounds().size.x,
                                      entry.text), 13);

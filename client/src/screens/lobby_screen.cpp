@@ -2,6 +2,7 @@
 
 #include "game_screen.h"
 #include "lobby_format.h"
+#include "profile_screen.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -187,6 +188,21 @@ void LobbyScreen::handleEvent(const sf::Event& event)
         local = app_.toLocal(rb->position);
     else if (const auto* mm = event.getIf<sf::Event::MouseMoved>())
         local = app_.toLocal(mm->position);
+
+    // 19.3: right-click a waiting player opens their profile (left-click
+    // keeps its pairing meaning).
+    if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
+        if (mb->button == sf::Mouse::Button::Right) {
+            for (std::size_t i = 0; i < waitingRows_.size()
+                    && i < waiting_.size(); ++i) {
+                if (waitingRows_[i].rect().contains(local)) {
+                    app_.pushScreen(std::make_unique<ProfileScreen>(
+                        app_, waiting_[i].name));
+                    return;
+                }
+            }
+        }
+    }
 
     for (auto& row : waitingRows_)
         if (row.handleEvent(event, local)) return;
