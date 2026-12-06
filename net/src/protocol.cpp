@@ -647,7 +647,11 @@ bool writeServer(sf::Packet& packet, const PlayerProfileMsg& msg)
         packet << row.ratingClass << row.rating << row.deviation
                << static_cast<int32_t>(row.wins)
                << static_cast<int32_t>(row.losses)
-               << static_cast<int32_t>(row.draws);
+               << static_cast<int32_t>(row.draws)
+               << static_cast<int32_t>(row.history.size());
+    for (const auto& row : msg.classes)
+        for (double point : row.history)
+            packet << point;
     packet << static_cast<int32_t>(msg.recentGames.size());
     for (const auto& entry : msg.recentGames)
         writeEntry(packet, entry);
@@ -1394,9 +1398,9 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             msg.classes.reserve(static_cast<std::size_t>(classCount));
             for (int32_t i = 0; i < classCount; ++i) {
                 ProfileClassRowMsg row;
-                int32_t rw = 0, rl = 0, rd = 0;
+                int32_t rw = 0, rl = 0, rd = 0, historyCount = 0;
                 packet >> row.ratingClass >> row.rating >> row.deviation
-                       >> rw >> rl >> rd;
+                       >> rw >> rl >> rd >> historyCount;
                 if (!static_cast<bool>(packet)) return std::nullopt;
                 if (row.ratingClass.empty()
                     || row.ratingClass.size() > MaxProfileClassLength)
@@ -1404,9 +1408,21 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                 if (row.rating < 0 || row.deviation < 0
                     || rw < 0 || rl < 0 || rd < 0)
                     return std::nullopt;
+                if (historyCount < 0 || historyCount > MaxProfileHistory)
+                    return std::nullopt;
                 row.wins = rw;
                 row.losses = rl;
                 row.draws = rd;
+                row.history.reserve(static_cast<std::size_t>(historyCount));
+                for (int32_t p = 0; p < historyCount; ++p) {
+                    double point = 0.0;
+                    packet >> point;
+                    if (!static_cast<bool>(packet)) return std::nullopt;
+                    // Display-only figures: refuse NaN and negatives.
+                    if (point < 0 || !(point == point))
+                        return std::nullopt;
+                    row.history.push_back(point);
+                }
                 msg.classes.push_back(std::move(row));
             }
             int32_t gameCount = 0;

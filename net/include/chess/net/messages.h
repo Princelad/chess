@@ -579,7 +579,9 @@ struct FriendNoticeMsg {
     int kind = 0;
 };
 
-// One rating-class row on a profile (19.3).
+// One rating-class row on a profile (19.3). `history` is the class's most
+// recent rating figures, oldest first (the sparkline; at most
+// net::MaxProfileHistory points).
 struct ProfileClassRowMsg {
     std::string ratingClass;
     double rating = 1500.0;
@@ -587,6 +589,7 @@ struct ProfileClassRowMsg {
     int wins = 0;
     int losses = 0;
     int draws = 0;
+    std::vector<double> history;
 };
 
 // A player's public profile (19.3). friendStatus is from the viewer's

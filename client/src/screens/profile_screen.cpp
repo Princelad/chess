@@ -1,5 +1,6 @@
 #include "profile_screen.h"
 
+#include "sparkline.h"
 #include "ui/theme.h"
 
 #include <chess/net/messages.h>
@@ -8,6 +9,7 @@
 #include <cmath>
 #include <ctime>
 #include <sstream>
+#include <vector>
 
 namespace chess::client {
 
@@ -144,6 +146,7 @@ void ProfileScreen::request()
     phase_ = Phase::Busy;
     status_.setText("Loading profile...");
     classesLabel_.setText("");
+    classes_.clear();
     gamesLabel_.setText("");
     if (app_.connection().state() != ConnectionState::Connected) {
         phase_ = Phase::Failed;
@@ -177,6 +180,7 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
         classes << classLine(profile.classes[i]);
     }
     classesLabel_.setText(classes.str());
+    classes_ = profile.classes;
 
     std::ostringstream games;
     for (std::size_t i = 0; i < profile.recentGames.size(); ++i) {
@@ -244,6 +248,33 @@ void ProfileScreen::draw(sf::RenderWindow& window)
     status_.draw(window, font);
     classesHeader_.draw(window, font);
     classesLabel_.draw(window, font);
+
+    // 19.3 sparkline: one 120x12 rating strip per class row, right-aligned,
+    // vertically centred on that row's text line.
+    if (!classes_.empty()) {
+        const float lineH = font.getLineSpacing(ui::type::Body);
+        constexpr float StripW = 120.f;
+        constexpr float StripH = 12.f;
+        const float stripX = PanelX + PanelW - 20.f - StripW;
+        const float top = classesLabel_.position().y;
+        for (std::size_t i = 0; i < classes_.size(); ++i) {
+            const auto line = sparkline::points(classes_[i].history, stripX,
+                top + lineH * static_cast<float>(i) + (lineH - StripH) / 2.f,
+                StripW, StripH);
+            if (line.size() > 1) {
+                sf::VertexArray strip(sf::PrimitiveType::LineStrip);
+                for (const auto& point : line)
+                    strip.append(sf::Vertex{point, ui::pal::okTurn});
+                window.draw(strip);
+            } else if (line.size() == 1) {
+                sf::CircleShape dot(1.5f);
+                dot.setPosition({line[0].x - 1.5f, line[0].y - 1.5f});
+                dot.setFillColor(ui::pal::okTurn);
+                window.draw(dot);
+            }
+        }
+    }
+
     gamesHeader_.draw(window, font);
     gamesLabel_.draw(window, font);
     okBtn_.draw(window, font);

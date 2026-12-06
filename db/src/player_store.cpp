@@ -1,5 +1,7 @@
 #include <chess/db/player_store.h>
 
+#include <algorithm>
+
 #include <chess/db/auth.h>
 #include <chess/db/glicko2.h>
 #include <chess/db/rating_class.h>
@@ -201,6 +203,33 @@ std::vector<ClassRating> PlayerStore::classRatingsFor(std::int64_t playerId)
         rows.push_back(std::move(*row));
     }
     return rows;
+}
+
+std::vector<double> PlayerStore::ratingHistory(std::int64_t playerId,
+    const std::string& ratingClass, int limit)
+{
+    errorMessage_.clear();
+    std::vector<double> points;
+    if (playerId <= 0 || limit <= 0)
+        return points;
+    Statement stmt;
+    // rowid keeps same-second games deterministic; the query is newest-first
+    // and the result is reversed so the last point is the current rating.
+    if (!stmt.prepare(db_.handle(),
+            "SELECT rating FROM rating_history "
+            "WHERE player_id = ? AND class = ? "
+            "ORDER BY at DESC, rowid DESC LIMIT ?")
+        || !stmt.bind(1, playerId) || !stmt.bind(2, ratingClass)
+        || !stmt.bind(3, std::int64_t(limit))) {
+        errorMessage_ = stmt.errorMessage();
+        return points;
+    }
+    while (stmt.step() == Statement::Step::Ready)
+        points.push_back(stmt.columnDouble(0));
+    if (!stmt.errorMessage().empty())
+        errorMessage_ = stmt.errorMessage();
+    std::reverse(points.begin(), points.end());
+    return points;
 }
 
 void PlayerStore::scanRow(const Statement& stmt, Player& player)

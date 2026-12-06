@@ -30,6 +30,7 @@ private:
     App& app_;
     std::string playerName_;
     Phase phase_ = Phase::Busy;
+    std::vector<chess::net::ProfileClassRowMsg> classes_;
 
     Panel bg_;
     Label title_;

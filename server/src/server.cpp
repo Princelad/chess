@@ -639,9 +639,12 @@ static void sendPlayerProfile(Client& client, ClientVec& clients,
         if (out.classes.size()
             >= static_cast<std::size_t>(chess::net::MaxProfileClasses))
             break;
-        out.classes.push_back(chess::net::ProfileClassRowMsg{
+        chess::net::ProfileClassRowMsg entry{
             row.ratingClass, row.rating, row.ratingDeviation,
-            row.wins, row.losses, row.draws});
+            row.wins, row.losses, row.draws, {}};
+        entry.history = players->ratingHistory(
+            target->id, row.ratingClass, chess::net::MaxProfileHistory);
+        out.classes.push_back(std::move(entry));
     }
     if (games != nullptr)
         out.recentGames = toArchiveEntries(

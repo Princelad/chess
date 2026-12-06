@@ -606,6 +606,37 @@ TEST(PlayerStore, RatingHistoryAppendsOneRowPerPlayerPerGame)
     EXPECT_EQ(stmt.step(), Statement::Step::Done);
 }
 
+TEST(PlayerStore, RatingHistoryReadsNewestLastAndRespectsLimit)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto alice = players.registerPlayer("Alice", "pw");
+    const auto bob = players.registerPlayer("Bob", "pw");
+    ASSERT_TRUE(alice && bob);
+
+    const auto first = players.applyRatedGame(
+        alice->id, bob->id, chess::net::GameResult::WhiteWins, "1+0");
+    ASSERT_TRUE(first.has_value());
+    const auto second = players.applyRatedGame(
+        alice->id, bob->id, chess::net::GameResult::Draw, "1+0");
+    ASSERT_TRUE(second.has_value());
+    // A different class never enters this series.
+    ASSERT_TRUE(players.applyRatedGame(
+        alice->id, bob->id, chess::net::GameResult::BlackWins, "3+2").has_value());
+
+    const auto series = players.ratingHistory(alice->id, "bullet", 24);
+    ASSERT_EQ(series.size(), 2u);
+    EXPECT_DOUBLE_EQ(series[0], first->white.rating);
+    EXPECT_DOUBLE_EQ(series[1], second->white.rating);
+
+    const auto latest = players.ratingHistory(alice->id, "bullet", 1);
+    ASSERT_EQ(latest.size(), 1u);
+    EXPECT_DOUBLE_EQ(latest[0], second->white.rating);
+    EXPECT_TRUE(players.ratingHistory(alice->id, "bullet", 0).empty());
+    EXPECT_TRUE(players.ratingHistory(alice->id, "rapid", 24).empty());
+}
+
 TEST(PlayerStore, ClassRatingsForFillsDefaultsWithoutWriting)
 {
     Database db;

@@ -2042,7 +2042,8 @@ TEST(ProtocolRoundTrip, ServerPlayerProfile)
     msg.losses = 3;
     msg.draws = 2;
     msg.friendStatus = 1;
-    msg.classes.push_back(ProfileClassRowMsg{"blitz", 1720.5, 82.0, 12, 3, 2});
+    msg.classes.push_back(ProfileClassRowMsg{
+        "blitz", 1720.5, 82.0, 12, 3, 2, {1500.0, 1600.0, 1720.5}});
     msg.recentGames.push_back(ArchiveEntryMsg{7, "Ada", "Bob", 0, 1700000000, true});
     ServerMessage server = msg;
     sf::Packet p = freshPacket(serializeServer(server));
@@ -2057,8 +2058,42 @@ TEST(ProtocolRoundTrip, ServerPlayerProfile)
     EXPECT_EQ(m->friendStatus, 1);
     ASSERT_EQ(m->classes.size(), 1u);
     EXPECT_EQ(m->classes[0].ratingClass, "blitz");
+    ASSERT_EQ(m->classes[0].history.size(), 3u);
+    EXPECT_DOUBLE_EQ(m->classes[0].history[2], 1720.5);
     ASSERT_EQ(m->recentGames.size(), 1u);
     EXPECT_EQ(m->recentGames[0].whiteName, "Ada");
+}
+
+TEST(ProtocolGarbage, ServerPlayerProfileHistoryTooLongFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(28)
+      << std::string("Ada") << static_cast<uint8_t>(0)
+      << static_cast<int64_t>(0) << 1500.0 << 350.0
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(1)
+      << std::string("blitz") << 1500.0 << 350.0
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0)
+      << static_cast<int32_t>(MaxProfileHistory + 1);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerPlayerProfileNegativeHistoryPointFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(28)
+      << std::string("Ada") << static_cast<uint8_t>(0)
+      << static_cast<int64_t>(0) << 1500.0 << 350.0
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(1)
+      << std::string("blitz") << 1500.0 << 350.0
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0)
+      << static_cast<int32_t>(1) << -5.0;
+    EXPECT_FALSE(deserializeServer(p).has_value());
 }
 
 TEST(ProtocolGarbage, ClientPlayerProfileRequestOversizedNameFails)

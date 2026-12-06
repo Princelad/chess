@@ -89,6 +89,7 @@ if(BUILD_TESTING)
         client/daily_test.cpp
         client/persona_test.cpp
         client/lobby_format_test.cpp
+        client/sparkline_test.cpp
         server/bot_personas_test.cpp)
 
     target_link_libraries(chess-tests PRIVATE chesscore chessnet chessclient chessserver chessuci chessdb GTest::gtest_main)
