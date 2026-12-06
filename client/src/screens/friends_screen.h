@@ -60,6 +60,7 @@ private:
     Button removeBtn_;
     Button watchBtn_;
     Button challengeBtn_;
+    Button profileBtn_;
     Button backBtn_;
     std::vector<Button> rowButtons_;
 };

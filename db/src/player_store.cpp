@@ -151,8 +151,13 @@ std::optional<Player> PlayerStore::rowBy(Statement& stmt)
 std::optional<ClassRating> PlayerStore::classRatingFor(
     std::int64_t playerId, const std::string& timeControl)
 {
+    return classRowFor(playerId, classifyTimeControl(timeControl));
+}
+
+std::optional<ClassRating> PlayerStore::classRowFor(
+    std::int64_t playerId, const std::string& ratingClass)
+{
     errorMessage_.clear();
-    const std::string ratingClass = classifyTimeControl(timeControl);
 
     Statement stmt;
     if (!stmt.prepare(db_.handle(),
@@ -183,6 +188,19 @@ std::optional<ClassRating> PlayerStore::classRatingFor(
     row.draws = stmt.columnInt(7);
     row.lastRatedAt = stmt.columnInt64(8);
     return row;
+}
+
+std::vector<ClassRating> PlayerStore::classRatingsFor(std::int64_t playerId)
+{
+    std::vector<ClassRating> rows;
+    rows.reserve(kRatingClasses.size());
+    for (const char* cls : kRatingClasses) {
+        auto row = classRowFor(playerId, cls);
+        if (!row.has_value())
+            return {};
+        rows.push_back(std::move(*row));
+    }
+    return rows;
 }
 
 void PlayerStore::scanRow(const Statement& stmt, Player& player)

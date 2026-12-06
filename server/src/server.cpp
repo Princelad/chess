@@ -595,6 +595,60 @@ static std::vector<chess::net::ArchiveEntryMsg> toArchiveEntries(
     return entries;
 }
 
+// 19.3: answers PlayerProfileRequestMsg. Read-only and answerable in any
+// connection state; a missing database or account is an error, never an
+// empty profile. Friendship status is from the viewer's perspective.
+static void sendPlayerProfile(Client& client, ClientVec& clients,
+    chess::db::PlayerStore* players, chess::db::GameStore* games,
+    const std::string& name)
+{
+    if (players == nullptr) {
+        sendTo(client, chess::net::ErrorMsg{"This server has no profiles"});
+        return;
+    }
+    if (name.empty() || name.size() > MaxNameLength) {
+        sendTo(client, chess::net::ErrorMsg{"Name required"});
+        return;
+    }
+    auto target = players->byName(name);
+    if (!target.has_value()) {
+        sendTo(client, chess::net::ErrorMsg{
+            "No account named '" + name + "'"});
+        return;
+    }
+
+    chess::net::PlayerProfileMsg out;
+    out.name = target->name;
+    out.online = onlineAccountClient(clients, target->id) != nullptr;
+    out.joinedAt = target->createdAt;
+    out.rating = target->rating;
+    out.deviation = target->ratingDeviation;
+    out.wins = target->wins;
+    out.losses = target->losses;
+    out.draws = target->draws;
+    if (client.playerId.has_value()) {
+        for (const auto& row : players->friendsOf(*client.playerId)) {
+            if (row.playerId != target->id)
+                continue;
+            out.friendStatus = row.status == "accepted"
+                ? 1 : (row.incoming ? 2 : 3);
+            break;
+        }
+    }
+    for (const auto& row : players->classRatingsFor(target->id)) {
+        if (out.classes.size()
+            >= static_cast<std::size_t>(chess::net::MaxProfileClasses))
+            break;
+        out.classes.push_back(chess::net::ProfileClassRowMsg{
+            row.ratingClass, row.rating, row.ratingDeviation,
+            row.wins, row.losses, row.draws});
+    }
+    if (games != nullptr)
+        out.recentGames = toArchiveEntries(
+            games->latestForPlayer(target->id, chess::net::MaxProfileGames));
+    sendTo(client, out);
+}
+
 // Leaderboard rows → wire entries (10.4): name, rating and the rated-game
 // counters; rank is the entry's position in the list.
 static std::vector<chess::net::LeaderboardEntryMsg> toLeaderboardEntries(
@@ -1368,6 +1422,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                     toLeaderboardEntries(players->topPlayers(limit));
                                 sendTo(client, list);
                             }
+                        }
+                        else if (auto* profileReq = std::get_if<
+                                     chess::net::PlayerProfileRequestMsg>(&*msg)) {
+                            sendPlayerProfile(client, clients, players, games,
+                                              profileReq->name);
                         }
                         else if (auto* archiveGet =
                                 std::get_if<chess::net::ArchiveGetMsg>(&*msg)) {

@@ -3,6 +3,7 @@
 #include "avatars.h"
 #include "challenge_screen.h"
 #include "game_screen.h"
+#include "profile_screen.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -96,6 +97,13 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
     challengeBtn_.setStyle(ui::buttonAmber());
     challengeBtn_.setOnClick([this] { challengeSelected(); });
 
+    profileBtn_.setLabel("Profile");
+    profileBtn_.setStyle(ui::buttonSlate());
+    profileBtn_.setOnClick([this] {
+        if (const auto* f = selectedFriend())
+            app_.pushScreen(std::make_unique<ProfileScreen>(app_, f->name));
+    });
+
     backBtn_.setLabel("Back");
     backBtn_.setStyle(ui::buttonPlain());
     backBtn_.setOnClick([this] { leaveScreen(); });
@@ -103,13 +111,13 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
     title_.setPosition({LeftX, PanelY + 16.f});
     const float actions[7] = {0.f, 100.f, 200.f, 300.f, 400.f, 500.f, 580.f};
     Button* row[] = {&acceptBtn_, &declineBtn_, &removeBtn_, &watchBtn_,
-                     &challengeBtn_, nullptr, &backBtn_};
+                     &challengeBtn_, &profileBtn_, &backBtn_};
     for (int i = 0; i < 7; ++i) {
         if (row[i] == nullptr)
             continue;
         row[i]->setRect(sf::FloatRect(
             sf::Vector2f(LeftX + actions[i], ActionsY),
-            sf::Vector2f(i == 6 ? 80.f : 90.f, 32.f)));
+            sf::Vector2f(i == 6 ? 80.f : (i == 5 ? 70.f : 90.f), 32.f)));
     }
 
     rebuildRows();
@@ -180,6 +188,7 @@ void FriendsScreen::refreshActions()
     removeBtn_.setEnabled(f != nullptr && f->status != 1);
     watchBtn_.setEnabled(f != nullptr && f->status == 0 && f->online);
     challengeBtn_.setEnabled(f != nullptr && f->status == 0);
+    profileBtn_.setEnabled(f != nullptr);
 }
 
 const chess::net::FriendEntryMsg* FriendsScreen::selectedFriend() const
@@ -303,7 +312,7 @@ void FriendsScreen::handleEvent(const sf::Event& event)
     for (auto& row : rowButtons_)
         if (row.handleEvent(event, local)) return;
     for (Button* b : {&addBtn_, &acceptBtn_, &declineBtn_, &removeBtn_,
-                      &watchBtn_, &challengeBtn_, &backBtn_})
+                      &watchBtn_, &challengeBtn_, &profileBtn_, &backBtn_})
         if (b->handleEvent(event, local)) return;
 }
 
@@ -392,6 +401,7 @@ void FriendsScreen::draw(sf::RenderWindow& window)
     removeBtn_.draw(window, font);
     watchBtn_.draw(window, font);
     challengeBtn_.draw(window, font);
+    profileBtn_.draw(window, font);
     backBtn_.draw(window, font);
 }
 
