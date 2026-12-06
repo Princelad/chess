@@ -608,6 +608,9 @@ struct PlayerProfileMsg {
     int friendStatus = 0;
     std::vector<ProfileClassRowMsg> classes;
     std::vector<ArchiveEntryMsg> recentGames;
+    // Appended in 19.3: the name matched no account and the profile was
+    // built from guest archive rows. Trailing field.
+    bool isGuest = false;
 };
 
 using ServerMessage = std::variant<

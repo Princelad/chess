@@ -612,8 +612,36 @@ static void sendPlayerProfile(Client& client, ClientVec& clients,
     }
     auto target = players->byName(name);
     if (!target.has_value()) {
-        sendTo(client, chess::net::ErrorMsg{
-            "No account named '" + name + "'"});
+        // 19.3 guest-shaped profiles: an account always wins the name, so
+        // this branch is only reached when no account exists. A guest has
+        // no rating rows and no joined date; the archive is the only
+        // source of their games.
+        std::vector<chess::db::Game> guestGames;
+        if (games != nullptr)
+            guestGames = games->latestForName(
+                name, chess::net::MaxProfileGames);
+        if (guestGames.empty()) {
+            sendTo(client, chess::net::ErrorMsg{
+                "No account named '" + name + "'"});
+            return;
+        }
+        chess::net::PlayerProfileMsg out;
+        // Show the stored spelling of the name, not the request's casing.
+        const auto& newest = guestGames.front();
+        const auto sameName = [&](const std::string& other) {
+            if (other.size() != name.size())
+                return false;
+            for (std::size_t i = 0; i < name.size(); ++i)
+                if (std::tolower(static_cast<unsigned char>(other[i]))
+                    != std::tolower(static_cast<unsigned char>(name[i])))
+                    return false;
+            return true;
+        };
+        out.name = sameName(newest.whiteName) ? newest.whiteName
+                                              : newest.blackName;
+        out.isGuest = true;
+        out.recentGames = toArchiveEntries(guestGames);
+        sendTo(client, out);
         return;
     }
 

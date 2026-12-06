@@ -655,6 +655,7 @@ bool writeServer(sf::Packet& packet, const PlayerProfileMsg& msg)
     packet << static_cast<int32_t>(msg.recentGames.size());
     for (const auto& entry : msg.recentGames)
         writeEntry(packet, entry);
+    writeFlag(packet, msg.isGuest);
     return static_cast<bool>(packet);
 }
 
@@ -1440,6 +1441,7 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                 if (!readFlag(packet, entry.rated)) return std::nullopt;
                 msg.recentGames.push_back(std::move(entry));
             }
+            if (!readFlag(packet, msg.isGuest)) return std::nullopt;
             return msg;
         }
         default:
@@ -1628,7 +1630,8 @@ std::string debugString(const ServerMessage& msg)
         else if constexpr (std::is_same_v<T, FriendNoticeMsg>)
             return "FriendNotice{kind=" + std::to_string(m.kind) + "}";
         else if constexpr (std::is_same_v<T, PlayerProfileMsg>)
-            return "PlayerProfile{name=\"" + escape(m.name) + "\", classes="
+            return "PlayerProfile{name=\"" + escape(m.name) + "\", guest="
+                + (m.isGuest ? "true" : "false") + ", classes="
                 + std::to_string(m.classes.size()) + ", games="
                 + std::to_string(m.recentGames.size()) + "}";
     }, msg);

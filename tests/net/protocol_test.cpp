@@ -2045,6 +2045,7 @@ TEST(ProtocolRoundTrip, ServerPlayerProfile)
     msg.classes.push_back(ProfileClassRowMsg{
         "blitz", 1720.5, 82.0, 12, 3, 2, {1500.0, 1600.0, 1720.5}});
     msg.recentGames.push_back(ArchiveEntryMsg{7, "Ada", "Bob", 0, 1700000000, true});
+    msg.isGuest = true;
     ServerMessage server = msg;
     sf::Packet p = freshPacket(serializeServer(server));
     auto result = deserializeServer(p);
@@ -2062,6 +2063,7 @@ TEST(ProtocolRoundTrip, ServerPlayerProfile)
     EXPECT_DOUBLE_EQ(m->classes[0].history[2], 1720.5);
     ASSERT_EQ(m->recentGames.size(), 1u);
     EXPECT_EQ(m->recentGames[0].whiteName, "Ada");
+    EXPECT_TRUE(m->isGuest);
 }
 
 TEST(ProtocolGarbage, ServerPlayerProfileHistoryTooLongFails)

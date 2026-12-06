@@ -163,15 +163,23 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
 {
     phase_ = Phase::Loaded;
     title_.setText(profile.name);
-    subtitle_.setText(std::string(profile.online ? "Online" : "Offline")
-        + "  -  joined " + dateText(profile.joinedAt)
-        + friendLine(profile.friendStatus));
-    std::ostringstream rating;
-    rating << "Rating " << std::lround(profile.rating)
-           << " (+/-" << std::lround(profile.deviation) << ")"
-           << "    " << profile.wins << "W " << profile.losses << "L "
-           << profile.draws << "D";
-    status_.setText(rating.str());
+    if (profile.isGuest) {
+        subtitle_.setText("Guest player  -  no account record");
+    } else {
+        subtitle_.setText(std::string(profile.online ? "Online" : "Offline")
+            + "  -  joined " + dateText(profile.joinedAt)
+            + friendLine(profile.friendStatus));
+    }
+    if (profile.isGuest) {
+        status_.setText("Guest games are not rated.");
+    } else {
+        std::ostringstream rating;
+        rating << "Rating " << std::lround(profile.rating)
+               << " (+/-" << std::lround(profile.deviation) << ")"
+               << "    " << profile.wins << "W " << profile.losses << "L "
+               << profile.draws << "D";
+        status_.setText(rating.str());
+    }
 
     std::ostringstream classes;
     for (std::size_t i = 0; i < profile.classes.size(); ++i) {
@@ -179,7 +187,8 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
             classes << '\n';
         classes << classLine(profile.classes[i]);
     }
-    classesLabel_.setText(classes.str());
+    classesLabel_.setText(profile.classes.empty()
+        ? "No rating classes (guest)." : classes.str());
     classes_ = profile.classes;
 
     std::ostringstream games;
