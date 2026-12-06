@@ -22,6 +22,7 @@
 
 #include "client.h"
 #include "challenges.h"
+#include "invites.h"
 #include "log.h"
 #include "match.h"
 #include "matchmaker.h"
@@ -88,7 +89,8 @@ static void notifyFriendsOfPresence(ClientVec& clients,
 static ClientVec::iterator disconnectClient(
     ClientVec::iterator it, ClientVec& clients,
     sf::SocketSelector& selector, Matchmaker& matchmaker,
-    ChallengeRegistry& challenges, chess::db::PlayerStore* players)
+    ChallengeRegistry& challenges, InviteRegistry& invites,
+    chess::db::PlayerStore* players)
 {
     Client& client = **it;
     if (!client.isBot) {
@@ -107,8 +109,10 @@ static ClientVec::iterator disconnectClient(
     // next move carries the shrunk count to everyone else.
     if (client.spectating)
         client.spectating->removeSpectator(client);
-    // A dropped challenge dies with its creator (18.1).
+    // A dropped challenge dies with its creator (18.1); a dropped invite
+    // dies with its sender (19.4, accept re-validates regardless).
     challenges.removeFor(client);
+    invites.removeFor(client);
     // 19.2: the account is offline only when no other connection still
     // holds it — a mere reconnect must not flicker the friend list.
     if (client.playerId.has_value()) {
@@ -122,6 +126,18 @@ static ClientVec::iterator disconnectClient(
                 clients, players, *client.playerId, 3);
     }
     return clients.erase(it);
+}
+
+// Direct invites (19.4): the first live connection carrying this display
+// name. Unlike onlineAccountClient this works for guest inviters too; bots
+// never hold an invite.
+static Client* onlineClientByName(ClientVec& clients, const std::string& name)
+{
+    for (const auto& other : clients)
+        if (!other->isBot
+            && chess::server::spectateNameEquals(other->name, name))
+            return other.get();
+    return nullptr;
 }
 
 // Guest display-name resolution shared by the seat-acquisition payloads
@@ -746,6 +762,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
     // Private challenges (18.1): one live "play a friend" code per
     // connection, swept by the pass below.
     ChallengeRegistry challenges;
+    // Direct invites (19.4): one live invite per inviter, 60 s lifetime.
+    InviteRegistry invites;
     std::size_t botNameCounter = 0;
 
     // Arenas (12.3): one running tournament per (timeControl, variant)
@@ -1151,6 +1169,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // sweeping on every pass keeps a stale code unreachable even if
         // nobody asks for it.
         challenges.sweep(nowMs);
+        invites.sweep(nowMs);
 
         auto botIt = clients.begin();
         while (botIt != clients.end()) {
@@ -1399,7 +1418,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
 
                     if (packet.getDataSize() > MaxPacketSize) {
                         LOG_WARN("Packet too large (" + std::to_string(packet.getDataSize()) + " bytes), disconnecting");
-                        it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
+                        it = disconnectClient(it, clients, selector, matchmaker, challenges, invites, players);
                         continue;
                     }
 
@@ -1458,6 +1477,162 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                      chess::net::PlayerProfileRequestMsg>(&*msg)) {
                             sendPlayerProfile(client, clients, players, games,
                                               profileReq->name);
+                        }
+                        else if (auto* invite = std::get_if<
+                                     chess::net::InviteMsg>(&*msg)) {
+                            // Direct invite (19.4): the target is an online
+                            // account; the inviter stays put until accept
+                            // (accept re-validates both sides).
+                            // IIFE (audit 1.2): refusal means `return`.
+                            [&] {
+                            if (client.state == ClientState::InMatch
+                                || client.state == ClientState::GameOver) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Finish the game first"});
+                                return;
+                            }
+                            if (!resolveGuestName(client, players,
+                                    invite->name))
+                                return;
+                            if (players == nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "This server has no accounts"});
+                                return;
+                            }
+                            auto target = players->byName(invite->target);
+                            if (!target.has_value()) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "No account named '"
+                                    + invite->target + "'"});
+                                return;
+                            }
+                            if (client.playerId.has_value()
+                                && *client.playerId == target->id) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "That is your own account"});
+                                return;
+                            }
+                            Client* other = onlineAccountClient(
+                                clients, target->id);
+                            if (other == nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "That player is not online"});
+                                return;
+                            }
+                            if (other->state != ClientState::Connected
+                                && other->state != ClientState::Queued) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "That player is busy"});
+                                return;
+                            }
+                            auto created = invites.create(client,
+                                client.name, other->name,
+                                canonicalTimeControl(invite->timeControl),
+                                chess::net::sanitizeVariant(invite->variant),
+                                static_cast<chess::Color>(invite->color),
+                                nowMs);
+                            if (!created.has_value()) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "You already have a pending invite"});
+                                return;
+                            }
+                            sendTo(*other, chess::net::ServerInviteMsg{
+                                client.name, created->timeControl,
+                                created->variant,
+                                static_cast<int>(created->color)});
+                            LOG_INFO("Invite sent: " + client.name + " -> "
+                                + other->name);
+                            }();
+                        }
+                        else if (auto* accept = std::get_if<
+                                     chess::net::InviteAcceptMsg>(&*msg)) {
+                            [&] {
+                            if (client.state == ClientState::InMatch
+                                || client.state == ClientState::GameOver) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Finish the game first"});
+                                return;
+                            }
+                            if (!resolveGuestName(client, players,
+                                    accept->name))
+                                return;
+                            auto* pending = invites.find(accept->from,
+                                client.name, nowMs);
+                            if (pending == nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Unknown or expired invite"});
+                                return;
+                            }
+                            Client& inviter = *pending->from;
+                            if (&inviter == &client
+                                || (inviter.state != ClientState::Connected
+                                    && inviter.state != ClientState::Queued)) {
+                                invites.removeFor(inviter);
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "The inviter is no longer free"});
+                                return;
+                            }
+                            const std::string timeControl =
+                                pending->timeControl;
+                            const std::string variant = pending->variant;
+                            const chess::Color color = pending->color;
+                            invites.removeFor(inviter);
+                            // The acceptor's own pending invite dies too.
+                            invites.removeFor(client);
+                            leaveQueue(inviter);
+                            leaveQueue(client);
+                            unbindSpectator(inviter);
+                            unbindSpectator(client);
+                            // startMatch reads the pairing terms off the
+                            // seats (arena/challenge discipline).
+                            inviter.timeControl = timeControl;
+                            inviter.variant = variant;
+                            client.timeControl = timeControl;
+                            client.variant = variant;
+                            if (color == chess::Color::White)
+                                startMatch(inviter, client, false, 0, {});
+                            else
+                                startMatch(client, inviter, false, 0, {});
+                            LOG_INFO("Invite accepted: " + inviter.name
+                                + " vs " + client.name);
+                            }();
+                        }
+                        else if (auto* decline = std::get_if<
+                                     chess::net::InviteDeclineMsg>(&*msg)) {
+                            // Withdrawing one's own invite, or declining an
+                            // incoming one. Either way the other side (when
+                            // online) gets the notice; a name with no live
+                            // invite is a silent no-op.
+                            [&] {
+                            if (!resolveGuestName(client, players,
+                                    decline->name))
+                                return;
+                            if (auto* outgoing = invites.findForOwner(
+                                    client, nowMs);
+                                outgoing != nullptr
+                                && spectateNameEquals(outgoing->targetName,
+                                                      decline->from)) {
+                                const std::string targetName =
+                                    outgoing->targetName;
+                                invites.removeFor(client);
+                                if (Client* other = onlineClientByName(
+                                        clients, targetName))
+                                    sendTo(*other,
+                                        chess::net::InviteDeclinedMsg{
+                                            client.name});
+                                return;
+                            }
+                            auto* incoming = invites.find(decline->from,
+                                client.name, nowMs);
+                            if (incoming == nullptr)
+                                return;
+                            Client* inviter = incoming->from;
+                            invites.removeTo(client.name);
+                            if (inviter != nullptr)
+                                sendTo(*inviter,
+                                    chess::net::InviteDeclinedMsg{
+                                        client.name});
+                            }();
                         }
                         else if (auto* archiveGet =
                                 std::get_if<chess::net::ArchiveGetMsg>(&*msg)) {
@@ -2041,12 +2216,12 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                         LOG_WARN("Failed to deserialize message (bad " + std::to_string(client.badMessages) + "/" + std::to_string(MaxBadMessages) + ")");
                         if (client.badMessages >= MaxBadMessages) {
                             LOG_WARN("Too many bad messages, disconnecting");
-                            it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
+                            it = disconnectClient(it, clients, selector, matchmaker, challenges, invites, players);
                             continue;
                         }
                     }
                 } else {
-                    it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
+                    it = disconnectClient(it, clients, selector, matchmaker, challenges, invites, players);
                     continue;
                 }
             }
@@ -2120,7 +2295,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                 auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - client.lastActivity).count();
                 if (elapsed > config.timeout) {
                     LOG_INFO("Client idle timeout (" + std::to_string(elapsed) + "s), disconnecting");
-                    it = disconnectClient(it, clients, selector, matchmaker, challenges, players);
+                    it = disconnectClient(it, clients, selector, matchmaker, challenges, invites, players);
                     continue;
                 }
                 ++it;

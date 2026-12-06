@@ -44,6 +44,9 @@ enum class ClientMsgType : uint8_t {
     FriendDecline,
     FriendRemove,
     PlayerProfileRequest,
+    Invite,
+    InviteAccept,
+    InviteDecline,
 };
 
 enum class ServerMsgType : uint8_t {
@@ -76,6 +79,8 @@ enum class ServerMsgType : uint8_t {
     FriendList,
     FriendNotice,
     PlayerProfile,
+    Invite,
+    InviteDeclined,
 };
 
 // Refuses absurd archive counts on deserialize: a corrupt or hostile packet
@@ -361,6 +366,28 @@ bool writeClient(sf::Packet& packet, const PlayerProfileRequestMsg& msg)
     return static_cast<bool>(packet);
 }
 
+bool writeClient(sf::Packet& packet, const InviteMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::Invite)
+           << msg.target << msg.timeControl << msg.variant
+           << static_cast<int32_t>(msg.color) << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const InviteAcceptMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::InviteAccept)
+           << msg.from << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const InviteDeclineMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::InviteDecline)
+           << msg.from << msg.name;
+    return static_cast<bool>(packet);
+}
+
 bool writeServer(sf::Packet& packet, const WelcomeMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::Welcome)
@@ -628,6 +655,21 @@ bool writeServer(sf::Packet& packet, const FriendNoticeMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::FriendNotice)
            << static_cast<int32_t>(msg.kind);
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const ServerInviteMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::Invite)
+           << msg.from << msg.timeControl << msg.variant
+           << static_cast<int32_t>(msg.color);
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const InviteDeclinedMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::InviteDeclined)
+           << msg.from;
     return static_cast<bool>(packet);
 }
 
@@ -1009,6 +1051,39 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
                 return std::nullopt;
             return msg;
         }
+        case ClientMsgType::Invite: {
+            InviteMsg msg;
+            int32_t color = 0;
+            packet >> msg.target >> msg.timeControl >> msg.variant >> color
+                   >> msg.name;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (color < 0 || color > 2) return std::nullopt;
+            if (msg.target.empty() || msg.target.size() > MaxChallengeNameLength
+                || msg.timeControl.size() > MaxChallengeTermLength
+                || msg.variant.size() > MaxChallengeTermLength
+                || msg.name.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            msg.color = color;
+            return msg;
+        }
+        case ClientMsgType::InviteAccept: {
+            InviteAcceptMsg msg;
+            packet >> msg.from >> msg.name;
+            if (!static_cast<bool>(packet) || msg.from.empty()
+                || msg.from.size() > MaxChallengeNameLength
+                || msg.name.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::InviteDecline: {
+            InviteDeclineMsg msg;
+            packet >> msg.from >> msg.name;
+            if (!static_cast<bool>(packet) || msg.from.empty()
+                || msg.from.size() > MaxChallengeNameLength
+                || msg.name.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            return msg;
+        }
         default:
             return std::nullopt;
     }
@@ -1373,6 +1448,27 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             msg.kind = kind;
             return msg;
         }
+        case ServerMsgType::Invite: {
+            ServerInviteMsg msg;
+            int32_t color = 0;
+            packet >> msg.from >> msg.timeControl >> msg.variant >> color;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (color < 0 || color > 2) return std::nullopt;
+            if (msg.from.empty() || msg.from.size() > MaxChallengeNameLength
+                || msg.timeControl.size() > MaxChallengeTermLength
+                || msg.variant.size() > MaxChallengeTermLength)
+                return std::nullopt;
+            msg.color = color;
+            return msg;
+        }
+        case ServerMsgType::InviteDeclined: {
+            InviteDeclinedMsg msg;
+            packet >> msg.from;
+            if (!static_cast<bool>(packet) || msg.from.empty()
+                || msg.from.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            return msg;
+        }
         case ServerMsgType::PlayerProfile: {
             PlayerProfileMsg msg;
             packet >> msg.name;
@@ -1537,6 +1633,14 @@ std::string debugString(const ClientMessage& msg)
             return "FriendRemove{name=\"" + escape(m.name) + "\"}";
         else if constexpr (std::is_same_v<T, PlayerProfileRequestMsg>)
             return "PlayerProfileRequest{name=\"" + escape(m.name) + "\"}";
+        else if constexpr (std::is_same_v<T, InviteMsg>)
+            return "Invite{target=\"" + escape(m.target) + "\", tc=\""
+                + escape(m.timeControl) + "\", color="
+                + std::to_string(m.color) + "}";
+        else if constexpr (std::is_same_v<T, InviteAcceptMsg>)
+            return "InviteAccept{from=\"" + escape(m.from) + "\"}";
+        else if constexpr (std::is_same_v<T, InviteDeclineMsg>)
+            return "InviteDecline{from=\"" + escape(m.from) + "\"}";
     }, msg);
 }
 
@@ -1634,6 +1738,12 @@ std::string debugString(const ServerMessage& msg)
                 + (m.isGuest ? "true" : "false") + ", classes="
                 + std::to_string(m.classes.size()) + ", games="
                 + std::to_string(m.recentGames.size()) + "}";
+        else if constexpr (std::is_same_v<T, ServerInviteMsg>)
+            return "ServerInvite{from=\"" + escape(m.from) + "\", tc=\""
+                + escape(m.timeControl) + "\", color="
+                + std::to_string(m.color) + "}";
+        else if constexpr (std::is_same_v<T, InviteDeclinedMsg>)
+            return "InviteDeclined{from=\"" + escape(m.from) + "\"}";
     }, msg);
 }
 

@@ -2030,6 +2030,81 @@ TEST(ProtocolRoundTrip, ClientPlayerProfileRequest)
     EXPECT_EQ(m->name, "Ada");
 }
 
+TEST(ProtocolRoundTrip, ClientInviteVerbs)
+{
+    ClientMessage invite =
+        InviteMsg{"Bob", "5+3", "chess960", 1, "Ada"};
+    sf::Packet p = freshPacket(serializeClient(invite));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<InviteMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->target, "Bob");
+    EXPECT_EQ(m->timeControl, "5+3");
+    EXPECT_EQ(m->variant, "chess960");
+    EXPECT_EQ(m->color, 1);
+    EXPECT_EQ(m->name, "Ada");
+
+    ClientMessage accept = InviteAcceptMsg{"Ada", "Bob"};
+    sf::Packet pa = freshPacket(serializeClient(accept));
+    auto ra = deserializeClient(pa);
+    ASSERT_TRUE(ra.has_value());
+    ASSERT_NE(std::get_if<InviteAcceptMsg>(&*ra), nullptr);
+    EXPECT_EQ(std::get_if<InviteAcceptMsg>(&*ra)->from, "Ada");
+
+    ClientMessage decline = InviteDeclineMsg{"Ada", "Bob"};
+    sf::Packet pd = freshPacket(serializeClient(decline));
+    auto rd = deserializeClient(pd);
+    ASSERT_TRUE(rd.has_value());
+    ASSERT_NE(std::get_if<InviteDeclineMsg>(&*rd), nullptr);
+}
+
+TEST(ProtocolRoundTrip, ServerInviteMessages)
+{
+    ServerMessage invite = ServerInviteMsg{"Ada", "2+1", "", 2};
+    sf::Packet p = freshPacket(serializeServer(invite));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ServerInviteMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->from, "Ada");
+    EXPECT_EQ(m->timeControl, "2+1");
+    EXPECT_EQ(m->color, 2);
+
+    ServerMessage declined = InviteDeclinedMsg{"Ada"};
+    sf::Packet pd = freshPacket(serializeServer(declined));
+    auto rd = deserializeServer(pd);
+    ASSERT_TRUE(rd.has_value());
+    ASSERT_NE(std::get_if<InviteDeclinedMsg>(&*rd), nullptr);
+    EXPECT_EQ(std::get_if<InviteDeclinedMsg>(&*rd)->from, "Ada");
+}
+
+TEST(ProtocolGarbage, ClientInviteBadColorFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(35)
+      << std::string("Bob") << std::string("") << std::string("")
+      << static_cast<int32_t>(3) << std::string("Ada");
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, ClientInviteEmptyTargetFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(35)
+      << std::string("") << std::string("") << std::string("")
+      << static_cast<int32_t>(0) << std::string("Ada");
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, ClientInviteAcceptEmptyFromFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(36)
+      << std::string("") << std::string("Ada");
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
 TEST(ProtocolRoundTrip, ServerPlayerProfile)
 {
     PlayerProfileMsg msg;

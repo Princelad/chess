@@ -83,6 +83,17 @@ std::string gameLine(const chess::net::PlayerProfileMsg& profile,
     return out.str();
 }
 
+bool nameEquals(const std::string& a, const std::string& b)
+{
+    if (a.size() != b.size())
+        return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (std::tolower(static_cast<unsigned char>(a[i]))
+            != std::tolower(static_cast<unsigned char>(b[i])))
+            return false;
+    return true;
+}
+
 std::string friendLine(int status)
 {
     switch (status) {
@@ -140,6 +151,14 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
         sf::Vector2f(70.f, 30.f)));
     okBtn_.setOnClick([this] { leave(); });
 
+    inviteBtn_.setLabel("Invite");
+    inviteBtn_.setStyle(ui::buttonMint());
+    inviteBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(PanelX + PanelW - 190.f, PanelY + PanelH - 42.f),
+        sf::Vector2f(90.f, 30.f)));
+    inviteBtn_.setEnabled(false);
+    inviteBtn_.setOnClick([this] { invite(); });
+
     request();
 }
 
@@ -150,6 +169,11 @@ void ProfileScreen::request()
     classesLabel_.setText("");
     classes_.clear();
     gamesLabel_.setText("");
+    recentGames_.clear();
+    gameHits_.clear();
+    inviteSent_ = false;
+    inviteable_ = false;
+    inviteBtn_.setEnabled(false);
     if (app_.connection().state() != ConnectionState::Connected) {
         phase_ = Phase::Failed;
         status_.setText("Connection lost");
@@ -202,6 +226,15 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
     gamesLabel_.setText(games.str().empty() ? "No games yet." : games.str());
     recentGames_ = profile.recentGames;
     gameHits_.clear();
+
+    // 19.4: invite only a live account that is not us. Guests have no
+    // account row, so they can never be the invite target.
+    const auto& own = app_.profile();
+    inviteable_ = !profile.isGuest && profile.online
+        && app_.connection().state() == ConnectionState::Connected
+        && !(own.has_value() && !own->isGuest
+             && nameEquals(own->name, profile.name));
+    inviteBtn_.setEnabled(inviteable_ && !inviteSent_);
 }
 
 void ProfileScreen::update(float)
@@ -233,8 +266,12 @@ void ProfileScreen::update(float)
             apply(*profile);
         }
         else if (auto* err = std::get_if<chess::net::ErrorMsg>(&msg)) {
-            phase_ = Phase::Failed;
+            if (phase_ != Phase::Loaded)
+                phase_ = Phase::Failed;
             status_.setText(err->message);
+            // A refused invite re-enables the button.
+            inviteSent_ = false;
+            inviteBtn_.setEnabled(inviteable_);
         }
         else if (auto* own = std::get_if<chess::net::ProfileMsg>(&msg)) {
             app_.setProfile(*own);
@@ -284,7 +321,33 @@ void ProfileScreen::handleEvent(const sf::Event& event)
         }
     }
 
+    inviteBtn_.handleEvent(event, local);
     okBtn_.handleEvent(event, local);
+}
+
+void ProfileScreen::invite()
+{
+    if (!inviteable_ || inviteSent_)
+        return;
+    if (app_.connection().state() != ConnectionState::Connected) {
+        status_.setText("Connection lost - invite not sent");
+        return;
+    }
+    // The terms follow the persisted pickers (the same keys the connect
+    // screen writes); the server resolves color 2 to a random seat.
+    chess::net::InviteMsg msg;
+    msg.target = playerName_;
+    msg.timeControl = app_.config().get("general.time_control", "");
+    msg.variant = app_.config().get("general.variant", "");
+    msg.color = 2;
+    msg.name = app_.lastName();
+    if (!app_.connection().send(msg)) {
+        status_.setText("Connection lost - invite not sent");
+        return;
+    }
+    inviteSent_ = true;
+    inviteBtn_.setEnabled(false);
+    status_.setText("Invite sent to " + playerName_);
 }
 
 void ProfileScreen::leave()
@@ -346,6 +409,7 @@ void ProfileScreen::draw(sf::RenderWindow& window)
         }
     }
 
+    inviteBtn_.draw(window, font);
     okBtn_.draw(window, font);
 }
 

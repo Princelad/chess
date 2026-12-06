@@ -7,6 +7,7 @@
 #include <chess/net/messages.h>
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,8 @@ private:
     void pairWith(const chess::net::LobbyPlayerMsg& row);
     void joinGame(const chess::net::LobbyGameMsg& row);
     void enterGame(const chess::net::WelcomeMsg& welcome);
+    void acceptInvite();
+    void declineInvite();
     void leave();
 
     App& app_;
@@ -42,6 +45,10 @@ private:
     bool pairing_ = false;
     bool watching_ = false;
     float refreshSec_ = 0.f;
+    // 19.4: the incoming invite on screen (60 s server lifetime; the local
+    // copy expires on the same clock so a dead prompt never lingers).
+    std::optional<chess::net::ServerInviteMsg> invite_;
+    float inviteAge_ = 0.f;
 
     Panel bg_;
     Label title_;
@@ -50,6 +57,9 @@ private:
     Label moreWaiting_;
     Label moreGames_;
     Label status_;
+    Label inviteLabel_;
+    Button inviteAcceptBtn_;
+    Button inviteDeclineBtn_;
     Button backBtn_;
     std::vector<Button> waitingRows_;
     std::vector<Button> gameRows_;

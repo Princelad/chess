@@ -25,6 +25,7 @@ private:
 
     void request();
     void apply(const chess::net::PlayerProfileMsg& profile);
+    void invite();
     void leave();
 
     App& app_;
@@ -45,6 +46,10 @@ private:
     Label gamesHeader_;
     Label gamesLabel_;
     Button okBtn_;
+    // 19.4: invite an online account on the persisted TC/variant.
+    Button inviteBtn_;
+    bool inviteSent_ = false;
+    bool inviteable_ = false;
 };
 
 } // namespace chess::client

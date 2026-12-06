@@ -57,6 +57,24 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
     backBtn_.setStyle(ui::buttonPlain());
     backBtn_.setOnClick([this] { leave(); });
 
+    // 19.4: the incoming-invite prompt row sits between the tables and the
+    // status line.
+    inviteLabel_.setFontSize(ui::type::Body);
+    inviteLabel_.setColor(ui::pal::warnBanner);
+    inviteLabel_.setPosition({LeftX, PanelY + PanelH - 88.f});
+    inviteAcceptBtn_.setLabel("Accept");
+    inviteAcceptBtn_.setStyle(ui::buttonMint());
+    inviteAcceptBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(PanelX + PanelW - 300.f, PanelY + PanelH - 92.f),
+        sf::Vector2f(90.f, 26.f)));
+    inviteAcceptBtn_.setOnClick([this] { acceptInvite(); });
+    inviteDeclineBtn_.setLabel("Decline");
+    inviteDeclineBtn_.setStyle(ui::buttonPlain());
+    inviteDeclineBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(PanelX + PanelW - 200.f, PanelY + PanelH - 92.f),
+        sf::Vector2f(90.f, 26.f)));
+    inviteDeclineBtn_.setOnClick([this] { declineInvite(); });
+
     title_.setPosition({LeftX, PanelY + 16.f});
     waitingHeader_.setPosition({LeftX, HeaderY});
     gamesHeader_.setPosition({RightX, HeaderY});
@@ -165,6 +183,32 @@ void LobbyScreen::enterGame(const chess::net::WelcomeMsg& welcome)
         welcome.startFen, welcome.arena, false, welcome.rounds));
 }
 
+void LobbyScreen::acceptInvite()
+{
+    if (!invite_.has_value())
+        return;
+    const std::string from = invite_->from;
+    if (!app_.connection().send(chess::net::InviteAcceptMsg{
+            from, guestName_})) {
+        status_.setText("Connection lost - invite not accepted");
+        status_.setColor(ui::pal::warnBanner);
+        return;
+    }
+    invite_.reset();
+    status_.setText("Accepting invite from " + from + "...");
+}
+
+void LobbyScreen::declineInvite()
+{
+    if (!invite_.has_value())
+        return;
+    const std::string from = invite_->from;
+    app_.connection().send(chess::net::InviteDeclineMsg{from, guestName_});
+    invite_.reset();
+    status_.setText("Invite from " + from + " declined");
+    status_.setColor(ui::pal::textSoft);
+}
+
 void LobbyScreen::leave()
 {
     // Browse-only link (audit 9.4): it dies with the screen.
@@ -208,6 +252,10 @@ void LobbyScreen::handleEvent(const sf::Event& event)
         if (row.handleEvent(event, local)) return;
     for (auto& row : gameRows_)
         if (row.handleEvent(event, local)) return;
+    if (invite_.has_value()) {
+        if (inviteAcceptBtn_.handleEvent(event, local)) return;
+        if (inviteDeclineBtn_.handleEvent(event, local)) return;
+    }
     backBtn_.handleEvent(event, local);
 }
 
@@ -236,9 +284,33 @@ void LobbyScreen::update(float dtSec)
             app_.switchScreen(std::make_unique<GameScreen>(app_, *snapshot));
             return;
         }
+        if (auto* invite =
+                std::get_if<chess::net::ServerInviteMsg>(&msg)) {
+            invite_ = *invite;
+            inviteAge_ = 0.f;
+            pairing_ = false;
+            watching_ = false;
+            inviteLabel_.setText(invite->from + " invites you ("
+                + lobbyfmt::terms(invite->timeControl, invite->variant) + ")");
+            status_.setText("");
+            status_.setColor(ui::pal::textSoft);
+            continue;
+        }
+        if (auto* declined =
+                std::get_if<chess::net::InviteDeclinedMsg>(&msg)) {
+            // Either our invite was declined or the inviter withdrew the
+            // prompt's own invite; both clear the matching prompt.
+            if (invite_.has_value()
+                && invite_->from == declined->from)
+                invite_.reset();
+            status_.setText(declined->from + " declined");
+            status_.setColor(ui::pal::textSoft);
+            continue;
+        }
         if (auto* err = std::get_if<chess::net::ErrorMsg>(&msg)) {
             pairing_ = false;
             watching_ = false;
+            invite_.reset();
             status_.setText(err->message);
             status_.setColor(ui::pal::warnBanner);
             continue;
@@ -250,6 +322,12 @@ void LobbyScreen::update(float dtSec)
         status_.setText(app_.connection().error().empty()
             ? "Connection lost" : "Connection lost - " + app_.connection().error());
         status_.setColor(ui::pal::warnBanner);
+    }
+
+    if (invite_.has_value()) {
+        inviteAge_ += dtSec;
+        if (inviteAge_ >= 60.f)
+            invite_.reset();
     }
 
     refreshSec_ += dtSec;
@@ -272,6 +350,11 @@ void LobbyScreen::draw(sf::RenderWindow& window)
     moreWaiting_.draw(window, font);
     moreGames_.draw(window, font);
     status_.draw(window, font);
+    if (invite_.has_value()) {
+        inviteLabel_.draw(window, font);
+        inviteAcceptBtn_.draw(window, font);
+        inviteDeclineBtn_.draw(window, font);
+    }
     backBtn_.draw(window, font);
 }
 

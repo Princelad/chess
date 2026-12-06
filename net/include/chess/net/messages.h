@@ -249,6 +249,35 @@ struct PlayerProfileRequestMsg {
     std::string name;
 };
 
+// ── Direct invites (19.4) ───────────────────────────────────────────────────
+
+// Invite an online account to a private game on the sender's terms.
+// `color` is the sender's seat: 0 = White, 1 = Black, 2 = random (resolved
+// server-side when the invite is accepted). One live invite per connection;
+// it expires after 60 s or when either side moves on.
+struct InviteMsg {
+    std::string target;
+    std::string timeControl;
+    std::string variant;
+    int color = 2;
+    // Guest display name (accounts keep their login name), as in the
+    // challenge payloads.
+    std::string name;
+};
+
+// Accept the live invite from the named account (case-insensitive).
+struct InviteAcceptMsg {
+    std::string from;
+    std::string name;
+};
+
+// Decline an incoming invite, or withdraw one's own; a name with no live
+// invite is a no-op.
+struct InviteDeclineMsg {
+    std::string from;
+    std::string name;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -284,7 +313,10 @@ using ClientMessage = std::variant<
     FriendAcceptMsg,
     FriendDeclineMsg,
     FriendRemoveMsg,
-    PlayerProfileRequestMsg
+    PlayerProfileRequestMsg,
+    InviteMsg,
+    InviteAcceptMsg,
+    InviteDeclineMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -613,6 +645,20 @@ struct PlayerProfileMsg {
     bool isGuest = false;
 };
 
+// A direct invite arrived (19.4). `from` is the inviter's display name;
+// `color` is the inviter's requested seat (2 = random at accept time).
+struct ServerInviteMsg {
+    std::string from;
+    std::string timeControl;
+    std::string variant;
+    int color = 2;
+};
+
+// The named account declined (or withdrew) an invite from us.
+struct InviteDeclinedMsg {
+    std::string from;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -642,7 +688,9 @@ using ServerMessage = std::variant<
     LobbyListMsg,
     FriendListMsg,
     FriendNoticeMsg,
-    PlayerProfileMsg
+    PlayerProfileMsg,
+    ServerInviteMsg,
+    InviteDeclinedMsg
 >;
 
 } // namespace net
