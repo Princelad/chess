@@ -2,9 +2,9 @@
 
 // App version for the runtime chrome (14.5): the window title and the
 // menu badge come from here, and the value tracks TODO.md's version
-// table (phase 18 closes as v2.1.0).
+// table (phase 19 closes as v2.2.0).
 namespace chess::client {
 
-inline constexpr const char* kAppVersion = "2.1.0";
+inline constexpr const char* kAppVersion = "2.2.0";
 
 } // namespace chess::client
