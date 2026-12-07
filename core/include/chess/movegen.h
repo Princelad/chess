@@ -10,12 +10,15 @@ namespace chess {
 
 enum class MoveFilter { All, CapturesOnly };
 
-enum class GameState { Ongoing, Checkmate, Stalemate, Draw };
+enum class GameState { Ongoing, Checkmate, Stalemate, Draw, KingToCenter, ThreeChecks, AntichessWin };
 
 std::vector<Move> generateMoves(const Board& board, MoveFilter filter = MoveFilter::All);
 std::vector<Move> generateLegalMoves(const Board& board, MoveFilter filter = MoveFilter::All);
 
 GameState evaluateGameState(const Board& board);
+
+// Decisive variant result: the side that wins the evaluated position.
+std::optional<Color> variantWinner(const Board& board);
 
 bool threefoldRepetition(const Board& board);
 

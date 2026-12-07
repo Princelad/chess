@@ -9,6 +9,37 @@ constexpr int kingOffsets[8] = {1, 17, 16, 15, -1, -17, -16, -15};
 constexpr int rookDirs[4] = {16, -16, 1, -1};
 constexpr int bishopDirs[4] = {17, 15, -15, -17};
 
+bool sideHasPieces(const Board& board, Color color)
+{
+    for (int sq = 0; sq < BoardSize; ++sq) {
+        if (offBoard(sq)) continue;
+        const Piece p = board.pieceAt(sq);
+        if (!p.isNone() && p.color == color)
+            return true;
+    }
+    return false;
+}
+
+Square kingSquareOf(const Board& board, Color color)
+{
+    for (int sq = 0; sq < BoardSize; ++sq) {
+        if (offBoard(sq)) continue;
+        const Piece p = board.pieceAt(sq);
+        if (p.color == color && p.type == PieceType::King)
+            return sq;
+    }
+    return SquareNone;
+}
+
+// King of the Hill: d4, e4, d5, e5.
+bool onHillSquare(Square sq)
+{
+    if (sq == SquareNone) return false;
+    const int file = sq & 7;
+    const int rank = (sq >> 4) & 7;
+    return file >= 3 && file <= 4 && rank >= 3 && rank <= 4;
+}
+
 void genKnight(Square from, Color color, const Board& board, MoveFilter filter,
                std::vector<Move>& moves)
 {
@@ -328,7 +359,9 @@ std::vector<Move> generateMoves(const Board& board, MoveFilter filter)
                 break;
             case PieceType::King:
                 genKing(sq, side, board, filter, moves);
-                genCastling(sq, side, board, filter, moves);
+                // Antichess has no castling.
+                if (board.variant() != Variant::Antichess)
+                    genCastling(sq, side, board, filter, moves);
                 break;
             case PieceType::Pawn:
                 genPawn(sq, side, board, filter, moves);
@@ -344,6 +377,18 @@ std::vector<Move> generateMoves(const Board& board, MoveFilter filter)
 std::vector<Move> generateLegalMoves(const Board& board, MoveFilter filter)
 {
     auto pseudo = generateMoves(board, filter);
+
+    // Antichess: the king is an ordinary capturable piece, so there is no
+    // self-check filter — and a capture is compulsory whenever one exists.
+    if (board.variant() == Variant::Antichess) {
+        std::vector<Move> captures;
+        for (const auto& m : pseudo) {
+            if (m.isCapture())
+                captures.push_back(m);
+        }
+        return captures.empty() ? pseudo : captures;
+    }
+
     Board b = board;
     std::vector<Move> legal;
     const Color side = b.sideToMove();
@@ -389,6 +434,30 @@ std::vector<Move> generateLegalMoves(const Board& board, MoveFilter filter)
 
 GameState evaluateGameState(const Board& board)
 {
+    // Antichess (losing chess): the player with no pieces — king included —
+    // wins, and so does the player left without a legal move. Check and
+    // checkmate carry no meaning, and insufficient material is not a draw.
+    if (board.variant() == Variant::Antichess) {
+        if (!sideHasPieces(board, Color::White)
+            || !sideHasPieces(board, Color::Black))
+            return GameState::AntichessWin;
+        if (generateLegalMoves(board).empty())
+            return GameState::AntichessWin;
+        if (threefoldRepetition(board) || fiftyMoveRule(board))
+            return GameState::Draw;
+        return GameState::Ongoing;
+    }
+
+    // King of the Hill / Three-check end the game on the move that lands the
+    // king in the centre or delivers the third check.
+    const Color mover = opposite(board.sideToMove());
+    if (board.variant() == Variant::KingOfTheHill
+        && onHillSquare(kingSquareOf(board, mover)))
+        return GameState::KingToCenter;
+    if (board.variant() == Variant::ThreeCheck
+        && board.checksDelivered(mover) >= 3)
+        return GameState::ThreeChecks;
+
     const auto legal = generateLegalMoves(board);
 
     // Audit 6.2: FIDE 9.6.2 is explicit — "If the last move resulted in
@@ -405,6 +474,25 @@ GameState evaluateGameState(const Board& board)
 
     if (legal.empty()) return GameState::Stalemate;
     return GameState::Ongoing;
+}
+
+std::optional<Color> variantWinner(const Board& board)
+{
+    switch (evaluateGameState(board)) {
+        case GameState::Checkmate:
+        case GameState::KingToCenter:
+        case GameState::ThreeChecks:
+            return opposite(board.sideToMove());
+        case GameState::AntichessWin:
+            if (!sideHasPieces(board, Color::White)) return Color::White;
+            if (!sideHasPieces(board, Color::Black)) return Color::Black;
+            return board.sideToMove();  // stalemated side wins
+        case GameState::Ongoing:
+        case GameState::Stalemate:
+        case GameState::Draw:
+            return std::nullopt;
+    }
+    return std::nullopt;
 }
 
 bool threefoldRepetition(const Board& board)

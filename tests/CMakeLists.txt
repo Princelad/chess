@@ -25,6 +25,7 @@ if(BUILD_TESTING)
         core/makemove_test.cpp
         core/san_test.cpp
         core/chess960_test.cpp
+        core/variant_test.cpp
         core/perft_test.cpp
         core/endgame_test.cpp
         core/uci_move_test.cpp

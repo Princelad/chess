@@ -1,5 +1,6 @@
 #include <chess/board.h>
 #include <chess/move.h>
+#include <chess/movegen.h>
 
 namespace chess {
 
@@ -124,6 +125,14 @@ void Board::makeMove(const Move& m)
     // --- Side to move ---
 
     m_state.sideToMove = opposite(side);
+
+    // Three-check counts a check once per move, after the side to move
+    // flips: the side now in check is exactly the one just checked.
+    // Standard/960 boards never pay for this.
+    if (m_state.variant == Variant::ThreeCheck
+        && inCheck(*this, m_state.sideToMove)) {
+        ++m_state.checksDelivered[static_cast<int>(side)];
+    }
 }
 
 void Board::undoMove(const Move& /*m*/)
