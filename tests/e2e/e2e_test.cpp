@@ -516,6 +516,18 @@ TEST_F(E2eTest, LeaderboardWithoutDbIsAnError)
     }));
 }
 
+// An archive list on a server without a database must say so: the silent
+// empty list is indistinguishable from a genuinely empty archive.
+TEST_F(E2eTest, ArchiveListWithoutDbIsAnError)
+{
+    sf::TcpSocket sock = connectClient();
+    sendMsg(sock, chess::net::ArchiveRequestMsg{10, false});
+
+    auto err = await<chess::net::ErrorMsg>(sock);
+    ASSERT_TRUE(err.has_value());
+    EXPECT_EQ(err->message, "This server has no game archive");
+}
+
 // ── Lobby-state keepalive (audit) ───────────────────────────────────────────
 
 // The client heartbeats unconditionally and self-kills a link after ~90 s

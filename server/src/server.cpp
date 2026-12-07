@@ -750,6 +750,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         playerStoreOpt.emplace(database);
         gameStoreOpt.emplace(database);
         LOG_INFO("Database opened: " + config.dbPath);
+    } else {
+        // Silent degradation is the worst failure mode: every persistence
+        // feature answers "not available" with no clue why.
+        LOG_WARN("No --db given: accounts, ratings, archive and leaderboard are disabled");
     }
     chess::db::PlayerStore* players =
         playerStoreOpt.has_value() ? &*playerStoreOpt : nullptr;
@@ -1446,15 +1450,21 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             int limit = archiveReq->limit <= 0
                                 ? DefaultArchiveLimit : archiveReq->limit;
                             limit = std::min(limit, MaxArchiveLimit);
-                            chess::net::ArchiveListMsg list;
-                            if (games != nullptr) {
+                            // A missing store answers like ArchiveGet does: a
+                            // silent empty list reads as "no games yet", not
+                            // as "this server has no persistence".
+                            if (games == nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "This server has no game archive"});
+                            } else {
+                                chess::net::ArchiveListMsg list;
                                 if (archiveReq->mineOnly && client.playerId.has_value())
                                     list.games = toArchiveEntries(
                                         games->latestForPlayer(*client.playerId, limit));
                                 else
                                     list.games = toArchiveEntries(games->latest(limit));
+                                sendTo(client, list);
                             }
-                            sendTo(client, list);
                         }
                         else if (auto* leaderboardReq = std::get_if<
                                      chess::net::LeaderboardRequestMsg>(&*msg)) {
