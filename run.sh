@@ -21,7 +21,7 @@ fi
 PORT="${PORT:-5555}"
 
 echo "Starting server on port $PORT..."
-"$SERVER" --port "$PORT" &
+"$SERVER" --port "$PORT" --db "${DB-$BUILD_DIR/chess-dev.db}" &
 SERVER_PID=$!
 
 cleanup() {

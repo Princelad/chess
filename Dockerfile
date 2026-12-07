@@ -25,4 +25,4 @@ COPY --from=builder /src/build/server/chess-server /usr/local/bin/chess-server
 RUN ldconfig
 WORKDIR /data
 EXPOSE 5555
-ENTRYPOINT ["/usr/local/bin/chess-server", "--port", "5555"]
+ENTRYPOINT ["/usr/local/bin/chess-server", "--port", "5555", "--db", "/data/chess.db"]
