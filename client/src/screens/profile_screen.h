@@ -25,11 +25,17 @@ private:
 
     void request();
     void apply(const chess::net::PlayerProfileMsg& profile);
+    void invite();
     void leave();
 
     App& app_;
     std::string playerName_;
     Phase phase_ = Phase::Busy;
+    std::vector<chess::net::ProfileClassRowMsg> classes_;
+    std::vector<chess::net::ArchiveEntryMsg> recentGames_;
+    // 19.3: recent-game row hitboxes (rebuilt every draw) open the archive
+    // viewer on that game.
+    std::vector<std::pair<sf::FloatRect, std::int64_t>> gameHits_;
 
     Panel bg_;
     Label title_;
@@ -40,6 +46,10 @@ private:
     Label gamesHeader_;
     Label gamesLabel_;
     Button okBtn_;
+    // 19.4: invite an online account on the persisted TC/variant.
+    Button inviteBtn_;
+    bool inviteSent_ = false;
+    bool inviteable_ = false;
 };
 
 } // namespace chess::client

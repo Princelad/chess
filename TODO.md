@@ -994,24 +994,26 @@ protocol append-only; suite green.
   - [x] Friends panel reached from the hub card: online-first list with avatars, add-by-name field, accept/decline/remove, Challenge/Watch buttons reusing the existing challenge/spectator paths
   - Tests: protocol round-trip/garbage; e2e request -> accept -> both lists show the friendship; presence flips online/offline
 
-- [~] **19.3 Player profiles**
+- [x] **19.3 Player profiles**
   - [x] First slice: `PlayerProfileRequestMsg{name}` → `PlayerProfileMsg` (append-only client tag 34 / server tag 28, not the own-identity `ProfileMsg`): joined date, flat record, all five per-class rows, recent archive entries, online state, friendship state
-  - [x] `ProfileScreen` reachable from leaderboard rows and the friends panel; per-class rating table + W/L/D and recent games (no sparkline yet)
-  - [ ] Remaining: rating sparkline from `rating_history`, guest-shaped profiles, lobby/chat-name/game-over entry points, recent games opening the archive viewer
-  - Tests: aggregation for a sparse class set (factory defaults, no materialized rows), guest viewer allowed, unknown name error, recent games read from the archive
+  - [x] `ProfileScreen` reachable from leaderboard rows and the friends panel; per-class rating table + W/L/D and recent games
+  - [x] Rating sparkline from `rating_history`: `ProfileClassRowMsg` carries a trailing history (≤24 points), rendered as a per-class mini strip (guest/empty history draws the midline)
+  - [x] Guest-shaped profiles: an exact-name guest archive hit builds a profile (isGuest, no classes, no join date) and never shadows an account of the same name
+  - [x] Entry points: right-click a lobby waiting row or an in-game chat name; GameOverScreen "Profile" button; a profile's recent game opens the archive viewer at that record
+  - Tests: aggregation for a sparse class set (factory defaults, no materialized rows), guest viewer allowed, unknown name error, recent games read from the archive, sparkline math, guest-profile shadowing
 
-- [ ] **19.4 Direct invites (idle player)**
-  - [ ] `InviteMsg{target, tc, variant, color}` / `InviteAccept` / `InviteDecline`; server targets an online account, one pending invite per connection, 60 s expiry swept every pass; accept reuses the 18.1 challenge `startMatch` terms
-  - [ ] Incoming-invite prompt anywhere a connection is idle; decline notice to the inviter; an invite to a player already in a game answers "That player is busy"
-  - Tests: invite lifecycle/expiry/one-per-connection; e2e invite → accept → `WelcomeMsg`; self-invite and offline-target refusals
+- [x] **19.4 Direct invites (idle player)**
+  - [x] `InviteMsg{target, tc, variant, color}` / `InviteAccept` / `InviteDecline` (35-37) and server `ServerInvite` / `InviteDeclined` (29-30); server targets an online account, one pending invite per connection, 60 s expiry swept every pass; accept reuses the 18.1 challenge `startMatch` terms
+  - [x] Incoming-invite prompt on the lobby screen; decline notice to the inviter; an invite to a player already in a game answers "That player is busy"; random color resolves at creation
+  - Tests: invite lifecycle/expiry/one-per-connection; e2e invite -> accept -> `WelcomeMsg`; self-invite and offline-target refusals
 
-- [ ] **19.5 Lobby chat**
-  - [ ] `LobbyChatMsg{text}` → `LobbyChatBroadcast{name, text}` relayed to every `Connected` connection; rate limit per connection; no persistence; refused from seats/spectators (match chat is unchanged)
-  - [ ] Client: lobby chat panel on the hub, reusing 11.8's timestamp/name-color/mute renderer; `/mute` stays client-local
-  - Tests: protocol round-trip; e2e relay to multiple connections and rate-limit refusal
+- [x] **19.5 Lobby chat**
+  - [x] `LobbyChatMsg{text, name}` -> `LobbyChatBroadcast{name, text}` relayed to every `Connected` connection (sender included; the echo is the append point); 5 lines / 10 s per connection; no persistence; refused from seats/spectators (match chat is unchanged)
+  - [x] Client: lobby chat panel in the lobby room, reusing 11.8's timestamp/name-color/mute renderer; `/mute` stays client-local
+  - Tests: protocol round-trip + oversized refusal; e2e relay to multiple connections and rate-limit refusal
 
-- [ ] **19.6 Consistency + release pass**
-  - [ ] Tokens-only paint for the new panels/screens; README + AGENTS contract bullets; version table + `kAppVersion = "2.2.0"`
+- [x] **19.6 Consistency + release pass**
+  - [x] Tokens-only paint for the new panels/screens; README + AGENTS contract bullets; version table + `kAppVersion = "2.2.0"`
   - Tests: full suite + zero-warning GCC/Clang
 
 ---

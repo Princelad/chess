@@ -155,6 +155,41 @@ TEST_F(ProfileE2eTest, RecentGamesAppearOnTheProfile)
     EXPECT_TRUE(profile->recentGames[0].rated);
 }
 
+TEST_F(ProfileE2eTest, GuestProfileComesFromTheArchive)
+{
+    auto alice = login("Alice", "pw");
+    auto guest = connectClient();
+    // Not joinBoth: queue order races, and the test only cares that a guest
+    // game reaches the archive.
+    sendMsg(guest, chess::net::JoinMsg{"Zed"});
+    sendMsg(alice, chess::net::JoinMsg{});
+    auto guestWelcome = await<chess::net::WelcomeMsg>(guest);
+    auto aliceWelcome = await<chess::net::WelcomeMsg>(alice);
+    ASSERT_TRUE(guestWelcome.has_value());
+    ASSERT_TRUE(aliceWelcome.has_value());
+
+    auto& white = guestWelcome->color == chess::Color::White ? guest : alice;
+    auto& black = guestWelcome->color == chess::Color::White ? alice : guest;
+    ASSERT_TRUE(playMove(white, "f3"));
+    ASSERT_TRUE(playMove(black, "e5"));
+    ASSERT_TRUE(playMove(white, "g4"));
+    ASSERT_TRUE(playMove(black, "Qh4#"));
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(guest).has_value());
+
+    auto viewer = connectClient();
+    sendMsg(viewer, chess::net::PlayerProfileRequestMsg{"zed"});
+    auto profile = await<chess::net::PlayerProfileMsg>(viewer);
+    ASSERT_TRUE(profile.has_value());
+    EXPECT_TRUE(profile->isGuest);
+    EXPECT_EQ(profile->name, "Zed") << "stored spelling";
+    EXPECT_FALSE(profile->online);
+    EXPECT_EQ(profile->joinedAt, 0);
+    EXPECT_TRUE(profile->classes.empty());
+    ASSERT_EQ(profile->recentGames.size(), 1u);
+    const auto& game = profile->recentGames[0];
+    EXPECT_TRUE(game.whiteName == "Zed" || game.blackName == "Zed");
+}
+
 // Same harness without a database: every profile request must refuse.
 class ProfileNoDbE2eTest : public chess::e2e::E2eHarness {};
 

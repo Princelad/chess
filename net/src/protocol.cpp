@@ -44,6 +44,10 @@ enum class ClientMsgType : uint8_t {
     FriendDecline,
     FriendRemove,
     PlayerProfileRequest,
+    Invite,
+    InviteAccept,
+    InviteDecline,
+    LobbyChat,
 };
 
 enum class ServerMsgType : uint8_t {
@@ -76,6 +80,9 @@ enum class ServerMsgType : uint8_t {
     FriendList,
     FriendNotice,
     PlayerProfile,
+    Invite,
+    InviteDeclined,
+    LobbyChat,
 };
 
 // Refuses absurd archive counts on deserialize: a corrupt or hostile packet
@@ -361,6 +368,35 @@ bool writeClient(sf::Packet& packet, const PlayerProfileRequestMsg& msg)
     return static_cast<bool>(packet);
 }
 
+bool writeClient(sf::Packet& packet, const InviteMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::Invite)
+           << msg.target << msg.timeControl << msg.variant
+           << static_cast<int32_t>(msg.color) << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const InviteAcceptMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::InviteAccept)
+           << msg.from << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const InviteDeclineMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::InviteDecline)
+           << msg.from << msg.name;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const LobbyChatMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::LobbyChat)
+           << msg.text << msg.name;
+    return static_cast<bool>(packet);
+}
+
 bool writeServer(sf::Packet& packet, const WelcomeMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::Welcome)
@@ -631,6 +667,28 @@ bool writeServer(sf::Packet& packet, const FriendNoticeMsg& msg)
     return static_cast<bool>(packet);
 }
 
+bool writeServer(sf::Packet& packet, const ServerInviteMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::Invite)
+           << msg.from << msg.timeControl << msg.variant
+           << static_cast<int32_t>(msg.color);
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const InviteDeclinedMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::InviteDeclined)
+           << msg.from;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const LobbyChatBroadcastMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::LobbyChat)
+           << msg.name << msg.text;
+    return static_cast<bool>(packet);
+}
+
 bool writeServer(sf::Packet& packet, const PlayerProfileMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::PlayerProfile)
@@ -647,10 +705,15 @@ bool writeServer(sf::Packet& packet, const PlayerProfileMsg& msg)
         packet << row.ratingClass << row.rating << row.deviation
                << static_cast<int32_t>(row.wins)
                << static_cast<int32_t>(row.losses)
-               << static_cast<int32_t>(row.draws);
+               << static_cast<int32_t>(row.draws)
+               << static_cast<int32_t>(row.history.size());
+    for (const auto& row : msg.classes)
+        for (double point : row.history)
+            packet << point;
     packet << static_cast<int32_t>(msg.recentGames.size());
     for (const auto& entry : msg.recentGames)
         writeEntry(packet, entry);
+    writeFlag(packet, msg.isGuest);
     return static_cast<bool>(packet);
 }
 
@@ -1001,6 +1064,48 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
             packet >> msg.name;
             if (!static_cast<bool>(packet) || msg.name.empty()
                 || msg.name.size() > MaxFriendNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::Invite: {
+            InviteMsg msg;
+            int32_t color = 0;
+            packet >> msg.target >> msg.timeControl >> msg.variant >> color
+                   >> msg.name;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (color < 0 || color > 2) return std::nullopt;
+            if (msg.target.empty() || msg.target.size() > MaxChallengeNameLength
+                || msg.timeControl.size() > MaxChallengeTermLength
+                || msg.variant.size() > MaxChallengeTermLength
+                || msg.name.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            msg.color = color;
+            return msg;
+        }
+        case ClientMsgType::InviteAccept: {
+            InviteAcceptMsg msg;
+            packet >> msg.from >> msg.name;
+            if (!static_cast<bool>(packet) || msg.from.empty()
+                || msg.from.size() > MaxChallengeNameLength
+                || msg.name.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::InviteDecline: {
+            InviteDeclineMsg msg;
+            packet >> msg.from >> msg.name;
+            if (!static_cast<bool>(packet) || msg.from.empty()
+                || msg.from.size() > MaxChallengeNameLength
+                || msg.name.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::LobbyChat: {
+            LobbyChatMsg msg;
+            packet >> msg.text >> msg.name;
+            if (!static_cast<bool>(packet) || msg.text.empty()
+                || msg.text.size() > MaxLobbyChatLength
+                || msg.name.size() > MaxChallengeNameLength)
                 return std::nullopt;
             return msg;
         }
@@ -1368,6 +1473,37 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             msg.kind = kind;
             return msg;
         }
+        case ServerMsgType::Invite: {
+            ServerInviteMsg msg;
+            int32_t color = 0;
+            packet >> msg.from >> msg.timeControl >> msg.variant >> color;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (color < 0 || color > 2) return std::nullopt;
+            if (msg.from.empty() || msg.from.size() > MaxChallengeNameLength
+                || msg.timeControl.size() > MaxChallengeTermLength
+                || msg.variant.size() > MaxChallengeTermLength)
+                return std::nullopt;
+            msg.color = color;
+            return msg;
+        }
+        case ServerMsgType::InviteDeclined: {
+            InviteDeclinedMsg msg;
+            packet >> msg.from;
+            if (!static_cast<bool>(packet) || msg.from.empty()
+                || msg.from.size() > MaxChallengeNameLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ServerMsgType::LobbyChat: {
+            LobbyChatBroadcastMsg msg;
+            packet >> msg.name >> msg.text;
+            if (!static_cast<bool>(packet) || msg.name.empty()
+                || msg.name.size() > MaxChallengeNameLength
+                || msg.text.empty()
+                || msg.text.size() > MaxLobbyChatLength)
+                return std::nullopt;
+            return msg;
+        }
         case ServerMsgType::PlayerProfile: {
             PlayerProfileMsg msg;
             packet >> msg.name;
@@ -1394,9 +1530,9 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             msg.classes.reserve(static_cast<std::size_t>(classCount));
             for (int32_t i = 0; i < classCount; ++i) {
                 ProfileClassRowMsg row;
-                int32_t rw = 0, rl = 0, rd = 0;
+                int32_t rw = 0, rl = 0, rd = 0, historyCount = 0;
                 packet >> row.ratingClass >> row.rating >> row.deviation
-                       >> rw >> rl >> rd;
+                       >> rw >> rl >> rd >> historyCount;
                 if (!static_cast<bool>(packet)) return std::nullopt;
                 if (row.ratingClass.empty()
                     || row.ratingClass.size() > MaxProfileClassLength)
@@ -1404,9 +1540,21 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                 if (row.rating < 0 || row.deviation < 0
                     || rw < 0 || rl < 0 || rd < 0)
                     return std::nullopt;
+                if (historyCount < 0 || historyCount > MaxProfileHistory)
+                    return std::nullopt;
                 row.wins = rw;
                 row.losses = rl;
                 row.draws = rd;
+                row.history.reserve(static_cast<std::size_t>(historyCount));
+                for (int32_t p = 0; p < historyCount; ++p) {
+                    double point = 0.0;
+                    packet >> point;
+                    if (!static_cast<bool>(packet)) return std::nullopt;
+                    // Display-only figures: refuse NaN and negatives.
+                    if (point < 0 || !(point == point))
+                        return std::nullopt;
+                    row.history.push_back(point);
+                }
                 msg.classes.push_back(std::move(row));
             }
             int32_t gameCount = 0;
@@ -1424,6 +1572,7 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                 if (!readFlag(packet, entry.rated)) return std::nullopt;
                 msg.recentGames.push_back(std::move(entry));
             }
+            if (!readFlag(packet, msg.isGuest)) return std::nullopt;
             return msg;
         }
         default:
@@ -1519,6 +1668,16 @@ std::string debugString(const ClientMessage& msg)
             return "FriendRemove{name=\"" + escape(m.name) + "\"}";
         else if constexpr (std::is_same_v<T, PlayerProfileRequestMsg>)
             return "PlayerProfileRequest{name=\"" + escape(m.name) + "\"}";
+        else if constexpr (std::is_same_v<T, InviteMsg>)
+            return "Invite{target=\"" + escape(m.target) + "\", tc=\""
+                + escape(m.timeControl) + "\", color="
+                + std::to_string(m.color) + "}";
+        else if constexpr (std::is_same_v<T, InviteAcceptMsg>)
+            return "InviteAccept{from=\"" + escape(m.from) + "\"}";
+        else if constexpr (std::is_same_v<T, InviteDeclineMsg>)
+            return "InviteDecline{from=\"" + escape(m.from) + "\"}";
+        else if constexpr (std::is_same_v<T, LobbyChatMsg>)
+            return "LobbyChat{text=\"" + escape(m.text) + "\"}";
     }, msg);
 }
 
@@ -1612,9 +1771,19 @@ std::string debugString(const ServerMessage& msg)
         else if constexpr (std::is_same_v<T, FriendNoticeMsg>)
             return "FriendNotice{kind=" + std::to_string(m.kind) + "}";
         else if constexpr (std::is_same_v<T, PlayerProfileMsg>)
-            return "PlayerProfile{name=\"" + escape(m.name) + "\", classes="
+            return "PlayerProfile{name=\"" + escape(m.name) + "\", guest="
+                + (m.isGuest ? "true" : "false") + ", classes="
                 + std::to_string(m.classes.size()) + ", games="
                 + std::to_string(m.recentGames.size()) + "}";
+        else if constexpr (std::is_same_v<T, ServerInviteMsg>)
+            return "ServerInvite{from=\"" + escape(m.from) + "\", tc=\""
+                + escape(m.timeControl) + "\", color="
+                + std::to_string(m.color) + "}";
+        else if constexpr (std::is_same_v<T, InviteDeclinedMsg>)
+            return "InviteDeclined{from=\"" + escape(m.from) + "\"}";
+        else if constexpr (std::is_same_v<T, LobbyChatBroadcastMsg>)
+            return "LobbyChat{from=\"" + escape(m.name) + "\", text=\""
+                + escape(m.text) + "\"}";
     }, msg);
 }
 

@@ -80,6 +80,8 @@ if(BUILD_TESTING)
         e2e/swiss_test.cpp
         e2e/friends_test.cpp
         e2e/profile_test.cpp
+        e2e/invite_test.cpp
+        e2e/lobby_chat_test.cpp
         client/puzzle_test.cpp
         client/board_layout_test.cpp
         client/eval_harness_test.cpp
@@ -89,7 +91,9 @@ if(BUILD_TESTING)
         client/daily_test.cpp
         client/persona_test.cpp
         client/lobby_format_test.cpp
-        server/bot_personas_test.cpp)
+        client/sparkline_test.cpp
+        server/bot_personas_test.cpp
+        server/invites_test.cpp)
 
     target_link_libraries(chess-tests PRIVATE chesscore chessnet chessclient chessserver chessuci chessdb GTest::gtest_main)
     target_compile_definitions(chess-tests PRIVATE

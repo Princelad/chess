@@ -249,6 +249,45 @@ struct PlayerProfileRequestMsg {
     std::string name;
 };
 
+// ── Direct invites (19.4) ───────────────────────────────────────────────────
+
+// Invite an online account to a private game on the sender's terms.
+// `color` is the sender's seat: 0 = White, 1 = Black, 2 = random (resolved
+// server-side when the invite is accepted). One live invite per connection;
+// it expires after 60 s or when either side moves on.
+struct InviteMsg {
+    std::string target;
+    std::string timeControl;
+    std::string variant;
+    int color = 2;
+    // Guest display name (accounts keep their login name), as in the
+    // challenge payloads.
+    std::string name;
+};
+
+// Accept the live invite from the named account (case-insensitive).
+struct InviteAcceptMsg {
+    std::string from;
+    std::string name;
+};
+
+// Decline an incoming invite, or withdraw one's own; a name with no live
+// invite is a no-op.
+struct InviteDeclineMsg {
+    std::string from;
+    std::string name;
+};
+
+// ── Lobby chat (19.5) ──────────────────────────────────────────────────────
+
+// One line for the open-game lobby. Idle connections only (seats and
+// spectators are refused); `name` is the guest display name as in the
+// challenge/invite payloads (accounts keep their login name).
+struct LobbyChatMsg {
+    std::string text;
+    std::string name;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -284,7 +323,11 @@ using ClientMessage = std::variant<
     FriendAcceptMsg,
     FriendDeclineMsg,
     FriendRemoveMsg,
-    PlayerProfileRequestMsg
+    PlayerProfileRequestMsg,
+    InviteMsg,
+    InviteAcceptMsg,
+    InviteDeclineMsg,
+    LobbyChatMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -579,7 +622,9 @@ struct FriendNoticeMsg {
     int kind = 0;
 };
 
-// One rating-class row on a profile (19.3).
+// One rating-class row on a profile (19.3). `history` is the class's most
+// recent rating figures, oldest first (the sparkline; at most
+// net::MaxProfileHistory points).
 struct ProfileClassRowMsg {
     std::string ratingClass;
     double rating = 1500.0;
@@ -587,6 +632,7 @@ struct ProfileClassRowMsg {
     int wins = 0;
     int losses = 0;
     int draws = 0;
+    std::vector<double> history;
 };
 
 // A player's public profile (19.3). friendStatus is from the viewer's
@@ -605,6 +651,30 @@ struct PlayerProfileMsg {
     int friendStatus = 0;
     std::vector<ProfileClassRowMsg> classes;
     std::vector<ArchiveEntryMsg> recentGames;
+    // Appended in 19.3: the name matched no account and the profile was
+    // built from guest archive rows. Trailing field.
+    bool isGuest = false;
+};
+
+// A direct invite arrived (19.4). `from` is the inviter's display name;
+// `color` is the inviter's requested seat (2 = random at accept time).
+struct ServerInviteMsg {
+    std::string from;
+    std::string timeControl;
+    std::string variant;
+    int color = 2;
+};
+
+// The named account declined (or withdrew) an invite from us.
+struct InviteDeclinedMsg {
+    std::string from;
+};
+
+// One lobby chat line relayed to every idle connection (sender included;
+// the echo is the append point, so the client never logs its own send).
+struct LobbyChatBroadcastMsg {
+    std::string name;
+    std::string text;
 };
 
 using ServerMessage = std::variant<
@@ -636,7 +706,10 @@ using ServerMessage = std::variant<
     LobbyListMsg,
     FriendListMsg,
     FriendNoticeMsg,
-    PlayerProfileMsg
+    PlayerProfileMsg,
+    ServerInviteMsg,
+    InviteDeclinedMsg,
+    LobbyChatBroadcastMsg
 >;
 
 } // namespace net

@@ -131,6 +131,36 @@ TEST(ChatMute, PersistableNameGate)
     EXPECT_FALSE(chatMuteNamePersistable("Bo "));    // edge blank, trimmed
 }
 
+// 19.5: the slash-command parser is shared by in-game chat and the lobby —
+// nullopt means "send this line to the server".
+TEST(ChatMute, RunCommandReturnsFeedbackOrNullopt)
+{
+    const auto path = std::filesystem::temp_directory_path()
+        / "chess_chat_cmd_test";
+    std::filesystem::remove(path);
+    Config c(path.string());
+    EXPECT_FALSE(chatRunCommand(c, "hello").has_value());
+    EXPECT_FALSE(chatRunCommand(c, "").has_value());
+
+    auto muted = chatRunCommand(c, "/mute Bot-1");
+    ASSERT_TRUE(muted.has_value());
+    EXPECT_EQ(*muted, "Bot-1 muted");
+    EXPECT_TRUE(chatIsMuted(chatMutedFromConfig(c), "Bot-1"));
+
+    auto unmuted = chatRunCommand(c, "/unmute Bot-1");
+    ASSERT_TRUE(unmuted.has_value());
+    EXPECT_EQ(*unmuted, "Bot-1 unmuted");
+
+    auto unsafe = chatRunCommand(c, "/mute Bo=t");
+    ASSERT_TRUE(unsafe.has_value());
+    EXPECT_EQ(*unsafe, "That name can't be muted safely");
+
+    auto usage = chatRunCommand(c, "/wat");
+    ASSERT_TRUE(usage.has_value());
+    EXPECT_EQ(*usage, "Commands: /mute <name>, /unmute <name>");
+    std::filesystem::remove(path);
+}
+
 // 15.4: the line renderer's glyph budget — ~6 px per glyph at the chat
 // size, clamped to 0 for degenerate widths.
 TEST(ChatWidth, MaxCharsIsTheSixPxGlyphEstimate)

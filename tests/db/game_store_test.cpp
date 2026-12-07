@@ -160,6 +160,27 @@ TEST(GameStore, LatestForPlayerFiltersBothColors)
     std::filesystem::remove(path);
 }
 
+TEST(GameStore, LatestForNameMatchesEitherSeatCaseInsensitively)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    ASSERT_TRUE(games.insert(makeGame("Zed", "Amy")).has_value());
+    ASSERT_TRUE(games.insert(makeGame("Bob", "zed")).has_value());
+    ASSERT_TRUE(games.insert(makeGame("Eve", "Mallory")).has_value());
+
+    auto zed = games.latestForName("ZED", 10);
+    ASSERT_EQ(zed.size(), 2u);
+    EXPECT_EQ(zed[0].whiteName, "Bob") << "newest first, black seat matches";
+    EXPECT_EQ(zed[1].whiteName, "Zed");
+
+    EXPECT_EQ(games.latestForName("zed", 1).size(), 1u);
+    EXPECT_TRUE(games.latestForName("zed", 0).empty());
+    EXPECT_TRUE(games.latestForName("", 10).empty());
+    EXPECT_TRUE(games.latestForName("Nobody", 10).empty());
+}
+
 TEST(GameStore, MissingRowsReportedCleanly)
 {
     Database db;

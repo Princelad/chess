@@ -45,6 +45,11 @@ public:
     // black). Guests have no id and thus no per-player view.
     std::vector<Game> latestForPlayer(std::int64_t playerId, int limit);
 
+    // latest(), restricted to one display name on either seat (19.3 guest
+    // profiles). Case-insensitive; guests have no account row, so this is
+    // the only way to collect their games.
+    std::vector<Game> latestForName(const std::string& name, int limit);
+
     const std::string& errorMessage() const { return errorMessage_; }
 
 private:

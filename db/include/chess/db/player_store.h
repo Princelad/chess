@@ -123,6 +123,11 @@ public:
     // — sparse accounts stay sparse.
     std::vector<ClassRating> classRatingsFor(std::int64_t playerId);
 
+    // The class's most recent rating figures, oldest first
+    // (19.3 sparkline). One point per rated game; limit <= 0 = empty.
+    std::vector<double> ratingHistory(std::int64_t playerId,
+        const std::string& ratingClass, int limit);
+
     // Applies Glicko-2 idle-period deviation growth (10.2, extended 11.1b):
     // each class row the player owns grows independently — one growth step
     // per full rating period (day) since that row's last_rated_at, capped at

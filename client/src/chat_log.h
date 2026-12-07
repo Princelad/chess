@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -144,6 +145,34 @@ inline bool chatToggleMute(Config& config, const std::string& name)
         names.erase(std::remove(names.begin(), names.end(), name), names.end());
     config.set("chat.muted", chatSaveMuted(names));
     return nowMuted;
+}
+
+// Runs a client-local slash command. Returns the system line to log when
+// `text` was a command, or nullopt when it must go to the server as an
+// ordinary message. The name is the rest of the line (names may contain
+// spaces); the config re-persists on every mute toggle.
+inline std::optional<std::string> chatRunCommand(Config& config,
+                                                const std::string& text)
+{
+    if (text.empty() || text.front() != '/')
+        return std::nullopt;
+    const std::size_t space = text.find(' ');
+    const std::string cmd = space == std::string::npos
+        ? text : text.substr(0, space);
+    std::string name = space == std::string::npos
+        ? "" : text.substr(space + 1);
+    while (!name.empty() && (name.front() == ' ' || name.front() == '\t'))
+        name.erase(name.begin());
+    while (!name.empty() && (name.back() == ' ' || name.back() == '\t'))
+        name.pop_back();
+    if ((cmd == "/mute" || cmd == "/unmute") && !name.empty()) {
+        if (!chatMuteNamePersistable(name))
+            return std::string("That name can't be muted safely");
+        const bool muted = chatToggleMute(config, name);
+        config.save();
+        return name + (muted ? " muted" : " unmuted");
+    }
+    return std::string("Commands: /mute <name>, /unmute <name>");
 }
 
 } // namespace chess::client

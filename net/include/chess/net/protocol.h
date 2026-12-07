@@ -28,9 +28,15 @@ constexpr int32_t MaxLobbyRows = 50;
 constexpr int32_t MaxFriendEntries = 200;
 
 // A profile's fixed shape (19.3): five rating classes, at most five recent
-// games. The server clamps to the same figures.
+// games, at most 24 sparkline points per class. The server clamps to the
+// same figures.
 constexpr int32_t MaxProfileClasses = 5;
 constexpr int32_t MaxProfileGames = 5;
+constexpr int32_t MaxProfileHistory = 24;
+
+// One lobby chat line (19.5); the server refuses a longer payload before
+// relaying it.
+constexpr int32_t MaxLobbyChatLength = 280;
 
 // ── Serialization ───────────────────────────────────────────────────────────
 

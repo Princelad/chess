@@ -5,6 +5,7 @@ add_library(chessserver STATIC
     src/tournament.cpp
     src/swiss.cpp
     src/challenges.cpp
+    src/invites.cpp
     src/bot_personas.cpp
     src/server.cpp
     src/log.cpp)
