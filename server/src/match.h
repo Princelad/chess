@@ -27,7 +27,8 @@ public:
     // most 2x that much CUMULATIVE absence, so repeated flaps shrink the
     // window instead of re-arming it forever.
     Match(Client& white, Client& black, const std::string& timeControl = {},
-          const std::string& startFen = {}, std::int64_t graceMs = 30000);
+          const std::string& startFen = {}, std::int64_t graceMs = 30000,
+          chess::Variant variant = chess::Variant::Standard);
 
     // Read-only seat snapshot for observers (rated/archive hooks, logs).
     // Presence is a moment-in-time fact; ids/names survive a disconnect.
@@ -148,6 +149,8 @@ public:
     // replay (takeback rollback); the board itself is built from it.
     const std::string& startFen() const { return startFen_; }
 
+    chess::Variant variant() const { return variant_; }
+
     // Current position for a full ResumeStateMsg resync (11.2).
     std::string currentFen() const { return board_.toFen(); }
 
@@ -223,6 +226,7 @@ private:
     // The game's starting FEN (12.1), empty for the standard start; drives
     // every SAN-chain reconstruction (takeback rollback) beside the board.
     std::string startFen_;
+    chess::Variant variant_ = chess::Variant::Standard;
     chess::server::MatchClock clock_;
 
     chess::Board board_;

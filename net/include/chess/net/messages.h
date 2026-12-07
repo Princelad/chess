@@ -30,6 +30,11 @@ enum class GameOverReason : int {
     Abort,
     AgreedDraw,
     Timeout, // flag fall (11.1); appended last for protocol v2 compatibility
+    // Variant endings (20): all appended after Timeout so no old tag moves.
+    KingToCenter,
+    ThreeChecks,
+    AntichessWin,
+    VariantDraw,
 };
 
 // Time control in the wire form ("5+3"). Empty = the unlimited game,

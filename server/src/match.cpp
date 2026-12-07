@@ -70,14 +70,19 @@ static void sendToPresent(Client* present, const T& msg)
 }
 
 Match::Match(Client& white, Client& black, const std::string& timeControl,
-             const std::string& startFen, std::int64_t graceMs)
+             const std::string& startFen, std::int64_t graceMs,
+             chess::Variant variant)
     : timeControl_(timeControl)
     , startFen_(startFen)
+    , variant_(variant)
     , board_(startBoardFrom(startFen))
     , seats_{}
     , graceMs_(graceMs)
     , graceBudgetMs_(2 * graceMs)
 {
+    // FEN carries no variant, so the rules origin stamps it once here; every
+    // SAN-chain rebuild below must do the same.
+    board_.setVariant(variant_);
     auto fill = [this](std::size_t idx, Client& client) {
         Seat& seat = seats_[idx];
         seat.present = &client;
@@ -532,6 +537,7 @@ void Match::applyTakeback(std::size_t requesterIdx)
     // Rebuild from THIS game's starting position (12.1): a Chess960 match
     // must never re-chain its SAN history from the standard board.
     chess::Board rebuilt = startBoardFrom(startFen_);
+    rebuilt.setVariant(variant_);
     for (const auto& san : trimmed) {
         auto move = chess::san::fromSan(rebuilt, san);
         if (!move.has_value()) {
@@ -943,6 +949,24 @@ Match::classifyState(chess::GameState state) const
         }
         case chess::GameState::Stalemate:
             return {chess::net::GameResult::Draw, chess::net::GameOverReason::Stalemate};
+        // Variant endings (20): the winning side is a rules fact of the
+        // position, not the side to move — antichess inverts both.
+        case chess::GameState::KingToCenter:
+        case chess::GameState::ThreeChecks:
+        case chess::GameState::AntichessWin: {
+            const auto winner = chess::variantWinner(board_);
+            if (!winner.has_value())
+                return {chess::net::GameResult::Abort, chess::net::GameOverReason::Abort};
+            const auto result = *winner == chess::Color::White
+                ? chess::net::GameResult::WhiteWins
+                : chess::net::GameResult::BlackWins;
+            const auto reason = state == chess::GameState::KingToCenter
+                ? chess::net::GameOverReason::KingToCenter
+                : state == chess::GameState::ThreeChecks
+                    ? chess::net::GameOverReason::ThreeChecks
+                    : chess::net::GameOverReason::AntichessWin;
+            return {result, reason};
+        }
         case chess::GameState::Draw:
             if (chess::fiftyMoveRule(board_))
                 return {chess::net::GameResult::Draw, chess::net::GameOverReason::FiftyMove};

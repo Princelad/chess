@@ -2262,6 +2262,37 @@ TEST(ProtocolGarbage, ServerPlayerProfileTooManyClassesFails)
     EXPECT_FALSE(deserializeServer(p).has_value());
 }
 
+// ── Variants (20) ───────────────────────────────────────────────────────────
+
+TEST(ProtocolVariant, SanitizeAcceptsEveryShippedTag)
+{
+    EXPECT_EQ(sanitizeVariant(""), "");
+    EXPECT_EQ(sanitizeVariant("chess960"), "chess960");
+    EXPECT_EQ(sanitizeVariant("kingofthehill"), "kingofthehill");
+    EXPECT_EQ(sanitizeVariant("threecheck"), "threecheck");
+    EXPECT_EQ(sanitizeVariant("antichess"), "antichess");
+    EXPECT_EQ(sanitizeVariant("crazyhouse"), "crazyhouse");
+    // Exact match only: casing, aliases and future-unknown tags degrade.
+    EXPECT_EQ(sanitizeVariant("CrazyHouse"), "");
+    EXPECT_EQ(sanitizeVariant("nonsense"), "");
+}
+
+TEST(ProtocolRoundTrip, ServerGameOverVariantReasons)
+{
+    for (GameOverReason reason : {GameOverReason::KingToCenter,
+                                  GameOverReason::ThreeChecks,
+                                  GameOverReason::AntichessWin,
+                                  GameOverReason::VariantDraw}) {
+        ServerMessage msg = GameOverMsg{GameResult::WhiteWins, reason};
+        sf::Packet p = freshPacket(serializeServer(msg));
+        auto result = deserializeServer(p);
+        ASSERT_TRUE(result.has_value());
+        auto* m = std::get_if<GameOverMsg>(&*result);
+        ASSERT_NE(m, nullptr);
+        EXPECT_EQ(m->reason, reason);
+    }
+}
+
 } // namespace
 } // namespace net
 } // namespace chess

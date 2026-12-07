@@ -1,5 +1,7 @@
 #include <chess/net/protocol.h>
 
+#include <chess/variant.h>
+
 #include <algorithm>
 #include <type_traits>
 
@@ -729,7 +731,7 @@ bool validResult(int v)
 
 bool validReason(int v)
 {
-    return v >= 0 && v <= static_cast<int>(GameOverReason::Timeout);
+    return v >= 0 && v <= static_cast<int>(GameOverReason::VariantDraw);
 }
 
 const char* resultStr(GameResult r)
@@ -757,6 +759,10 @@ const char* reasonStr(GameOverReason r)
         case GameOverReason::Abort:               return "Abort";
         case GameOverReason::AgreedDraw:           return "AgreedDraw";
         case GameOverReason::Timeout:              return "Timeout";
+        case GameOverReason::KingToCenter:         return "KingToCenter";
+        case GameOverReason::ThreeChecks:          return "ThreeChecks";
+        case GameOverReason::AntichessWin:         return "AntichessWin";
+        case GameOverReason::VariantDraw:          return "VariantDraw";
         default:                                  return "Unknown";
     }
 }
@@ -850,9 +856,10 @@ std::string sanitizeVariant(std::string_view variant)
 {
     // Exact match only — an alias, casing variation, or unknown future tag
     // degrades to the standard game rather than guessing.
-    if (variant == Chess960Variant)
-        return std::string(Chess960Variant);
-    return {};
+    const auto parsed = chess::variantFromTag(variant);
+    if (!parsed.has_value())
+        return {};
+    return std::string(chess::variantTag(*parsed));
 }
 
 bool serialize(sf::Packet& packet, const ClientMessage& msg)

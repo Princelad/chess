@@ -1031,16 +1031,19 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // Chess960 (12.1): every fresh pairing rolls a random Start
         // Position number and carries its FEN through Match + both
         // WelcomeMsgs — including rematches, which deliberately regenerate
-        // (fresh position, same variant).
+        // (fresh position, same variant). Other variants start standard.
+        const chess::Variant variant =
+            chess::variantFromTag(first.variant).value_or(chess::Variant::Standard);
         std::string startFen;
-        if (!first.variant.empty()) {
+        if (variant == chess::Variant::Chess960) {
             auto fen = chess960StartFen(chess960RandomId());
             if (fen.has_value())
                 startFen = *fen;
         }
         auto match = std::make_unique<Match>(first, second, first.timeControl,
                                              startFen,
-                                             config.reconnectGraceMs);
+                                             config.reconnectGraceMs,
+                                             variant);
         // Arena game (12.3): the lobby key travels with the game so the
         // game-over hook finds the right standings table, and Match itself
         // refuses the rematch trio. Swiss (18.3) stamps its own key.
@@ -1054,7 +1057,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         second.match = match.get();
 
         const bool rated = !arena && players != nullptr
-            && first.playerId.has_value() && second.playerId.has_value();
+            && first.playerId.has_value() && second.playerId.has_value()
+            // 20.5: the new variants ship unrated so no rating class is
+            // polluted; Chess960 keeps its TC-keyed behaviour.
+            && chess::variantIsRated(variant);
         auto opponentRow = [&](const Client& c,
                                const std::string& timeControl)
             -> std::pair<double, double> {
@@ -2215,7 +2221,13 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 auto pair = matchmaker.enqueue(client);
                                 if (pair.has_value()) {
                                     startMatch(*pair->first, *pair->second, false, 0, {});
-                                } else if (config.botsEnabled) {
+                                } else if (config.botsEnabled
+                                           // Bots are UCI engines: they can
+                                           // play standard and Chess960, not
+                                           // the rule-changing variants.
+                                           && (client.variant.empty()
+                                               || client.variant
+                                                   == chess::net::Chess960Variant)) {
                                     auto botCount = std::count_if(clients.begin(), clients.end(),
                                         [](const auto& c) { return c->isBot; });
                                     if (static_cast<std::size_t>(botCount) < config.maxBots) {
