@@ -278,6 +278,16 @@ struct InviteDeclineMsg {
     std::string name;
 };
 
+// ── Lobby chat (19.5) ──────────────────────────────────────────────────────
+
+// One line for the open-game lobby. Idle connections only (seats and
+// spectators are refused); `name` is the guest display name as in the
+// challenge/invite payloads (accounts keep their login name).
+struct LobbyChatMsg {
+    std::string text;
+    std::string name;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -316,7 +326,8 @@ using ClientMessage = std::variant<
     PlayerProfileRequestMsg,
     InviteMsg,
     InviteAcceptMsg,
-    InviteDeclineMsg
+    InviteDeclineMsg,
+    LobbyChatMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -659,6 +670,13 @@ struct InviteDeclinedMsg {
     std::string from;
 };
 
+// One lobby chat line relayed to every idle connection (sender included;
+// the echo is the append point, so the client never logs its own send).
+struct LobbyChatBroadcastMsg {
+    std::string name;
+    std::string text;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -690,7 +708,8 @@ using ServerMessage = std::variant<
     FriendNoticeMsg,
     PlayerProfileMsg,
     ServerInviteMsg,
-    InviteDeclinedMsg
+    InviteDeclinedMsg,
+    LobbyChatBroadcastMsg
 >;
 
 } // namespace net

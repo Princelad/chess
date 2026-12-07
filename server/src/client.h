@@ -48,4 +48,7 @@ struct Client {
     // verbs with the ordinary in-match errors. Cleared on SpectateStop,
     // disconnect, and by the watched match itself when it ends.
     Match* spectating = nullptr;
+    // Lobby chat throttle (19.5): at most 5 lines per 10 s per connection.
+    std::chrono::steady_clock::time_point lobbyChatWindow{};
+    int lobbyChatLines = 0;
 };

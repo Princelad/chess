@@ -1634,6 +1634,46 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                         client.name});
                             }();
                         }
+                        else if (auto* lobbyChat = std::get_if<
+                                     chess::net::LobbyChatMsg>(&*msg)) {
+                            // Lobby chat (19.5): idle connections only, so
+                            // a seat or a spectator can never talk over the
+                            // lobby. IIFE (audit 1.2) for the refusals.
+                            [&] {
+                            if (client.state != ClientState::Connected
+                                || client.spectating != nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Lobby chat is for the lobby only"});
+                                return;
+                            }
+                            if (!resolveGuestName(client, players,
+                                    lobbyChat->name))
+                                return;
+                            constexpr int MaxLines = 5;
+                            constexpr auto Window = std::chrono::seconds(10);
+                            const auto now = std::chrono::steady_clock::now();
+                            if (now - client.lobbyChatWindow >= Window) {
+                                client.lobbyChatWindow = now;
+                                client.lobbyChatLines = 0;
+                            }
+                            if (client.lobbyChatLines >= MaxLines) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "Slow down - too many lobby messages"});
+                                return;
+                            }
+                            ++client.lobbyChatLines;
+                            // The sender's own echo is the client's only
+                            // append point (it must not log the send).
+                            const chess::net::LobbyChatBroadcastMsg line{
+                                client.name, lobbyChat->text};
+                            for (auto& other : clients) {
+                                if (other->isBot
+                                    || other->state != ClientState::Connected)
+                                    continue;
+                                sendTo(*other, line);
+                            }
+                            }();
+                        }
                         else if (auto* archiveGet =
                                 std::get_if<chess::net::ArchiveGetMsg>(&*msg)) {
                             if (games == nullptr) {

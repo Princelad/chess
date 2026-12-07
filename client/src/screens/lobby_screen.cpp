@@ -4,8 +4,10 @@
 #include "lobby_format.h"
 #include "profile_screen.h"
 #include "ui/theme.h"
+#include "ui_helpers.h"
 
 #include <algorithm>
+#include <ctime>
 #include <optional>
 
 namespace chess::client {
@@ -24,6 +26,15 @@ constexpr float RowsY = PanelY + 84.f;
 constexpr float RowH = 26.f;
 constexpr float RowStep = 28.f;
 constexpr float RefreshSec = 2.f;
+
+// 19.5 chat band: 8 visible rows per table end well above it.
+constexpr float ChatHeaderY = PanelY + 326.f;
+constexpr float ChatLogY = PanelY + 344.f;
+constexpr float ChatLogH = 90.f;
+constexpr float ChatW = PanelW - 40.f;
+constexpr float ChatInputY = PanelY + 438.f;
+constexpr float ChatInputH = 30.f;
+constexpr float ChatLineH = 17.f;
 
 } // namespace
 
@@ -61,19 +72,37 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
     // status line.
     inviteLabel_.setFontSize(ui::type::Body);
     inviteLabel_.setColor(ui::pal::warnBanner);
-    inviteLabel_.setPosition({LeftX, PanelY + PanelH - 88.f});
+    inviteLabel_.setPosition({LeftX, PanelY + PanelH - 80.f});
     inviteAcceptBtn_.setLabel("Accept");
     inviteAcceptBtn_.setStyle(ui::buttonMint());
     inviteAcceptBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + PanelW - 300.f, PanelY + PanelH - 92.f),
+        sf::Vector2f(PanelX + PanelW - 300.f, PanelY + PanelH - 84.f),
         sf::Vector2f(90.f, 26.f)));
     inviteAcceptBtn_.setOnClick([this] { acceptInvite(); });
     inviteDeclineBtn_.setLabel("Decline");
     inviteDeclineBtn_.setStyle(ui::buttonPlain());
     inviteDeclineBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + PanelW - 200.f, PanelY + PanelH - 92.f),
+        sf::Vector2f(PanelX + PanelW - 200.f, PanelY + PanelH - 84.f),
         sf::Vector2f(90.f, 26.f)));
     inviteDeclineBtn_.setOnClick([this] { declineInvite(); });
+
+    // 19.5: chat band. The server echo is the only append point.
+    chatHeader_.setText("Lobby chat");
+    chatHeader_.setFontSize(ui::type::Heading);
+    chatHeader_.setColor(ui::pal::textSecondary);
+    chatHeader_.setPosition({LeftX, ChatHeaderY});
+    chatLogBg_ = Panel(sf::FloatRect(sf::Vector2f(LeftX, ChatLogY),
+                                     sf::Vector2f(ChatW, ChatLogH)),
+                       ui::pal::bgDeep, ui::pal::bgElevated, 1.f);
+    chatInput_.setRect(sf::FloatRect(sf::Vector2f(LeftX, ChatInputY),
+                                     sf::Vector2f(ChatW, ChatInputH)));
+    chatInput_.setMaxLength(chess::net::MaxLobbyChatLength);
+    chatInput_.setInputMode(InputMode::Utf8);
+    chatInput_.setPlaceholder("Message the lobby...");
+    chatInput_.setOnCommit([this] {
+        sendChat();
+        // Keep focus so Enter can send several lines in a row.
+    });
 
     title_.setPosition({LeftX, PanelY + 16.f});
     waitingHeader_.setPosition({LeftX, HeaderY});
@@ -183,6 +212,30 @@ void LobbyScreen::enterGame(const chess::net::WelcomeMsg& welcome)
         welcome.startFen, welcome.arena, false, welcome.rounds));
 }
 
+void LobbyScreen::addSystemChat(const std::string& text)
+{
+    chatLog_.push_back(ChatEntry{"", text, std::time(nullptr)});
+    if (chatLog_.size() > MaxChatLog)
+        chatLog_.erase(chatLog_.begin());
+}
+
+void LobbyScreen::sendChat()
+{
+    if (chatInput_.text().empty())
+        return;
+    const std::string text = chatInput_.text();
+    chatInput_.setText("");
+    // /mute stays client-local exactly like in-game chat (11.8).
+    if (auto feedback = chatRunCommand(app_.config(), text)) {
+        addSystemChat(*feedback);
+        return;
+    }
+    if (!app_.connection().send(chess::net::LobbyChatMsg{text, guestName_})) {
+        status_.setText("Connection lost - chat not sent");
+        status_.setColor(ui::pal::warnBanner);
+    }
+}
+
 void LobbyScreen::acceptInvite()
 {
     if (!invite_.has_value())
@@ -219,10 +272,22 @@ void LobbyScreen::leave()
 void LobbyScreen::handleEvent(const sf::Event& event)
 {
     if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
+        if (chatInput_.isFocused()) {
+            if (kp->code == sf::Keyboard::Key::Escape) {
+                chatInput_.setFocused(false);
+                return;
+            }
+            if (chatInput_.handleEvent(*kp, {0.f, 0.f})) return;
+            return;
+        }
         if (kp->code == sf::Keyboard::Key::Escape) {
             leave();
             return;
         }
+    }
+
+    if (const auto* te = event.getIf<sf::Event::TextEntered>()) {
+        if (chatInput_.handleEvent(*te, {0.f, 0.f})) return;
     }
 
     sf::Vector2f local(0.f, 0.f);
@@ -232,6 +297,12 @@ void LobbyScreen::handleEvent(const sf::Event& event)
         local = app_.toLocal(rb->position);
     else if (const auto* mm = event.getIf<sf::Event::MouseMoved>())
         local = app_.toLocal(mm->position);
+
+    if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
+        if (mb->button == sf::Mouse::Button::Left
+            && chatInput_.handleEvent(event, local))
+            return;
+    }
 
     // 19.3: right-click a waiting player opens their profile (left-click
     // keeps its pairing meaning).
@@ -307,6 +378,18 @@ void LobbyScreen::update(float dtSec)
             status_.setColor(ui::pal::textSoft);
             continue;
         }
+        if (auto* line =
+                std::get_if<chess::net::LobbyChatBroadcastMsg>(&msg)) {
+            // 19.5: a muted name simply never joins this client's log; the
+            // server and every other client are unaffected.
+            if (!chatIsMuted(chatMutedFromConfig(app_.config()), line->name)) {
+                chatLog_.push_back(ChatEntry{
+                    line->name, line->text, std::time(nullptr)});
+                if (chatLog_.size() > MaxChatLog)
+                    chatLog_.erase(chatLog_.begin());
+            }
+            continue;
+        }
         if (auto* err = std::get_if<chess::net::ErrorMsg>(&msg)) {
             pairing_ = false;
             watching_ = false;
@@ -331,6 +414,7 @@ void LobbyScreen::update(float dtSec)
     }
 
     refreshSec_ += dtSec;
+    chatInput_.update(dtSec);
     if (refreshSec_ >= RefreshSec && !pairing_ && !watching_)
         request();
 }
@@ -349,6 +433,54 @@ void LobbyScreen::draw(sf::RenderWindow& window)
 
     moreWaiting_.draw(window, font);
     moreGames_.draw(window, font);
+
+    // 19.5 chat band: dim time tag, colored sender, gray text (the 11.8
+    // three-part shape, reused via the pure chat helpers).
+    chatHeader_.draw(window, font);
+    chatLogBg_.draw(window);
+    const float logTop = ChatLogY;
+    const float logBottom = ChatLogY + ChatLogH;
+    const int maxLines = static_cast<int>((logBottom - logTop) / ChatLineH);
+    int start = static_cast<int>(chatLog_.size()) - maxLines;
+    if (start < 0) start = 0;
+    float y = logTop + 2.f;
+    for (int i = start; i < static_cast<int>(chatLog_.size()); ++i) {
+        if (y + ChatLineH > logBottom) break;
+        const ChatEntry& entry = chatLog_[i];
+        const float left = LeftX + 4.f;
+        const float right = LeftX + ChatW - 4.f;
+        const auto fits = [&](float x, const std::string& text) {
+            return safeTruncate(text, chatMaxChars(right - x));
+        };
+
+        sf::Text timeTag(font, "[" + chatTimestamp(entry.epochSec) + "] ", 13);
+        timeTag.setFillColor(ui::pal::textGhost);
+        timeTag.setPosition({left, y});
+        window.draw(timeTag);
+
+        float x = left + timeTag.getLocalBounds().size.x;
+        if (entry.name.empty()) {
+            sf::Text line(font, fits(x, entry.text), 13);
+            line.setFillColor(ui::pal::textSoft);
+            line.setPosition({x, y});
+            window.draw(line);
+        } else {
+            sf::Text namePart(font, entry.name + ": ", 13);
+            namePart.setFillColor(entry.name == guestName_
+                ? ui::pal::goldChatSelf : chatNameColor(entry.name));
+            namePart.setPosition({x, y});
+            window.draw(namePart);
+
+            sf::Text line(font, fits(x + namePart.getLocalBounds().size.x,
+                                     entry.text), 13);
+            line.setFillColor(ui::pal::textSecondary);
+            line.setPosition({x + namePart.getLocalBounds().size.x, y});
+            window.draw(line);
+        }
+        y += ChatLineH;
+    }
+    chatInput_.draw(window, font);
+
     status_.draw(window, font);
     if (invite_.has_value()) {
         inviteLabel_.draw(window, font);

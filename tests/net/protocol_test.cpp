@@ -2105,6 +2105,47 @@ TEST(ProtocolGarbage, ClientInviteAcceptEmptyFromFails)
     EXPECT_FALSE(deserializeClient(p).has_value());
 }
 
+TEST(ProtocolRoundTrip, LobbyChatMessages)
+{
+    ClientMessage chat = LobbyChatMsg{"anyone for 3+2?", "Ada"};
+    sf::Packet p = freshPacket(serializeClient(chat));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<LobbyChatMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->text, "anyone for 3+2?");
+    EXPECT_EQ(m->name, "Ada");
+
+    ServerMessage line = LobbyChatBroadcastMsg{"Ada", "anyone for 3+2?"};
+    sf::Packet ps = freshPacket(serializeServer(line));
+    auto rs = deserializeServer(ps);
+    ASSERT_TRUE(rs.has_value());
+    auto* b = std::get_if<LobbyChatBroadcastMsg>(&*rs);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->name, "Ada");
+    EXPECT_EQ(b->text, "anyone for 3+2?");
+}
+
+TEST(ProtocolGarbage, LobbyChatEmptyOrOversizedFails)
+{
+    const std::string tooLong(MaxLobbyChatLength + 1, 'x');
+
+    sf::Packet empty;
+    empty << ProtocolVersion << static_cast<uint8_t>(38)
+          << std::string("") << std::string("Ada");
+    EXPECT_FALSE(deserializeClient(empty).has_value());
+
+    sf::Packet big;
+    big << ProtocolVersion << static_cast<uint8_t>(38)
+        << tooLong << std::string("Ada");
+    EXPECT_FALSE(deserializeClient(big).has_value());
+
+    sf::Packet serverBig;
+    serverBig << ProtocolVersion << static_cast<uint8_t>(31)
+              << std::string("Ada") << tooLong;
+    EXPECT_FALSE(deserializeServer(serverBig).has_value());
+}
+
 TEST(ProtocolRoundTrip, ServerPlayerProfile)
 {
     PlayerProfileMsg msg;

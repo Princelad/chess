@@ -81,6 +81,7 @@ if(BUILD_TESTING)
         e2e/friends_test.cpp
         e2e/profile_test.cpp
         e2e/invite_test.cpp
+        e2e/lobby_chat_test.cpp
         client/puzzle_test.cpp
         client/board_layout_test.cpp
         client/eval_harness_test.cpp

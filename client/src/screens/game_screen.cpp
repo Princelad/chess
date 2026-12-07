@@ -635,30 +635,9 @@ void GameScreen::sendChat()
     chatInput_.setText("");
 
     // Slash commands (11.8) stay client-local: mute bookkeeping never
-    // travels to the server. The name is the rest of the line (names may
-    // contain spaces); the saved config re-persists on every toggle.
-    if (text[0] == '/') {
-        Config& config = app_.config();
-        const std::size_t space = text.find(' ');
-        const std::string cmd = space == std::string::npos
-            ? text : text.substr(0, space);
-        std::string name = space == std::string::npos
-            ? "" : text.substr(space + 1);
-        while (!name.empty() && (name.front() == ' ' || name.front() == '\t'))
-            name.erase(name.begin());
-        while (!name.empty() && (name.back() == ' ' || name.back() == '\t'))
-            name.pop_back();
-        if ((cmd == "/mute" || cmd == "/unmute") && !name.empty()) {
-            if (!chatMuteNamePersistable(name)) {
-                addSystemChat("That name can't be muted safely");
-                return;
-            }
-            const bool muted = chatToggleMute(config, name);
-            config.save();
-            addSystemChat(name + (muted ? " muted" : " unmuted"));
-        } else {
-            addSystemChat("Commands: /mute <name>, /unmute <name>");
-        }
+    // travels to the server.
+    if (auto feedback = chatRunCommand(app_.config(), text)) {
+        addSystemChat(*feedback);
         return;
     }
 

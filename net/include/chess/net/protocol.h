@@ -34,6 +34,10 @@ constexpr int32_t MaxProfileClasses = 5;
 constexpr int32_t MaxProfileGames = 5;
 constexpr int32_t MaxProfileHistory = 24;
 
+// One lobby chat line (19.5); the server refuses a longer payload before
+// relaying it.
+constexpr int32_t MaxLobbyChatLength = 280;
+
 // ── Serialization ───────────────────────────────────────────────────────────
 
 bool serialize(sf::Packet& packet, const ClientMessage& msg);
