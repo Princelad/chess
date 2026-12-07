@@ -31,6 +31,9 @@ inline BoardColors boardColorsFor(BoardTheme theme)
         case BoardTheme::Moss:    return { sf::Color(176, 182, 166), sf::Color(64, 94, 78) };
         case BoardTheme::Brown:   return { sf::Color(228, 196, 154), sf::Color(156, 93, 74) };
         case BoardTheme::Purple:  return { sf::Color(220, 208, 231), sf::Color(124, 95, 158) };
+        // The Count sentinel never reaches here; listing it keeps clang's
+        // -Wswitch exhaustive so a future theme addition still warns.
+        case BoardTheme::Count:   break;
     }
     return { sf::Color(240, 217, 181), sf::Color(181, 136, 99) };
 }

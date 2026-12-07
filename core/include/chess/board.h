@@ -43,6 +43,10 @@ constexpr int castlingRightIndex(CastlingRights right) noexcept
         case WhiteQueenSide: return 1;
         case BlackKingSide:  return 2;
         case BlackQueenSide: return 3;
+        // Sentinels are never passed; listing them keeps the switch
+        // exhaustive for clang's -Wswitch.
+        case NoCastling:
+        case AllCastling:    break;
     }
     return 0;
 }
