@@ -154,6 +154,9 @@ HistoryScreen::Replay HistoryScreen::buildReplay(
         auto board = Board::fromFen(record.startFen);
         replay.initialBoard = board.has_value() ? *board : Board::fromStartPos();
     }
+    // The archive row carries the rules variant (20); replay under them.
+    replay.initialBoard.setVariant(chess::variantFromTag(record.variant)
+        .value_or(chess::Variant::Standard));
 
     auto parts = archivePgnParts(record);
     Board running = replay.initialBoard;
@@ -338,6 +341,11 @@ void HistoryScreen::update(float)
             record_ = std::move(*record);
             phase_ = Phase::Detail;
             const Replay replay = buildReplay(*record_);
+            // The Watch/analyze view runs an engine, which cannot judge the
+            // rule-changing variants (20) — hide it for those records.
+            watchBtn_.setEnabled(chess::variantEnginePlayable(
+                chess::variantFromTag(record_->variant)
+                    .value_or(chess::Variant::Standard)));
             detailTitle_.setText("Game #" + std::to_string(record_->id)
                 + ": " + record_->whiteName + " vs " + record_->blackName);
             std::ostringstream meta;
@@ -369,7 +377,8 @@ void HistoryScreen::update(float)
             app_.switchScreen(std::make_unique<GameScreen>(
                 app_, welcome->color, welcome->opponent, opponentRating,
                 welcome->rated, welcome->timeControl, welcome->resumeToken,
-                welcome->startFen, welcome->arena, false, welcome->rounds));
+                welcome->startFen, welcome->arena, false, welcome->rounds,
+                welcome->variant));
             return;
         }
     }

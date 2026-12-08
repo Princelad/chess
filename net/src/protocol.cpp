@@ -504,6 +504,7 @@ bool writeServer(sf::Packet& packet, const ArchiveGameMsg& msg)
            << msg.timeControl << msg.startFen << msg.sanMoves
            << static_cast<int64_t>(msg.playedAt);
     writeFlag(packet, msg.rated);
+    packet << msg.variant;
     return static_cast<bool>(packet);
 }
 
@@ -627,7 +628,7 @@ bool writeServer(sf::Packet& packet, const SpectateStateMsg& msg)
     if (!static_cast<bool>(packet))
         return false;
     packet << msg.whiteRemainingMs << msg.blackRemainingMs
-           << msg.spectators;
+           << msg.spectators << msg.variant;
     return static_cast<bool>(packet);
 }
 
@@ -1240,6 +1241,10 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             if (!validResult(msg.result) || !validReason(msg.reason))
                 return std::nullopt;
             if (!readFlag(packet, msg.rated)) return std::nullopt;
+            packet >> msg.variant;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            // Unknown tags degrade to the standard game, never trust the row.
+            msg.variant = sanitizeVariant(msg.variant);
             return msg;
         }
         case ServerMsgType::LeaderboardList: {
@@ -1396,6 +1401,9 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             if (msg.whiteRemainingMs < 0 || msg.blackRemainingMs < 0
                 || msg.spectators < 0 || msg.spectators > MaxSpectatorCount)
                 return std::nullopt;
+            packet >> msg.variant;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            msg.variant = sanitizeVariant(msg.variant);
             return msg;
         }
         case ServerMsgType::ChallengeCreated: {

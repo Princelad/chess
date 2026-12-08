@@ -435,6 +435,9 @@ struct ArchiveGameMsg {
     std::string sanMoves;
     std::int64_t playedAt = 0;
     bool rated = false;
+    // Rules variant of the archive row (20.x): exact tag, empty = standard.
+    // Trailing appended field — legacy-shaped packets fail as intended.
+    std::string variant;
 };
 
 // One row of the leaderboard (10.4): a registered account as stored in the
@@ -567,6 +570,9 @@ struct SpectateStateMsg {
     std::int32_t whiteRemainingMs = 0;
     std::int32_t blackRemainingMs = 0;
     std::int32_t spectators = 0;
+    // Rules variant of the watched game (20.x): exact tag, empty = standard.
+    // Trailing appended field — legacy-shaped packets fail as intended.
+    std::string variant;
 };
 
 // The live challenge just registered for ChallengeCreateMsg: the code to

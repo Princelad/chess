@@ -903,6 +903,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             row.reason = static_cast<int>(reason);
             row.timeControl = match.timeControl();
             row.startFen = match.startFen();  // empty = standard start (12.1)
+            row.variant = std::string(chess::variantTag(match.variant()));
             std::string sanJoined;
             for (const auto& san : match.sanHistory()) {
                 if (!sanJoined.empty()) sanJoined += ' ';
@@ -1082,16 +1083,17 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // later resume resyncs then agree on the same numbers.
         match->seedRatings({firstRating, firstDeviation}, {secondRating, secondDeviation});
 
+        const std::string variantTag(chess::variantTag(variant));
         sendTo(first, chess::net::WelcomeMsg{
             chess::Color::White, second.name, secondRating, secondDeviation, rated,
             first.timeControl, match->resumeToken(chess::Color::White),
-            first.variant, std::move(startFen), arena, rounds});
+            variantTag, std::move(startFen), arena, rounds});
         // Black's seat must see the same rolled position — a copy, since
         // first's message already consumed the value via std::move above.
         sendTo(second, chess::net::WelcomeMsg{
             chess::Color::Black, first.name, firstRating, firstDeviation, rated,
             first.timeControl, match->resumeToken(chess::Color::Black),
-            first.variant, match->startFen(), arena, rounds});
+            variantTag, match->startFen(), arena, rounds});
         Match* rawMatch = match.get();
         matches.push_back(std::move(match));
         return rawMatch;
@@ -1709,6 +1711,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                     record.reason = row->reason;
                                     record.timeControl = row->timeControl;
                                     record.startFen = row->startFen;
+                                    record.variant = row->variant;
                                     record.sanMoves = row->sanMoves;
                                     record.playedAt = row->playedAt;
                                     record.rated =

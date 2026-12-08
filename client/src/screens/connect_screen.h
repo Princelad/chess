@@ -64,9 +64,9 @@ private:
     static constexpr std::size_t FieldCount = 4;
     // Time-control presets before pairing (11.1); first entry = unlimited.
     static constexpr int TimeControlCount = 7;
-    // Game variant presets before pairing (12.1); first entry = the standard
-    // game, second the exact "chess960" tag the server sanitizes.
-    static constexpr int VariantCount = 2;
+    // Game variant presets before pairing (12.1, 20): standard first, then
+    // every shipped rules variant (Crazyhouse waits for ship B).
+    static constexpr int VariantCount = 5;
 
     void tryConnectOrRetry();
     void startBrowse(BrowseTarget target);

@@ -72,6 +72,7 @@ TEST(GameStore, RegisteredPlayersRoundTrip)
     in.blackId = black->id;
     in.timeControl = "900+30"; // placeholder value until 11.1 presets exist
     in.startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    in.variant = "kingofthehill";
 
     const auto id = games.insert(in);
     ASSERT_TRUE(id.has_value());
@@ -81,6 +82,7 @@ TEST(GameStore, RegisteredPlayersRoundTrip)
     EXPECT_EQ(stored->blackId, black->id);
     EXPECT_EQ(stored->timeControl, "900+30");
     EXPECT_EQ(stored->startFen, in.startFen);
+    EXPECT_EQ(stored->variant, "kingofthehill");
 }
 
 TEST(GameStore, UnknownPlayerIdViolatesForeignKey)

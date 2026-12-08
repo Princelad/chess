@@ -13,7 +13,6 @@ enum class Variant : int {
     KingOfTheHill,
     ThreeCheck,
     Antichess,
-    Crazyhouse,
 };
 
 constexpr std::string_view variantTag(Variant variant) noexcept
@@ -24,7 +23,6 @@ constexpr std::string_view variantTag(Variant variant) noexcept
         case Variant::KingOfTheHill: return "kingofthehill";
         case Variant::ThreeCheck:    return "threecheck";
         case Variant::Antichess:     return "antichess";
-        case Variant::Crazyhouse:    return "crazyhouse";
     }
     return "";
 }
@@ -35,7 +33,7 @@ inline std::optional<Variant> variantFromTag(std::string_view tag)
     // degrades to the standard game rather than guessing.
     for (Variant variant : {Variant::Standard, Variant::Chess960,
                             Variant::KingOfTheHill, Variant::ThreeCheck,
-                            Variant::Antichess, Variant::Crazyhouse}) {
+                            Variant::Antichess}) {
         if (variantTag(variant) == tag)
             return variant;
     }
@@ -46,6 +44,25 @@ inline std::optional<Variant> variantFromTag(std::string_view tag)
 constexpr bool variantIsRated(Variant variant) noexcept
 {
     return variant == Variant::Standard || variant == Variant::Chess960;
+}
+
+// A UCI engine plays these two boards correctly; the rule-changing variants
+// have no engine voice, so Analyze/Report stay hidden for them.
+constexpr bool variantEnginePlayable(Variant variant) noexcept
+{
+    return variantIsRated(variant);
+}
+
+constexpr std::string_view variantDisplayName(Variant variant) noexcept
+{
+    switch (variant) {
+        case Variant::Standard:      return "Standard";
+        case Variant::Chess960:      return "Chess960";
+        case Variant::KingOfTheHill: return "King of the Hill";
+        case Variant::ThreeCheck:    return "Three-check";
+        case Variant::Antichess:     return "Antichess";
+    }
+    return "Standard";
 }
 
 } // namespace chess

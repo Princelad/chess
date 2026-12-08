@@ -37,8 +37,7 @@ TEST(VariantTagTest, TagsRoundTrip)
     EXPECT_EQ(variantTag(Variant::Standard), "");
     EXPECT_EQ(variantFromTag(""), Variant::Standard);
     for (Variant v : {Variant::Chess960, Variant::KingOfTheHill,
-                      Variant::ThreeCheck, Variant::Antichess,
-                      Variant::Crazyhouse}) {
+                      Variant::ThreeCheck, Variant::Antichess}) {
         auto parsed = variantFromTag(variantTag(v));
         ASSERT_TRUE(parsed.has_value());
         EXPECT_EQ(*parsed, v);
@@ -50,6 +49,8 @@ TEST(VariantTagTest, UnknownTagIsRejected)
     EXPECT_FALSE(variantFromTag("kingofthehillx").has_value());
     EXPECT_FALSE(variantFromTag("Chess960").has_value());
     EXPECT_FALSE(variantFromTag("standard").has_value());
+    // Crazyhouse is not implemented yet (ship B) — its tag is unknown here.
+    EXPECT_FALSE(variantFromTag("crazyhouse").has_value());
 }
 
 TEST(VariantTagTest, OnlyStandardAndChess960AreRated)
@@ -59,7 +60,15 @@ TEST(VariantTagTest, OnlyStandardAndChess960AreRated)
     EXPECT_FALSE(variantIsRated(Variant::KingOfTheHill));
     EXPECT_FALSE(variantIsRated(Variant::ThreeCheck));
     EXPECT_FALSE(variantIsRated(Variant::Antichess));
-    EXPECT_FALSE(variantIsRated(Variant::Crazyhouse));
+}
+
+TEST(VariantTagTest, DisplayNamesAndEngineSupport)
+{
+    EXPECT_EQ(variantDisplayName(Variant::KingOfTheHill), "King of the Hill");
+    EXPECT_EQ(variantDisplayName(Variant::ThreeCheck), "Three-check");
+    EXPECT_TRUE(variantEnginePlayable(Variant::Standard));
+    EXPECT_TRUE(variantEnginePlayable(Variant::Chess960));
+    EXPECT_FALSE(variantEnginePlayable(Variant::Antichess));
 }
 
 // ── King of the Hill ────────────────────────────────────────────────────────

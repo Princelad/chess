@@ -178,6 +178,7 @@ chess::net::SpectateStateMsg Match::spectateSnapshot() const
     snapshot.blackDeviation = black.deviation;
     snapshot.timeControl = timeControl_;
     snapshot.startFen = startFen_;
+    snapshot.variant = std::string(chess::variantTag(variant_));
     snapshot.sans = sanHistory_;
     const auto clocks = clockSnapshotMs(steadyNowMs());
     snapshot.whiteRemainingMs = clocks.first;

@@ -252,7 +252,8 @@ TEST(ProtocolRoundTrip, ServerArchiveGame)
         42, "Ada", "Bob",
         static_cast<int>(GameResult::BlackWins),
         static_cast<int>(GameOverReason::Checkmate),
-        "3+2", "", "e4 e5 Nf3 Nc6 Bb5 a6", 1729000100, true};
+        "3+2", "", "e4 e5 Nf3 Nc6 Bb5 a6", 1729000100, true,
+        "antichess"};
     sf::Packet p = freshPacket(serializeServer(msg));
     auto result = deserializeServer(p);
     ASSERT_TRUE(result.has_value());
@@ -268,6 +269,7 @@ TEST(ProtocolRoundTrip, ServerArchiveGame)
     EXPECT_EQ(m->sanMoves, "e4 e5 Nf3 Nc6 Bb5 a6");
     EXPECT_EQ(m->playedAt, 1729000100);
     EXPECT_TRUE(m->rated);
+    EXPECT_EQ(m->variant, "antichess");
 }
 
 TEST(ProtocolRoundTrip, ServerErrorEmptyMessage)
@@ -1563,6 +1565,7 @@ TEST(ProtocolRoundTrip, ServerSpectateState)
     snap.whiteRemainingMs = 300000;
     snap.blackRemainingMs = 295000;
     snap.spectators = 1;
+    snap.variant = "kingofthehill";
     ServerMessage msg = snap;
     sf::Packet p = freshPacket(serializeServer(msg));
     auto result = deserializeServer(p);
@@ -1582,6 +1585,7 @@ TEST(ProtocolRoundTrip, ServerSpectateState)
     EXPECT_EQ(m->whiteRemainingMs, 300000);
     EXPECT_EQ(m->blackRemainingMs, 295000);
     EXPECT_EQ(m->spectators, 1);
+    EXPECT_EQ(m->variant, "kingofthehill");
 }
 
 TEST(ProtocolRoundTrip, ServerSpectateStateEmptyChain)
@@ -2271,7 +2275,8 @@ TEST(ProtocolVariant, SanitizeAcceptsEveryShippedTag)
     EXPECT_EQ(sanitizeVariant("kingofthehill"), "kingofthehill");
     EXPECT_EQ(sanitizeVariant("threecheck"), "threecheck");
     EXPECT_EQ(sanitizeVariant("antichess"), "antichess");
-    EXPECT_EQ(sanitizeVariant("crazyhouse"), "crazyhouse");
+    // Not implemented yet (ship B): the tag stays unknown for now.
+    EXPECT_EQ(sanitizeVariant("crazyhouse"), "");
     // Exact match only: casing, aliases and future-unknown tags degrade.
     EXPECT_EQ(sanitizeVariant("CrazyHouse"), "");
     EXPECT_EQ(sanitizeVariant("nonsense"), "");

@@ -74,15 +74,16 @@ ConnectScreen::ConnectScreen(App& app)
     tcBtn_.setStyle(ui::buttonCycle());
     tcBtn_.setOnClick([this] { selectTimeControl(); });
     updateTimeControlLabel();
-    // Game variant presets (12.1): cycled by the picker beside the time
-    // control; "" is the standard game, "chess960" selects a rolled Start
-    // Position via the server, and the choice persists in the config. Only
-    // the exact tag is ever sent — the server degrades anything else.
-    static constexpr const char* VariantPresets[VariantCount] = {
-        "", chess::net::Chess960Variant,
+    // Game variant presets (12.1 + 20): cycled by the picker beside the
+    // time control; the exact tag is persisted and sent — the server
+    // degrades anything else. Crazyhouse waits for its rules (ship B).
+    static constexpr chess::Variant VariantPresets[VariantCount] = {
+        chess::Variant::Standard, chess::Variant::Chess960,
+        chess::Variant::KingOfTheHill, chess::Variant::ThreeCheck,
+        chess::Variant::Antichess,
     };
     for (int i = 0; i < VariantCount; ++i)
-        variants_[i] = VariantPresets[i];
+        variants_[i] = std::string(chess::variantTag(VariantPresets[i]));
     const std::string savedVariant = app_.config().get("general.variant", "");
     for (int i = VariantCount; i-- > 0;) {
         if (savedVariant == variants_[i]) {
@@ -279,9 +280,9 @@ void ConnectScreen::selectVariant()
 
 void ConnectScreen::updateVariantLabel()
 {
-    variantBtn_.setLabel(variants_[variantIndex_].empty()
-        ? "Variant: Standard"
-        : "Variant: " + variants_[variantIndex_]);
+    variantBtn_.setLabel("Variant: " + std::string(chess::variantDisplayName(
+        chess::variantFromTag(variants_[variantIndex_])
+            .value_or(chess::Variant::Standard))));
 }
 
 void ConnectScreen::cycleField(bool backward){
@@ -508,7 +509,8 @@ void ConnectScreen::update(float dtSec)
             app_.switchScreen(std::make_unique<GameScreen>(
                 app_, welcome->color, welcome->opponent, opponentRating,
                 welcome->rated, welcome->timeControl, welcome->resumeToken,
-                welcome->startFen, welcome->arena, false, welcome->rounds));
+                welcome->startFen, welcome->arena, false, welcome->rounds,
+                welcome->variant));
             return;
         }
         if (auto* profileMsg = std::get_if<chess::net::ProfileMsg>(&msg)) {

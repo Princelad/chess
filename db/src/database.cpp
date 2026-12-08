@@ -11,7 +11,7 @@ namespace {
 // 2 (phase 10.2) brought accounts + completed games and last_rated_at for
 // idle-period deviation growth. Bump SchemaVersion and extend the migration
 // chain when the layout changes.
-constexpr int SchemaVersion = 4;
+constexpr int SchemaVersion = 5;
 
 const char* SchemaSql =
     "CREATE TABLE IF NOT EXISTS players (\n"
@@ -301,6 +301,22 @@ bool Database::open(const std::string& path)
                 "last_rated_at) "
                 "SELECT id, 'unlimited', rating, rating_deviation, volatility, "
                 "wins, losses, draws, COALESCE(last_rated_at, 0) FROM players");
+        }
+        if (ok && version < 5) {
+            // Revision 5 (phase 20) tags archived games with their rules
+            // variant: the SAN list alone cannot say whether a KOTH,
+            // three-check or antichess game was played. Guard the ALTER: a
+            // file whose stamp was restored over a newer layout already has
+            // the column, and a blind ALTER bricks it (audit 3.7).
+            Statement info;
+            bool hasVariant = false;
+            if (info.prepare(handle_, "SELECT COUNT(*) FROM "
+                              "pragma_table_info('games') WHERE name = 'variant'")
+                && info.step() == Statement::Step::Ready)
+                hasVariant = info.columnInt(0) > 0;
+            if (!hasVariant)
+                ok = exec("ALTER TABLE games ADD COLUMN "
+                          "variant TEXT NOT NULL DEFAULT ''");
         }
         if (ok)
             ok = writeUserVersion(SchemaVersion);

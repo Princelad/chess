@@ -1116,6 +1116,13 @@ TEST_F(MatchTest, ThreeCheckThirdCheckWins)
     EXPECT_EQ(over->reason, chess::net::GameOverReason::ThreeChecks);
 }
 
+TEST_F(MatchTest, SpectateSnapshotCarriesTheVariant)
+{
+    Match match(white_, black_, std::string(), std::string(), 0,
+                chess::Variant::Antichess);
+    EXPECT_EQ(match.spectateSnapshot().variant, "antichess");
+}
+
 TEST_F(MatchTest, AntichessKingCaptureLosesTheGame)
 {
     Match match(white_, black_, std::string(),

@@ -209,7 +209,8 @@ void LobbyScreen::enterGame(const chess::net::WelcomeMsg& welcome)
     app_.switchScreen(std::make_unique<GameScreen>(
         app_, welcome.color, welcome.opponent, opponentRating,
         welcome.rated, welcome.timeControl, welcome.resumeToken,
-        welcome.startFen, welcome.arena, false, welcome.rounds));
+        welcome.startFen, welcome.arena, false, welcome.rounds,
+        welcome.variant));
 }
 
 void LobbyScreen::addSystemChat(const std::string& text)
