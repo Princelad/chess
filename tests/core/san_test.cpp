@@ -496,4 +496,42 @@ TEST(SAN, FromSanStripsAnnotationGlyphs)
 }
 
 } // namespace
+
+// --- Crazyhouse drops (20.3) ---
+
+TEST(San, DropRoundTrip)
+{
+    auto board = fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+    ASSERT_TRUE(board.has_value());
+    board->setVariant(Variant::Crazyhouse);
+    board->setPocketCount(Color::White, PieceType::Knight, 1);
+    board->setPocketCount(Color::White, PieceType::Pawn, 1);
+
+    const Move knight = dropMove(squareOf(File::F, Rank::R3), PieceType::Knight);
+    EXPECT_EQ(san::toSan(*board, knight), "N@f3");
+
+    const Move pawn = dropMove(squareOf(File::E, Rank::R4), PieceType::Pawn);
+    EXPECT_EQ(san::toSan(*board, pawn), "P@e4");
+
+    auto parsed = san::fromSan(*board, "N@f3");
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_TRUE(parsed->isDrop());
+    EXPECT_EQ(parsed->promotion, PieceType::Knight);
+    EXPECT_EQ(parsed->to, squareOf(File::F, Rank::R3));
+}
+
+TEST(San, DropIntoCheckCarriesTheMarker)
+{
+    auto board = fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+    ASSERT_TRUE(board.has_value());
+    board->setVariant(Variant::Crazyhouse);
+    board->setPocketCount(Color::White, PieceType::Queen, 1);
+
+    const Move q = dropMove(squareOf(File::E, Rank::R7), PieceType::Queen);
+    EXPECT_EQ(san::toSan(*board, q), "Q@e7+");
+    auto parsed = san::fromSan(*board, "Q@e7+");
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_EQ(*parsed, q);
+}
+
 } // namespace chess
