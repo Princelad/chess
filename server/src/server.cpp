@@ -592,7 +592,15 @@ static void handleLogin(Client& client, const chess::net::LoginMsg& login,
     LOG_INFO("Client registered: " + created->name);
 }
 
-// Archive rows → wire entries (rated flag = both participants registered).
+// Archive rows → wire entries. The rated flag means "both participants
+// registered AND the rules variant feeds the rating tables" (20.5): a KOTH
+// game between two accounts is archived as casual, like the welcome said.
+static bool archiveIsRated(const chess::db::Game& game)
+{
+    return game.whiteId.has_value() && game.blackId.has_value()
+        && chess::variantIsRated(chess::variantFromTag(game.variant)
+                                     .value_or(chess::Variant::Standard));
+}
 static std::vector<chess::net::ArchiveEntryMsg> toArchiveEntries(
     const std::vector<chess::db::Game>& games)
 {
@@ -605,7 +613,7 @@ static std::vector<chess::net::ArchiveEntryMsg> toArchiveEntries(
         entry.blackName = game.blackName;
         entry.result = game.result;
         entry.playedAt = game.playedAt;
-        entry.rated = game.whiteId.has_value() && game.blackId.has_value();
+        entry.rated = archiveIsRated(game);
         entries.push_back(std::move(entry));
     }
     return entries;
@@ -947,7 +955,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
 
         // Rated update (phase 10.2, per class since 11.1b): both
         // participants must be registered; guests and bots keep unrated
-        // games. The time control keys the rating class.
+        // games. The time control keys the rating class. 20.5: the
+        // rule-changing variants ship unrated and must not touch the
+        // rating tables at all (the welcome already says so).
+        if (!chess::variantIsRated(match.variant()))
+            return;
         if (players == nullptr || !white.playerId.has_value()
             || !black.playerId.has_value())
             return;
@@ -1714,8 +1726,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                     record.variant = row->variant;
                                     record.sanMoves = row->sanMoves;
                                     record.playedAt = row->playedAt;
-                                    record.rated =
-                                        row->whiteId.has_value() && row->blackId.has_value();
+                                    record.rated = archiveIsRated(*row);
                                     // Audit 3.2: refuse records whose payload
                                     // could never survive the packet budget
                                     // instead of hard-disconnecting the
