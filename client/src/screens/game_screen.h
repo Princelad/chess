@@ -67,6 +67,11 @@ private:
     // (the opponent's just-echoed move) makes it legal; flush clears it
     // either way — sent, or dropped as "now illegal".
     void queuePremove(int fromFile, int fromRank, int toFile, int toRank);
+    // Crazyhouse (20.3): a pocket piece is selected from the strip beside the
+    // own card; clicking an empty square commits the drop. No pocket premoves.
+    void selectPocket(chess::PieceType type);
+    std::optional<chess::PieceType> pocketAt(sf::Vector2f local);
+    void drawPockets(sf::RenderWindow& window);
     void flushPremove();
     sf::FloatRect autoQueenRect() const;
     std::optional<chess::PieceType> promoTypeForKey(sf::Keyboard::Key key) const;
@@ -131,6 +136,8 @@ private:
     offer::State offerPrompt_;
     // Premove (11.4): at most one queued move while the opponent thinks.
     std::optional<Premove> premove_;
+    // Crazyhouse pocket strip selection (20.3); reset with deselect().
+    std::optional<chess::PieceType> selectedPocket_;
     // 15.5 board entrance: elapsed seconds of the piece fade-in; nullopt
     // = `animation.entrance` disabled (default). Armed only in the ctor —
     // resume/takeback rebuilds never replay the fade.
