@@ -76,11 +76,11 @@ ConnectScreen::ConnectScreen(App& app)
     updateTimeControlLabel();
     // Game variant presets (12.1 + 20): cycled by the picker beside the
     // time control; the exact tag is persisted and sent — the server
-    // degrades anything else. Crazyhouse waits for its rules (ship B).
+    // degrades anything else.
     static constexpr chess::Variant VariantPresets[VariantCount] = {
         chess::Variant::Standard, chess::Variant::Chess960,
         chess::Variant::KingOfTheHill, chess::Variant::ThreeCheck,
-        chess::Variant::Antichess,
+        chess::Variant::Antichess, chess::Variant::Crazyhouse,
     };
     for (int i = 0; i < VariantCount; ++i)
         variants_[i] = std::string(chess::variantTag(VariantPresets[i]));

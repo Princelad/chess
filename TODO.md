@@ -60,7 +60,8 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | Audit — round 11 | `v2.0.12` | Engine teardown/fd hygiene, connection socket teardown + off-thread DNS, GameScreen spectator/input fixes |
 | 18 — Challenges, lobbies & Swiss | `v2.1.0` | Play-a-friend invites, open-game browser, Swiss tournaments, TV |
 | 19 — Social layer & profiles | `v2.2.0` | Friends, presence, profiles, direct invites, lobby chat |
-| 20 — Variant expansion | `v2.3.0` | King of the Hill, Three-check, Antichess (Crazyhouse pending) |
+| 20 — Variant expansion | `v2.3.0` | King of the Hill, Three-check, Antichess |
+| 20.3 — Crazyhouse | `v2.3.1` | done |
 | 21 — Learning & content | `v2.4.0` | Opening explorer, puzzle themes/rating, PGN import, studies |
 | 22 — Daily / correspondence chess | `v2.5.0` | Persistent multi-day games across logins and restarts |
 | 23 — Platform, accessibility & fair play | `v2.6.0` | Windows/macOS, a11y, i18n, reporting and moderation |
@@ -1041,10 +1042,10 @@ append-only). Crazyhouse ships separately as 20.3.
   - [x] Antichess: captures mandatory, castling off, self-check filter off (king capturable), check/checkmate meaningless, no insufficient-material draw, stalemate wins for the stalemated side
   - Tests: canned forced positions per variant, mandatory-capture checks, start-position movegen, SAN round-trips
 
-- [ ] **20.3 Crazyhouse**
-  - [ ] Pockets in `State` per color; captures flip the captured piece into the capturer's pocket; drop moves (`P@e4`, `N@f3`) with pawns barred from the first/eighth rank; movegen + make/unmake + SAN parse/format
-  - [ ] Client pockets UI (counts beside each player card) with click/drag-to-drop; BoardView drop highlighting
-  - Tests: drop generation/legality, pocket capture/restore, SAN round-trips, perft sanity positions
+- [x] **20.3 Crazyhouse**
+  - [x] Pockets in `State` per color; captures flip the captured piece into the capturer's pocket; drop moves (`P@e4`, `N@f3`) with pawns barred from the first/eighth rank; movegen + make/unmake + SAN parse/format
+  - [x] Client pockets UI (counts beside each player card) with click-to-drop (drag-to-drop is polish, deliberately not shipped); the shared legal-target dots highlight drop squares
+  - Tests: drop generation/legality, pocket capture/restore, SAN round-trips, pocket-aware insufficient material, drop-safe SAN/move history
 
 - [x] **20.4 Variant-aware protocol + UI**
   - [x] `sanitizeVariant` accepts every shipped exact tag through `variantFromTag` (Crazyhouse stays unknown until 20.3); the shared connect-drawer cycler lists them and stamps `general.variant`; queue/challenge/invite/arena/Swiss keys carry the canonical tag unchanged; the WelcomeMsg now sends the canonical tag, not the raw payload
