@@ -64,6 +64,19 @@ float thinkingAlpha(float pulseSec)
 }
 } // namespace
 
+sf::FloatRect pocketSlot(const sf::FloatRect& band, int index)
+{
+    constexpr float slot = 20.f;
+    constexpr float gap = 1.f;
+    const float total = kPocketKinds * slot + (kPocketKinds - 1) * gap;
+    const float startX = std::max(band.position.x + 4.f,
+                                  band.position.x + band.size.x - 6.f - total);
+    return sf::FloatRect(
+        { startX + index * (slot + gap),
+          band.position.y + (band.size.y - slot) / 2.f },
+        { slot, slot });
+}
+
 void PlayerCard::setRect(sf::FloatRect band)
 {
     band_ = band;

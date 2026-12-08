@@ -39,6 +39,11 @@ sf::Color clockHeatColor(double ms);
 std::string cardRatingSuffix(
     const std::optional<std::pair<double, double>>& rating);
 
+// Crazyhouse pocket strip: five slots packed at the band's right edge,
+// vertically centred (shared by the draw and hit-test paths).
+constexpr int kPocketKinds = 5;
+sf::FloatRect pocketSlot(const sf::FloatRect& band, int index);
+
 struct PlayerCardState {
     // Full rendered name line; the caller composes prefixes ("You -",
     // turn ownership) — the card adds the rating suffix itself.
