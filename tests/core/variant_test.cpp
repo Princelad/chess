@@ -218,3 +218,42 @@ TEST(VariantTagTest, CrazyhouseIsUnratedAndEngineBlind)
     EXPECT_FALSE(variantIsRated(Variant::Crazyhouse));
     EXPECT_FALSE(variantEnginePlayable(Variant::Crazyhouse));
 }
+
+// ── Crazyhouse (20.3) ───────────────────────────────────────────────────────
+
+TEST(CrazyhouseTest, DropsUseEveryEmptySquareAndSkipPawnRanks)
+{
+    Board board = variantBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+                               Variant::Crazyhouse);
+    board.setPocketCount(Color::White, PieceType::Knight, 1);
+    board.setPocketCount(Color::White, PieceType::Pawn, 1);
+
+    int knightDrops = 0, pawnDrops = 0;
+    for (const auto& m : generateLegalMoves(board)) {
+        if (!m.isDrop()) continue;
+        if (m.promotion == PieceType::Knight) ++knightDrops;
+        if (m.promotion == PieceType::Pawn) {
+            ++pawnDrops;
+            EXPECT_NE((m.to >> 4) & 7, 0);
+            EXPECT_NE((m.to >> 4) & 7, 7);
+        }
+        EXPECT_TRUE(board.isEmpty(m.to));
+    }
+    EXPECT_EQ(knightDrops, 62);  // every empty square (64 minus the two kings)
+    EXPECT_EQ(pawnDrops, 48);    // 6 allowed ranks x 8 files
+}
+
+TEST(CrazyhouseTest, DropMustBlockACheckToBeLegal)
+{
+    Board board = variantBoard("k3r3/8/8/8/8/8/8/4K3 w - - 0 1",
+                               Variant::Crazyhouse);
+    board.setPocketCount(Color::White, PieceType::Rook, 1);
+
+    int totalDrops = 0;
+    for (const auto& m : generateLegalMoves(board)) {
+        if (!m.isDrop()) continue;
+        ++totalDrops;
+        EXPECT_EQ(m.to & 7, 4);  // e-file only: e2..e7 block the check
+    }
+    EXPECT_EQ(totalDrops, 6);
+}

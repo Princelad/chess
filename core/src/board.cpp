@@ -183,6 +183,8 @@ Square stringToSquare(std::string_view name)
 
 bool Board::isRepetition(int count) const
 {
+    // shortcut: the repetition key ignores Crazyhouse pockets (board + side +
+    // castling + ep only); upgrade if pocket-aware repetition disputes matter.
     int matches = 1; // current position counts as one occurrence
     for (std::size_t i = 0; i < m_history.size(); ++i) {
         const auto& snap = m_history[i];

@@ -259,6 +259,25 @@ void genCastling(Square from, Color color, const Board& board, MoveFilter filter
     }
 }
 
+// Crazyhouse drops: place a pocket piece on any empty square. Pawns never
+// drop on the first/eighth rank; drops are never captures.
+void genDrops(Color color, const Board& board, MoveFilter filter,
+              std::vector<Move>& moves)
+{
+    if (filter == MoveFilter::CapturesOnly) return;
+    for (int t = 0; t < 5; ++t) {
+        if (board.pocketCount(color, static_cast<PieceType>(t)) <= 0) continue;
+        for (int sq = 0; sq < BoardSize; ++sq) {
+            if (offBoard(sq) || !board.isEmpty(sq)) continue;
+            if (t == 0) {
+                const int rank = (sq >> 4) & 7;
+                if (rank == 0 || rank == 7) continue;
+            }
+            moves.push_back(dropMove(sq, static_cast<PieceType>(t)));
+        }
+    }
+}
+
 } // namespace
 
 bool isAttacked(const Board& board, Square sq, Color byColor)
@@ -370,6 +389,9 @@ std::vector<Move> generateMoves(const Board& board, MoveFilter filter)
                 break;
         }
     }
+
+    if (board.variant() == Variant::Crazyhouse)
+        genDrops(side, board, filter, moves);
 
     return moves;
 }
