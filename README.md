@@ -30,7 +30,7 @@ archive, leaderboard, settings).
 ## Game variants
 
 The variant picker (connect drawer, arena/Swiss lobby) offers the classic game,
-Chess960, and three rule-changing variants:
+Chess960, and four rule-changing variants:
 
 | Variant | Tag | Rules |
 |---|---|---|
@@ -39,9 +39,9 @@ Chess960, and three rule-changing variants:
 | King of the Hill | `kingofthehill` | First king to land on d4/e4/d5/e5 wins |
 | Three-check | `threecheck` | First side to give three checks wins |
 | Antichess | `antichess` | Captures are forced; lose all pieces (or get stalemated) to win |
+| Crazyhouse | `crazyhouse` | Captured pieces join your pocket; drop them back as `N@f3` (pawns never on rank 1/8) |
 
-The three new variants ship **unrated** so no rating class is polluted.
-Crazyhouse is not implemented yet; its tag is rejected like any unknown one.
+The rule-changing variants ship **unrated** so no rating class is polluted.
 Bots never queue into the rule-changing variants (a UCI engine only knows
 standard chess), so Watch/Analyze/Report are hidden for those games.
 
