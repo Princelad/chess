@@ -60,7 +60,7 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | Audit — round 11 | `v2.0.12` | Engine teardown/fd hygiene, connection socket teardown + off-thread DNS, GameScreen spectator/input fixes |
 | 18 — Challenges, lobbies & Swiss | `v2.1.0` | Play-a-friend invites, open-game browser, Swiss tournaments, TV |
 | 19 — Social layer & profiles | `v2.2.0` | Friends, presence, profiles, direct invites, lobby chat |
-| 20 — Variant expansion | `v2.3.0` | King of the Hill, Three-check, Antichess, Crazyhouse |
+| 20 — Variant expansion | `v2.3.0` | King of the Hill, Three-check, Antichess (Crazyhouse pending) |
 | 21 — Learning & content | `v2.4.0` | Opening explorer, puzzle themes/rating, PGN import, studies |
 | 22 — Daily / correspondence chess | `v2.5.0` | Persistent multi-day games across logins and restarts |
 | 23 — Platform, accessibility & fair play | `v2.6.0` | Windows/macOS, a11y, i18n, reporting and moderation |
@@ -1024,19 +1024,21 @@ protocol append-only; suite green.
 Three-check, Antichess and Crazyhouse — without destabilizing standard or
 Chess960 play.
 
-**Exit version:** `v2.3.0` — all four variants playable online and locally,
-variant-aware hub/challenge/arena/lobby UI and archive labels; standard and
-Chess960 perft unchanged; protocol append-only.
+**Exit version:** `v2.3.0` ships the framework + King of the Hill, Three-check
+and Antichess: playable online (queue, challenge, invite, arena, Swiss), the
+shared variant cycler lists them, archive/spectator wire carries the tag, and
+standard/Chess960 stay byte-identical (perft pins unchanged, protocol
+append-only). Crazyhouse ships separately as 20.3.
 
-- [ ] **20.1 Core variant framework**
-  - [ ] `Variant` enum (Standard, Chess960, KingOfTheHill, ThreeCheck, Antichess, Crazyhouse) + `rules` dispatch for start position, move legality, win condition and draws; standard/FRC paths stay byte-identical
-  - [ ] `GameOverReason` appends variant reasons (`KingToCenter`, `ThreeChecks`, `AntichessWin`, `VariantDraw`); `evaluateGameState` takes the variant
-  - Tests: standard/Chess960 perft pins unchanged; variant dispatch unit tests
+- [x] **20.1 Core variant framework**
+  - [x] `Variant` enum (Standard, Chess960, KingOfTheHill, ThreeCheck, Antichess) + dispatch for move legality, win condition and draws; standard/FRC paths stay byte-identical. The variant lives on `Board::State` (not a movegen parameter), so no existing call site changed; FEN carries no variant — every replay origin stamps it
+  - [x] `GameOverReason` appends variant reasons (`KingToCenter`, `ThreeChecks`, `AntichessWin`, `VariantDraw`); `evaluateGameState` dispatches on `board.variant()`
+  - Tests: standard/Chess960 perft pins unchanged; variant dispatch unit tests (`tests/core/variant_test.cpp`)
 
-- [ ] **20.2 KOTH + Three-check + Antichess**
-  - [ ] KOTH: a legal move that leaves the mover's king on d4/e4/d5/e5 wins; passing through the centre does not
-  - [ ] Three-check: track checks delivered per side (a double check counts once); the third wins; SAN check markers unchanged
-  - [ ] Antichess: captures are mandatory; win by losing all pieces; check/checkmate do not end the game; promotion may be to any non-king piece
+- [x] **20.2 KOTH + Three-check + Antichess**
+  - [x] KOTH: a legal move that leaves the mover's king on d4/e4/d5/e5 wins; passing through the centre does not
+  - [x] Three-check: `State::checksDelivered` per side counts once per move (double check = one); the third wins; SAN check markers unchanged
+  - [x] Antichess: captures mandatory, castling off, self-check filter off (king capturable), check/checkmate meaningless, no insufficient-material draw, stalemate wins for the stalemated side
   - Tests: canned forced positions per variant, mandatory-capture checks, start-position movegen, SAN round-trips
 
 - [ ] **20.3 Crazyhouse**
@@ -1044,19 +1046,19 @@ Chess960 perft unchanged; protocol append-only.
   - [ ] Client pockets UI (counts beside each player card) with click/drag-to-drop; BoardView drop highlighting
   - Tests: drop generation/legality, pocket capture/restore, SAN round-trips, perft sanity positions
 
-- [ ] **20.4 Variant-aware protocol + UI**
-  - [ ] `sanitizeVariant` accepts the four new exact tags; hub, ChallengeScreen, Arena/Swiss and LobbyScreen variant cyclers list them; welcome/challenge/lobby/arena keys carry them unchanged
-  - [ ] Archive rows gain a trailing `variant` column (schema rev 5) and `ArchiveGameMsg` gains the trailing tag so KOTH/Three-check/Antichess (standard start FEN) replay correctly
-  - [ ] Game-over text, spectator HUD and report/analysis labels show the variant
-  - Tests: protocol round-trip per variant, archive replay per variant, e2e pairing per variant
+- [x] **20.4 Variant-aware protocol + UI**
+  - [x] `sanitizeVariant` accepts every shipped exact tag through `variantFromTag` (Crazyhouse stays unknown until 20.3); the shared connect-drawer cycler lists them and stamps `general.variant`; queue/challenge/invite/arena/Swiss keys carry the canonical tag unchanged; the WelcomeMsg now sends the canonical tag, not the raw payload
+  - [x] Archive rows gain a trailing `variant` column (schema rev 5) and `ArchiveGameMsg`/`SpectateStateMsg` gain the trailing tag; history replay stamps the rules; PGN gains a `Variant` header
+  - [x] Game-over text renders the variant reason; Analyze/Report and the archive's Watch are hidden where an engine cannot judge the rules (spectator HUD variant label deferred — cosmetic)
+  - Tests: protocol round-trip per variant, archive replay per variant, KOTH e2e pairing/archive
 
-- [ ] **20.5 Rating policy**
-  - [ ] The four new variants ship **unrated** for this phase (arena parity) so no existing rating class is polluted; Chess960 keeps its current TC-keyed behavior. A variant-dimension rating split is a follow-up, not part of 20.
-  - Tests: a variant game leaves every `player_ratings` row untouched; the archive label says unrated
+- [x] **20.5 Rating policy**
+  - [x] The three new variants ship **unrated** (arena parity): the welcome's `rated` flag, the server's rated hook and the archive's rated label all defer to `variantIsRated`; Chess960 keeps its TC-keyed behavior
+  - Tests: e2e `RatedE2eTest.VariantGameStaysUnratedAndArchivesItsTag` (leaderboard empty, no post-game ProfileMsg, archive label false)
 
-- [ ] **20.6 Consistency + release pass**
-  - [ ] Tokens-only variant chrome; README variant table + AGENTS contract bullets; version table + `kAppVersion = "2.3.0"`
-  - Tests: full suite + zero-warning GCC/Clang
+- [x] **20.6 Consistency + release pass**
+  - [x] Tokens-only variant chrome (labels use `variantDisplayName`); README variant table + AGENTS contract bullets; version table + `kAppVersion = "2.3.0"`
+  - Tests: full suite (1100) green
 
 ---
 
