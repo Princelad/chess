@@ -316,4 +316,29 @@ TEST(MoveNavigator, AppendWhileBrowsingNeverYanksTheScroll)
 }
 
 } // namespace
+
+TEST(MoveNavigator, DropAppendsWithoutAnOriginSquare)
+{
+    auto start = Board::fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+    ASSERT_TRUE(start.has_value());
+    start->setVariant(Variant::Crazyhouse);
+    start->setPocketCount(Color::White, PieceType::Knight, 1);
+
+    MoveNavigator nav;
+    nav.setGame(*start, {}, {});
+
+    const Move drop = dropMove(squareOf(File::F, Rank::R3), PieceType::Knight);
+    nav.appendMove(drop, "N@f3");
+
+    EXPECT_EQ(nav.totalPlies(), 1);
+    EXPECT_EQ(nav.finalBoard().pieceAt(squareOf(File::F, Rank::R3)),
+              Piece::of(Color::White, PieceType::Knight));
+    EXPECT_FALSE(nav.lastMoveFrom().has_value());
+    ASSERT_TRUE(nav.lastMoveTo().has_value());
+    EXPECT_EQ(nav.lastMoveTo()->first, static_cast<int>(File::F));
+    EXPECT_EQ(nav.lastMoveTo()->second, static_cast<int>(Rank::R3));
+    // A drop adds material; it is not a capture.
+    EXPECT_EQ(nav.materialAdvantage(Color::White), 0);
+}
+
 } // namespace chess::client

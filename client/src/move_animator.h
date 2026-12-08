@@ -33,6 +33,12 @@ public:
         elapsed_ = 0.f;
         duration_ = duration <= 0.f ? 0.f : duration;
 
+        // A Crazyhouse drop has no origin square to slide from: snap it.
+        if (move.isDrop()) {
+            duration_ = 0.f;
+            return;
+        }
+
         steps_.push_back({move.from, move.to, board.pieceAt(move.from)});
         if (move.isCastle()) {
             // FRC-aware (12.1): the king always lands on the g-file
