@@ -447,6 +447,22 @@ void GameScreen::drawPockets(sf::RenderWindow& window)
         { myColor_, &panelLayout_.localCard },
     } };
     for (const auto& seat : seats) {
+        // The strip sits on the card's captured row; a card-coloured plate
+        // behind it keeps captured glyphs from bleeding in from the left.
+        bool any = false;
+        for (int i = 0; i < kPocketKinds && !any; ++i)
+            any = shown.pocketCount(seat.first,
+                    static_cast<chess::PieceType>(i)) > 0;
+        if (any) {
+            const sf::FloatRect first = pocketSlot(*seat.second, 0);
+            const sf::FloatRect last = pocketSlot(*seat.second, kPocketKinds - 1);
+            sf::RectangleShape plate({ last.position.x + last.size.x
+                                           - first.position.x + 4.f,
+                                       first.size.y + 2.f });
+            plate.setPosition({ first.position.x - 2.f, first.position.y - 1.f });
+            plate.setFillColor(ui::pal::bgCard);
+            window.draw(plate);
+        }
         for (int i = 0; i < kPocketKinds; ++i) {
             const auto type = static_cast<chess::PieceType>(i);
             const int count = shown.pocketCount(seat.first, type);
@@ -1124,6 +1140,7 @@ void GameScreen::update(float dtSec)
                                 move->remainingMs);
                 hl_.selectedSquare.reset();
                 hl_.legalMoveTargets.clear();
+                selectedPocket_.reset();
                 if (spectator_) {
                     // The watcher count hops with the move relay (12.4).
                     if (move->spectators != spectatorCount_) {
