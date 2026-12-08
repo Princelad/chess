@@ -95,6 +95,8 @@ std::string toSan(const Board& board, const Move& m)
         bool sameRankOther = false;
 
         for (const auto& lm : legal) {
+            // Drops carry no origin square; they never disambiguate a slide.
+            if (lm.isDrop()) continue;
             if (lm.to != m.to) continue;
             if (lm.from == m.from) continue;
             const Piece p = board.pieceAt(lm.from);
@@ -275,7 +277,8 @@ std::optional<Move> fromSan(const Board& board, const std::string& san)
     for (const auto& m : legal) {
         // Castle moves are named O-O/O-O-O only; a plain token such as "Kg1"
         // refers to a king walk, never to the castling jump landing there.
-        if (m.isCastle()) continue;
+        // Drops have their own "N@f3" spelling (parsed above).
+        if (m.isCastle() || m.isDrop()) continue;
 
         // Destination
         if (m.to != dest) continue;

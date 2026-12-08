@@ -257,3 +257,11 @@ TEST(CrazyhouseTest, DropMustBlockACheckToBeLegal)
     }
     EXPECT_EQ(totalDrops, 6);
 }
+TEST(CrazyhouseTest, PocketPiecesKeepTheGameAliveOnABareBoard)
+{
+    Board board = variantBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+                               Variant::Crazyhouse);
+    EXPECT_EQ(evaluateGameState(board), GameState::Draw);  // nothing to drop
+    board.setPocketCount(Color::White, PieceType::Rook, 1);
+    EXPECT_EQ(evaluateGameState(board), GameState::Ongoing);
+}
