@@ -2275,8 +2275,7 @@ TEST(ProtocolVariant, SanitizeAcceptsEveryShippedTag)
     EXPECT_EQ(sanitizeVariant("kingofthehill"), "kingofthehill");
     EXPECT_EQ(sanitizeVariant("threecheck"), "threecheck");
     EXPECT_EQ(sanitizeVariant("antichess"), "antichess");
-    // Not implemented yet (ship B): the tag stays unknown for now.
-    EXPECT_EQ(sanitizeVariant("crazyhouse"), "");
+    EXPECT_EQ(sanitizeVariant("crazyhouse"), "crazyhouse");
     // Exact match only: casing, aliases and future-unknown tags degrade.
     EXPECT_EQ(sanitizeVariant("CrazyHouse"), "");
     EXPECT_EQ(sanitizeVariant("nonsense"), "");
