@@ -280,6 +280,62 @@ TEST_F(RatedE2eTest, GuestGameIsUnrated)
     EXPECT_TRUE(list->games.empty());
 }
 
+TEST_F(RatedE2eTest, VariantGameStaysUnratedAndArchivesItsTag)
+{
+    // 20.5: the rule-changing variants ship unrated — the welcome says so,
+    // the rating tables stay untouched, and the archive row still records
+    // the tag so the game can be replayed under its own rules.
+    auto white = connectClient();
+    auto black = connectClient();
+
+    sendMsg(white, chess::net::LoginMsg{"Vera", "pw"});
+    sendMsg(black, chess::net::LoginMsg{"Wade", "pw"});
+    ASSERT_TRUE(await<chess::net::ProfileMsg>(white).has_value());
+    ASSERT_TRUE(await<chess::net::ProfileMsg>(black).has_value());
+
+    sendMsg(white, chess::net::JoinMsg{"Vera", "", "kingofthehill"});
+    sendMsg(black, chess::net::JoinMsg{"Wade", "", "kingofthehill"});
+    auto wWelcome = await<chess::net::WelcomeMsg>(white);
+    auto bWelcome = await<chess::net::WelcomeMsg>(black);
+    ASSERT_TRUE(wWelcome.has_value());
+    ASSERT_TRUE(bWelcome.has_value());
+    EXPECT_FALSE(wWelcome->rated);
+    EXPECT_FALSE(bWelcome->rated);
+    EXPECT_EQ(wWelcome->variant, "kingofthehill");
+    EXPECT_TRUE(wWelcome->startFen.empty());
+
+    ASSERT_TRUE(playMove(white, "Nf3"));
+    ASSERT_TRUE(playMove(black, "Nf6"));
+    sendMsg(white, chess::net::ResignMsg{});
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(white).has_value());
+    auto bOver = await<chess::net::GameOverMsg>(black);
+    ASSERT_TRUE(bOver.has_value());
+    EXPECT_EQ(bOver->result, chess::net::GameResult::BlackWins);
+    EXPECT_EQ(bOver->reason, chess::net::GameOverReason::Resignation);
+
+    // No rated update means no post-game ProfileMsg for either seat.
+    EXPECT_FALSE(await<chess::net::ProfileMsg>(white, 150ms).has_value());
+    EXPECT_FALSE(await<chess::net::ProfileMsg>(black, 150ms).has_value());
+
+    sendMsg(white, chess::net::LeaderboardRequestMsg{10});
+    auto board = await<chess::net::LeaderboardListMsg>(white);
+    ASSERT_TRUE(board.has_value());
+    EXPECT_TRUE(board->players.empty())
+        << "an unrated variant result must not create a rating row";
+
+    sendMsg(white, chess::net::ArchiveRequestMsg{10, false});
+    auto list = await<chess::net::ArchiveListMsg>(white);
+    ASSERT_TRUE(list.has_value());
+    ASSERT_EQ(list->games.size(), 1u);
+    EXPECT_FALSE(list->games[0].rated);
+
+    sendMsg(white, chess::net::ArchiveGetMsg{list->games[0].id});
+    auto record = await<chess::net::ArchiveGameMsg>(white);
+    ASSERT_TRUE(record.has_value());
+    EXPECT_EQ(record->variant, "kingofthehill");
+    EXPECT_FALSE(record->rated);
+}
+
 TEST_F(RatedE2eTest, ArchivePersistsAndServesCompletedGames)
 {
     auto white = connectClient();

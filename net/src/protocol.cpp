@@ -1,5 +1,7 @@
 #include <chess/net/protocol.h>
 
+#include <chess/variant.h>
+
 #include <algorithm>
 #include <type_traits>
 
@@ -502,6 +504,7 @@ bool writeServer(sf::Packet& packet, const ArchiveGameMsg& msg)
            << msg.timeControl << msg.startFen << msg.sanMoves
            << static_cast<int64_t>(msg.playedAt);
     writeFlag(packet, msg.rated);
+    packet << msg.variant;
     return static_cast<bool>(packet);
 }
 
@@ -625,7 +628,7 @@ bool writeServer(sf::Packet& packet, const SpectateStateMsg& msg)
     if (!static_cast<bool>(packet))
         return false;
     packet << msg.whiteRemainingMs << msg.blackRemainingMs
-           << msg.spectators;
+           << msg.spectators << msg.variant;
     return static_cast<bool>(packet);
 }
 
@@ -729,7 +732,7 @@ bool validResult(int v)
 
 bool validReason(int v)
 {
-    return v >= 0 && v <= static_cast<int>(GameOverReason::Timeout);
+    return v >= 0 && v <= static_cast<int>(GameOverReason::VariantDraw);
 }
 
 const char* resultStr(GameResult r)
@@ -757,6 +760,10 @@ const char* reasonStr(GameOverReason r)
         case GameOverReason::Abort:               return "Abort";
         case GameOverReason::AgreedDraw:           return "AgreedDraw";
         case GameOverReason::Timeout:              return "Timeout";
+        case GameOverReason::KingToCenter:         return "KingToCenter";
+        case GameOverReason::ThreeChecks:          return "ThreeChecks";
+        case GameOverReason::AntichessWin:         return "AntichessWin";
+        case GameOverReason::VariantDraw:          return "VariantDraw";
         default:                                  return "Unknown";
     }
 }
@@ -850,9 +857,10 @@ std::string sanitizeVariant(std::string_view variant)
 {
     // Exact match only — an alias, casing variation, or unknown future tag
     // degrades to the standard game rather than guessing.
-    if (variant == Chess960Variant)
-        return std::string(Chess960Variant);
-    return {};
+    const auto parsed = chess::variantFromTag(variant);
+    if (!parsed.has_value())
+        return {};
+    return std::string(chess::variantTag(*parsed));
 }
 
 bool serialize(sf::Packet& packet, const ClientMessage& msg)
@@ -1233,6 +1241,10 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             if (!validResult(msg.result) || !validReason(msg.reason))
                 return std::nullopt;
             if (!readFlag(packet, msg.rated)) return std::nullopt;
+            packet >> msg.variant;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            // Unknown tags degrade to the standard game, never trust the row.
+            msg.variant = sanitizeVariant(msg.variant);
             return msg;
         }
         case ServerMsgType::LeaderboardList: {
@@ -1389,6 +1401,9 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             if (msg.whiteRemainingMs < 0 || msg.blackRemainingMs < 0
                 || msg.spectators < 0 || msg.spectators > MaxSpectatorCount)
                 return std::nullopt;
+            packet >> msg.variant;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            msg.variant = sanitizeVariant(msg.variant);
             return msg;
         }
         case ServerMsgType::ChallengeCreated: {

@@ -6,7 +6,7 @@ namespace {
 
 constexpr const char* SelectColumns =
     "SELECT id, white_id, black_id, white_name, black_name, result, reason, "
-    "time_control, start_fen, san_moves, played_at FROM games";
+    "time_control, start_fen, san_moves, played_at, variant FROM games";
 
 } // namespace
 
@@ -18,8 +18,8 @@ std::optional<std::int64_t> GameStore::insert(const Game& game)
     Statement stmt;
     if (!stmt.prepare(db_.handle(),
             "INSERT INTO games (white_id, black_id, white_name, black_name, "
-            "result, reason, time_control, start_fen, san_moves, played_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            "result, reason, time_control, start_fen, san_moves, played_at, "
+            "variant) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
         errorMessage_ = stmt.errorMessage();
         return std::nullopt;
     }
@@ -34,7 +34,8 @@ std::optional<std::int64_t> GameStore::insert(const Game& game)
     if (!stmt.bind(3, game.whiteName) || !stmt.bind(4, game.blackName)
         || !stmt.bind(5, std::int64_t(game.result)) || !stmt.bind(6, std::int64_t(game.reason))
         || !stmt.bind(7, game.timeControl) || !stmt.bind(8, game.startFen)
-        || !stmt.bind(9, game.sanMoves) || !stmt.bind(10, game.playedAt)) {
+        || !stmt.bind(9, game.sanMoves) || !stmt.bind(10, game.playedAt)
+        || !stmt.bind(11, game.variant)) {
         errorMessage_ = stmt.errorMessage();
         return std::nullopt;
     }
@@ -157,6 +158,7 @@ void GameStore::scanRow(const Statement& stmt, Game& game)
     game.startFen = stmt.columnText(8);
     game.sanMoves = stmt.columnText(9);
     game.playedAt = stmt.columnInt64(10);
+    game.variant = stmt.columnText(11);
 }
 
 } // namespace chess::db

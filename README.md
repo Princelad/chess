@@ -27,6 +27,24 @@ collapsible connect drawer, the local bot persona cast, Watch TV (the
 highest-rated live game), and the offline tools (Daily puzzle, Puzzle Rush,
 archive, leaderboard, settings).
 
+## Game variants
+
+The variant picker (connect drawer, arena/Swiss lobby) offers the classic game,
+Chess960, and three rule-changing variants:
+
+| Variant | Tag | Rules |
+|---|---|---|
+| Standard | `""` | Classic chess, rated |
+| Chess960 | `chess960` | Random back rank rolled at pairing, rated |
+| King of the Hill | `kingofthehill` | First king to land on d4/e4/d5/e5 wins |
+| Three-check | `threecheck` | First side to give three checks wins |
+| Antichess | `antichess` | Captures are forced; lose all pieces (or get stalemated) to win |
+
+The three new variants ship **unrated** so no rating class is polluted.
+Crazyhouse is not implemented yet; its tag is rejected like any unknown one.
+Bots never queue into the rule-changing variants (a UCI engine only knows
+standard chess), so Watch/Analyze/Report are hidden for those games.
+
 ## Prerequisites
 
 ### CMake and a compiler

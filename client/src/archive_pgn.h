@@ -54,6 +54,8 @@ inline ArchivePgnInput archivePgnParts(const chess::net::ArchiveGameMsg& game)
     parts.headers.push_back({"Result", archiveResultToken(game.result)});
     if (!game.timeControl.empty())
         parts.headers.push_back({"TimeControl", game.timeControl});
+    if (!game.variant.empty())
+        parts.headers.push_back({"Variant", game.variant});
     if (!game.startFen.empty()) {
         parts.headers.push_back({"SetUp", "1"});
         parts.headers.push_back({"FEN", game.startFen});

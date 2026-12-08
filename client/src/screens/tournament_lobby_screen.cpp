@@ -43,8 +43,8 @@ TournamentLobbyScreen::TournamentLobbyScreen(App& app,
 
     std::string sub = timeControl_.empty()
         ? "unlimited" : ("tc " + timeControl_);
-    sub += variant_.empty()
-        ? "   -   standard" : ("   -   " + variant_);
+    sub += "   -   " + std::string(chess::variantDisplayName(
+        chess::variantFromTag(variant_).value_or(chess::Variant::Standard)));
     if (rounds_ > 0)
         sub += "   -   Swiss, " + std::to_string(rounds_) + " rounds";
     else
@@ -124,8 +124,8 @@ void TournamentLobbyScreen::setMode(int rounds)
     title_.setText(rounds_ > 0 ? "Swiss tournament" : "Arena");
     std::string sub = timeControl_.empty()
         ? "unlimited" : ("tc " + timeControl_);
-    sub += variant_.empty()
-        ? "   -   standard" : ("   -   " + variant_);
+    sub += "   -   " + std::string(chess::variantDisplayName(
+        chess::variantFromTag(variant_).value_or(chess::Variant::Standard)));
     sub += rounds_ > 0
         ? "   -   Swiss, " + std::to_string(rounds_) + " rounds"
         : "   -   arena";
@@ -167,7 +167,8 @@ void TournamentLobbyScreen::enterGame(const chess::net::WelcomeMsg& welcome)
     app_.switchScreen(std::make_unique<GameScreen>(
         app_, welcome.color, welcome.opponent, opponentRating,
         welcome.rated, welcome.timeControl, welcome.resumeToken,
-        welcome.startFen, welcome.arena, false, welcome.rounds));
+        welcome.startFen, welcome.arena, false, welcome.rounds,
+        welcome.variant));
 }
 
 void TournamentLobbyScreen::rebuildRows()

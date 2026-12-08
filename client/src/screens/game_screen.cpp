@@ -57,6 +57,10 @@ std::string spectatorResultText(chess::net::GameResult result,
         case chess::net::GameOverReason::Abort: reasonStr = "Aborted"; break;
         case chess::net::GameOverReason::AgreedDraw: reasonStr = "Draw by agreement"; break;
         case chess::net::GameOverReason::Timeout: reasonStr = "Won on time"; break;
+        case chess::net::GameOverReason::KingToCenter: reasonStr = "King reached the centre"; break;
+        case chess::net::GameOverReason::ThreeChecks: reasonStr = "Three checks"; break;
+        case chess::net::GameOverReason::AntichessWin: reasonStr = "No material left"; break;
+        case chess::net::GameOverReason::VariantDraw: reasonStr = "Variant draw"; break;
         default: break;
     }
     if (result == chess::net::GameResult::Draw) return reasonStr;
@@ -69,7 +73,8 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
                        bool rated, const std::string& timeControl,
                        const std::string& resumeToken,
                        const std::string& startFen,
-                       bool arena, bool spectator, int arenaRounds)
+                       bool arena, bool spectator, int arenaRounds,
+                       const std::string& variant)
     : app_(app)
     , myColor_(myColor)
     , opponentName_(opponentName)
@@ -77,6 +82,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     , rated_(rated)
     , resumeToken_(resumeToken)
     , startFen_(startFen)
+    , variant_(chess::variantFromTag(variant).value_or(chess::Variant::Standard))
     , arena_(arena)
     , arenaRounds_(arenaRounds)
     , spectator_(spectator)
@@ -241,7 +247,7 @@ GameScreen::GameScreen(App& app, const chess::net::SpectateStateMsg& snapshot)
     : GameScreen(app, Color::White, snapshot.blackName,
                  std::make_pair(snapshot.blackRating, snapshot.blackDeviation),
                  false, snapshot.timeControl, {}, snapshot.startFen, false,
-                 true)
+                 true, 0, snapshot.variant)
 {
     applySpectateState(snapshot);
 }
@@ -259,6 +265,8 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     // the connect-flow spectator ctor passes an empty FEN, so the snapshot
     // is the only place the SP can come from.
     startFen_ = msg.startFen;
+    variant_ = chess::variantFromTag(msg.variant)
+        .value_or(chess::Variant::Standard);
 
     hud_.setSpectatorMode(true);
     hud_.setSpectatorNames(msg.whiteName, msg.blackName);
@@ -1235,10 +1243,16 @@ void GameScreen::giveUpReconnect()
 // never crashes the screen, it degrades to the standard game.
 Board GameScreen::startBoard() const
 {
-    if (startFen_.empty())
-        return Board::fromStartPos();
-    auto fromFen = Board::fromFen(startFen_);
-    return fromFen.has_value() ? *fromFen : Board::fromStartPos();
+    chess::Board board = Board::fromStartPos();
+    if (!startFen_.empty()) {
+        auto fromFen = Board::fromFen(startFen_);
+        if (fromFen.has_value())
+            board = *fromFen;
+    }
+    // Variant rules ride the origin board: every SAN-chain rebuild chains
+    // from here, so stamping once covers resume, takeback and spectating.
+    board.setVariant(variant_);
+    return board;
 }
 
 // Rebuilds this screen from a full ResumeStateMsg (11.2): SAN replay for the
@@ -1363,11 +1377,10 @@ void GameScreen::finishGameOver()
     }
 
     // The arena flag rides along so the result screen can hand us back to
-    // the lobby (12.3). The variant is reconstructed from the Start
-    // Position: a Chess960 welcome always carries a (rolled) FEN, the
-    // standard game never does.
-    const std::string variant = startFen_.empty()
-        ? std::string() : std::string(chess::net::Chess960Variant);
+    // the lobby (12.3). The variant tag rides along too (20): the result
+    // screen hides Analyze/Report for rule-changing variants and the
+    // rematch welcomes re-derive everything from the server's own tag.
+    const std::string variant(chess::variantTag(variant_));
     app_.switchScreen(std::make_unique<GameOverScreen>(
         app_, gameOverTransition_.result(), gameOverTransition_.reason(),
         hud_.navigator().initialBoard(), hud_.navigator().moves(),

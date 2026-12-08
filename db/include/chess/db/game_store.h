@@ -22,6 +22,7 @@ struct Game {
     int reason = 0;          // chess::net::GameOverReason
     std::string timeControl; // e.g. "3+2"; empty until 11.1 clocks exist
     std::string startFen;    // empty for the standard start position
+    std::string variant;     // exact core variant tag; empty = standard
     std::string sanMoves;    // space-separated SAN list; empty without moves
     std::int64_t playedAt = 0;
 };

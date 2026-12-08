@@ -592,7 +592,15 @@ static void handleLogin(Client& client, const chess::net::LoginMsg& login,
     LOG_INFO("Client registered: " + created->name);
 }
 
-// Archive rows → wire entries (rated flag = both participants registered).
+// Archive rows → wire entries. The rated flag means "both participants
+// registered AND the rules variant feeds the rating tables" (20.5): a KOTH
+// game between two accounts is archived as casual, like the welcome said.
+static bool archiveIsRated(const chess::db::Game& game)
+{
+    return game.whiteId.has_value() && game.blackId.has_value()
+        && chess::variantIsRated(chess::variantFromTag(game.variant)
+                                     .value_or(chess::Variant::Standard));
+}
 static std::vector<chess::net::ArchiveEntryMsg> toArchiveEntries(
     const std::vector<chess::db::Game>& games)
 {
@@ -605,7 +613,7 @@ static std::vector<chess::net::ArchiveEntryMsg> toArchiveEntries(
         entry.blackName = game.blackName;
         entry.result = game.result;
         entry.playedAt = game.playedAt;
-        entry.rated = game.whiteId.has_value() && game.blackId.has_value();
+        entry.rated = archiveIsRated(game);
         entries.push_back(std::move(entry));
     }
     return entries;
@@ -903,6 +911,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             row.reason = static_cast<int>(reason);
             row.timeControl = match.timeControl();
             row.startFen = match.startFen();  // empty = standard start (12.1)
+            row.variant = std::string(chess::variantTag(match.variant()));
             std::string sanJoined;
             for (const auto& san : match.sanHistory()) {
                 if (!sanJoined.empty()) sanJoined += ' ';
@@ -946,7 +955,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
 
         // Rated update (phase 10.2, per class since 11.1b): both
         // participants must be registered; guests and bots keep unrated
-        // games. The time control keys the rating class.
+        // games. The time control keys the rating class. 20.5: the
+        // rule-changing variants ship unrated and must not touch the
+        // rating tables at all (the welcome already says so).
+        if (!chess::variantIsRated(match.variant()))
+            return;
         if (players == nullptr || !white.playerId.has_value()
             || !black.playerId.has_value())
             return;
@@ -1031,16 +1044,19 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // Chess960 (12.1): every fresh pairing rolls a random Start
         // Position number and carries its FEN through Match + both
         // WelcomeMsgs — including rematches, which deliberately regenerate
-        // (fresh position, same variant).
+        // (fresh position, same variant). Other variants start standard.
+        const chess::Variant variant =
+            chess::variantFromTag(first.variant).value_or(chess::Variant::Standard);
         std::string startFen;
-        if (!first.variant.empty()) {
+        if (variant == chess::Variant::Chess960) {
             auto fen = chess960StartFen(chess960RandomId());
             if (fen.has_value())
                 startFen = *fen;
         }
         auto match = std::make_unique<Match>(first, second, first.timeControl,
                                              startFen,
-                                             config.reconnectGraceMs);
+                                             config.reconnectGraceMs,
+                                             variant);
         // Arena game (12.3): the lobby key travels with the game so the
         // game-over hook finds the right standings table, and Match itself
         // refuses the rematch trio. Swiss (18.3) stamps its own key.
@@ -1054,7 +1070,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         second.match = match.get();
 
         const bool rated = !arena && players != nullptr
-            && first.playerId.has_value() && second.playerId.has_value();
+            && first.playerId.has_value() && second.playerId.has_value()
+            // 20.5: the new variants ship unrated so no rating class is
+            // polluted; Chess960 keeps its TC-keyed behaviour.
+            && chess::variantIsRated(variant);
         auto opponentRow = [&](const Client& c,
                                const std::string& timeControl)
             -> std::pair<double, double> {
@@ -1076,16 +1095,17 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // later resume resyncs then agree on the same numbers.
         match->seedRatings({firstRating, firstDeviation}, {secondRating, secondDeviation});
 
+        const std::string variantTag(chess::variantTag(variant));
         sendTo(first, chess::net::WelcomeMsg{
             chess::Color::White, second.name, secondRating, secondDeviation, rated,
             first.timeControl, match->resumeToken(chess::Color::White),
-            first.variant, std::move(startFen), arena, rounds});
+            variantTag, std::move(startFen), arena, rounds});
         // Black's seat must see the same rolled position — a copy, since
         // first's message already consumed the value via std::move above.
         sendTo(second, chess::net::WelcomeMsg{
             chess::Color::Black, first.name, firstRating, firstDeviation, rated,
             first.timeControl, match->resumeToken(chess::Color::Black),
-            first.variant, match->startFen(), arena, rounds});
+            variantTag, match->startFen(), arena, rounds});
         Match* rawMatch = match.get();
         matches.push_back(std::move(match));
         return rawMatch;
@@ -1703,10 +1723,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                     record.reason = row->reason;
                                     record.timeControl = row->timeControl;
                                     record.startFen = row->startFen;
+                                    record.variant = row->variant;
                                     record.sanMoves = row->sanMoves;
                                     record.playedAt = row->playedAt;
-                                    record.rated =
-                                        row->whiteId.has_value() && row->blackId.has_value();
+                                    record.rated = archiveIsRated(*row);
                                     // Audit 3.2: refuse records whose payload
                                     // could never survive the packet budget
                                     // instead of hard-disconnecting the
@@ -2215,7 +2235,13 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 auto pair = matchmaker.enqueue(client);
                                 if (pair.has_value()) {
                                     startMatch(*pair->first, *pair->second, false, 0, {});
-                                } else if (config.botsEnabled) {
+                                } else if (config.botsEnabled
+                                           // Bots are UCI engines: they can
+                                           // play standard and Chess960, not
+                                           // the rule-changing variants.
+                                           && (client.variant.empty()
+                                               || client.variant
+                                                   == chess::net::Chess960Variant)) {
                                     auto botCount = std::count_if(clients.begin(), clients.end(),
                                         [](const auto& c) { return c->isBot; });
                                     if (static_cast<std::size_t>(botCount) < config.maxBots) {

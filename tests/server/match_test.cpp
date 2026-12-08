@@ -1074,3 +1074,102 @@ TEST_F(Chess960MatchTest, TakebackRollbackRechainsFromFrcStart)
     EXPECT_TRUE(match_->isActive());
 }
 
+
+// ── Variants (20) ───────────────────────────────────────────────────────────
+
+TEST_F(MatchTest, KingOfTheHillWinIsDecisive)
+{
+    Match match(white_, black_, std::string(),
+                std::string("7k/7p/8/8/8/3K4/8/P7 w - - 0 1"), 0,
+                chess::Variant::KingOfTheHill);
+    match.handleMessage(white_, chess::net::MoveMsg{"Kd4"});
+
+    std::optional<chess::net::GameOverMsg> over;
+    while (auto msg = tryRecvOnClient(*clientWhite_)) {
+        if (auto* g = std::get_if<chess::net::GameOverMsg>(&*msg))
+            over = *g;
+    }
+    ASSERT_TRUE(over.has_value());
+    EXPECT_EQ(over->result, chess::net::GameResult::WhiteWins);
+    EXPECT_EQ(over->reason, chess::net::GameOverReason::KingToCenter);
+}
+
+TEST_F(MatchTest, ThreeCheckThirdCheckWins)
+{
+    Match match(white_, black_, std::string(),
+                std::string("7k/8/8/8/8/8/8/R6K w - - 0 1"), 0,
+                chess::Variant::ThreeCheck);
+    for (auto [client, san] : std::initializer_list<
+             std::pair<Client*, const char*>>{
+             {&white_, "Ra8+"}, {&black_, "Kg7"}, {&white_, "Ra7+"},
+             {&black_, "Kg6"}, {&white_, "Ra6+"}}) {
+        match.handleMessage(*client, chess::net::MoveMsg{san});
+    }
+
+    std::optional<chess::net::GameOverMsg> over;
+    while (auto msg = tryRecvOnClient(*clientWhite_)) {
+        if (auto* g = std::get_if<chess::net::GameOverMsg>(&*msg))
+            over = *g;
+    }
+    ASSERT_TRUE(over.has_value());
+    EXPECT_EQ(over->result, chess::net::GameResult::WhiteWins);
+    EXPECT_EQ(over->reason, chess::net::GameOverReason::ThreeChecks);
+}
+
+TEST_F(MatchTest, SpectateSnapshotCarriesTheVariant)
+{
+    Match match(white_, black_, std::string(), std::string(), 0,
+                chess::Variant::Antichess);
+    EXPECT_EQ(match.spectateSnapshot().variant, "antichess");
+}
+
+TEST_F(MatchTest, AntichessKingCaptureLosesTheGame)
+{
+    Match match(white_, black_, std::string(),
+                std::string("4k3/8/8/8/8/8/8/4RK2 w - - 0 1"), 0,
+                chess::Variant::Antichess);
+    match.handleMessage(white_, chess::net::MoveMsg{"Rxe8"});
+
+    std::optional<chess::net::GameOverMsg> over;
+    while (auto msg = tryRecvOnClient(*clientWhite_)) {
+        if (auto* g = std::get_if<chess::net::GameOverMsg>(&*msg))
+            over = *g;
+    }
+    ASSERT_TRUE(over.has_value());
+    EXPECT_EQ(over->result, chess::net::GameResult::BlackWins);
+    EXPECT_EQ(over->reason, chess::net::GameOverReason::AntichessWin);
+}
+
+TEST_F(MatchTest, ThreeCheckTakebackRebuildKeepsTheVariant)
+{
+    Match match(white_, black_, std::string(),
+                std::string("7k/8/8/8/8/8/8/R6K w - - 0 1"), 0,
+                chess::Variant::ThreeCheck);
+    for (auto [client, san] : std::initializer_list<
+             std::pair<Client*, const char*>>{
+             {&white_, "Ra8+"}, {&black_, "Kg7"}, {&white_, "Ra7+"},
+             {&black_, "Kg6"}}) {
+        match.handleMessage(*client, chess::net::MoveMsg{san});
+    }
+
+    match.handleMessage(white_, chess::net::TakebackRequestMsg{});
+    match.handleMessage(black_, chess::net::TakebackAcceptMsg{});
+    // Drop everything buffered so far (moves + takeback notices).
+    while (tryRecvOnClient(*clientWhite_)) {}
+    while (tryRecvOnClient(*clientBlack_)) {}
+
+    // Two checks survived the rollback; the third check must still win.
+    for (auto [client, san] : std::initializer_list<
+             std::pair<Client*, const char*>>{
+             {&white_, "Ra7+"}, {&black_, "Kg6"}, {&white_, "Ra6+"}}) {
+        match.handleMessage(*client, chess::net::MoveMsg{san});
+    }
+
+    std::optional<chess::net::GameOverMsg> over;
+    while (auto msg = tryRecvOnClient(*clientWhite_)) {
+        if (auto* g = std::get_if<chess::net::GameOverMsg>(&*msg))
+            over = *g;
+    }
+    ASSERT_TRUE(over.has_value());
+    EXPECT_EQ(over->reason, chess::net::GameOverReason::ThreeChecks);
+}

@@ -38,7 +38,8 @@ public:
                const std::string& startFen = {},
                bool arena = false,
                bool spectator = false,
-               int arenaRounds = 0);
+               int arenaRounds = 0,
+               const std::string& variant = {});
     // Spectator view (12.4): built from the live-game sync snapshot — no
     // seat, read-only board, both cards in seat names. Delegates to the
     // player ctor (White-oriented view) then replays the SAN chain.
@@ -188,6 +189,9 @@ private:
     // Every SAN-chain reconstruction — token resume, takeback replay —
     // must chain from HERE, never from fromStartPos().
     std::string startFen_;
+    // 20: rules variant of this game (FEN never carries it). startBoard()
+    // stamps it on every replay origin; the game-over handoff re-tags it.
+    chess::Variant variant_ = chess::Variant::Standard;
     // Arena game (12.3): its game-over screen swaps the rematch row for
     // "return to arena" instead (the server refuses rematch offers on
     // arena games anyway). arenaRounds_ > 0 marks a Swiss event (18.3).

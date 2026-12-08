@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <chess/types.h>
+#include <chess/variant.h>
 
 namespace chess {
 
@@ -68,6 +69,11 @@ struct State {
     Square enPassant = SquareNone;
     int halfmoveClock = 0;
     int fullmoveNumber = 1;
+    // Variant rules do not live in FEN (a stored game replays its SAN chain
+    // from the origin), so the rules origin stamps this exactly once.
+    Variant variant = Variant::Standard;
+    // Three-check: checks each side has delivered (indexed by Color).
+    std::array<int, 2> checksDelivered = {0, 0};
 };
 
 struct Snapshot {
@@ -106,6 +112,14 @@ public:
     void setCastlingRookSquare(CastlingRights right, Square sq)
     {
         m_state.castlingRooksFrom[castlingRightIndex(right)] = sq;
+    }
+
+    Variant variant() const { return m_state.variant; }
+    void setVariant(Variant variant) { m_state.variant = variant; }
+
+    int checksDelivered(Color color) const
+    {
+        return m_state.checksDelivered[static_cast<int>(color)];
     }
 
     void setSideToMove(Color color) { m_state.sideToMove = color; }

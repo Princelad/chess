@@ -62,6 +62,10 @@ GameOverScreen::GameOverScreen(App& app,
         case net::GameOverReason::Abort:              reasonStr = "Aborted"; break;
         case net::GameOverReason::AgreedDraw:         reasonStr = "Draw by agreement"; break;
         case net::GameOverReason::Timeout:            reasonStr = "Won on time"; break;
+        case net::GameOverReason::KingToCenter:       reasonStr = "King reached the centre"; break;
+        case net::GameOverReason::ThreeChecks:        reasonStr = "Three checks"; break;
+        case net::GameOverReason::AntichessWin:       reasonStr = "No material left"; break;
+        case net::GameOverReason::VariantDraw:        reasonStr = "Variant draw"; break;
         default:                                      reasonStr = "Unknown"; break;
     }
 
@@ -129,13 +133,17 @@ GameOverScreen::GameOverScreen(App& app,
     analyzeBtn_.setStyle(ui::buttonInfo());
     analyzeBtn_.setOnClick([this] { activateAnalyze(); });
 
-    // 16.3: the report needs an engine (spawned on demand, post-game —
+    // 16.3 + 20: the report needs an engine (spawned on demand, post-game —
     // user-visible demand, the 16.1 contract) and a move chain to analyze.
-    // A finished game with no moves has nothing to report.
+    // A finished game with no moves has nothing to report, and an engine
+    // cannot judge the rule-changing variants.
+    const bool enginePlayable = chess::variantEnginePlayable(
+        chess::variantFromTag(arenaVariant_).value_or(chess::Variant::Standard));
+    analyzeBtn_.setEnabled(!moves_.empty() && enginePlayable);
     reportBtn_.setLabel("Report");
     reportBtn_.setStyle(ui::buttonInfo());
     reportBtn_.setOnClick([this] { activateReport(); });
-    reportBtn_.setEnabled(!sanMoves_.empty()
+    reportBtn_.setEnabled(!sanMoves_.empty() && enginePlayable
         && app_.evalHarness().ensureEngine()
         && app_.evalHarness().hasEngine());
 
@@ -446,7 +454,8 @@ void GameOverScreen::update(float /*dtSec*/)
             app_.switchScreen(std::make_unique<GameScreen>(
                 app_, welcome->color, welcome->opponent, opponentRating,
                 welcome->rated, welcome->timeControl, welcome->resumeToken,
-                welcome->startFen, welcome->arena, false, welcome->rounds));
+                welcome->startFen, welcome->arena, false, welcome->rounds,
+                welcome->variant));
             return;
         }
         if (std::holds_alternative<chess::net::ServerRematchRequestMsg>(msg)) {
