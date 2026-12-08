@@ -30,11 +30,24 @@ void Board::makeMove(const Move& m)
     pushSnapshot();
 
     const Color side = m_state.sideToMove;
-    const Piece movingPiece = pieceAt(m.from);
+    // A drop has no origin square; everything else does.
+    const Piece movingPiece = m.isDrop() ? Piece::None() : pieceAt(m.from);
+
+    // Crazyhouse: the captured piece flips into the capturer's pocket.
+    Piece capturedPiece;
+    if (m.isEnPassant())
+        capturedPiece = pieceAt(squareOf(m.to & 7, (m.from >> 4) & 7));
+    else if (m.isCapture())
+        capturedPiece = pieceAt(m.to);
 
     // --- Move piece(s) based on flags ---
 
-    if (m.isCastle()) {
+    if (m.isDrop()) {
+        setPiece(m.to, Piece(side, m.promotion));
+        const int p = static_cast<int>(m.promotion);
+        if (p >= 0 && p < 5)
+            --m_state.pockets[static_cast<int>(side)][static_cast<std::size_t>(p)];
+    } else if (m.isCastle()) {
         // FRC castling: the king finishes on the g/c-file of its own rank and the
         // rook on the f/d-file. King and rook may pass over each other's start
         // squares, so all four set/clear calls are ordered to tolerate overlap.
@@ -64,6 +77,13 @@ void Board::makeMove(const Move& m)
         // Quiet or capture — just move the piece
         setPiece(m.to, movingPiece);
         clearSquare(m.from);
+    }
+
+    if (!capturedPiece.isNone() && capturedPiece.type != PieceType::King
+        && m_state.variant == Variant::Crazyhouse) {
+        const int p = static_cast<int>(capturedPiece.type);
+        if (p >= 0 && p < 5)
+            ++m_state.pockets[static_cast<int>(side)][static_cast<std::size_t>(p)];
     }
 
     // --- Update castling rights ---
@@ -112,7 +132,8 @@ void Board::makeMove(const Move& m)
 
     // --- Clocks ---
 
-    if (movingPiece.type == PieceType::Pawn || m.isCapture()) {
+    // A drop adds material, so it is irreversible like a pawn move/capture.
+    if (movingPiece.type == PieceType::Pawn || m.isCapture() || m.isDrop()) {
         m_state.halfmoveClock = 0;
     } else {
         ++m_state.halfmoveClock;
