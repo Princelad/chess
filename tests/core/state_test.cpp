@@ -1,4 +1,5 @@
 #include <chess/board.h>
+#include <chess/move.h>
 
 #include <gtest/gtest.h>
 
@@ -67,6 +68,24 @@ TEST(State, SnapshotStoresFullPositionCopy)
     EXPECT_EQ(snap.pieces[squareOf(File::H, Rank::R8)], Piece::of(Color::Black, PieceType::Rook));
     EXPECT_EQ(snap.state.sideToMove, Color::White);
     EXPECT_EQ(snap.state.castlingRights, NoCastling);
+}
+
+TEST(PocketTest, DropsCarryNoOriginAndDefaultPocketsAreEmpty)
+{
+    const Move drop = dropMove(squareOf(File::F, Rank::R3), PieceType::Knight);
+    EXPECT_TRUE(drop.isDrop());
+    EXPECT_FALSE(drop.isNone());
+    EXPECT_EQ(drop.from, SquareNone);
+    EXPECT_EQ(drop.to, squareOf(File::F, Rank::R3));
+    EXPECT_EQ(drop.promotion, PieceType::Knight);
+
+    Board board = Board::fromStartPos();
+    for (PieceType t : {PieceType::Pawn, PieceType::Knight, PieceType::Bishop,
+                        PieceType::Rook, PieceType::Queen})
+        EXPECT_EQ(board.pocketCount(Color::White, t), 0);
+    board.setPocketCount(Color::Black, PieceType::Rook, 2);
+    EXPECT_EQ(board.pocketCount(Color::Black, PieceType::Rook), 2);
+    EXPECT_EQ(board.pocketCount(Color::White, PieceType::Rook), 0);
 }
 
 } // namespace chess

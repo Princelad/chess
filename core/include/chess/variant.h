@@ -13,6 +13,7 @@ enum class Variant : int {
     KingOfTheHill,
     ThreeCheck,
     Antichess,
+    Crazyhouse,
 };
 
 constexpr std::string_view variantTag(Variant variant) noexcept
@@ -23,6 +24,7 @@ constexpr std::string_view variantTag(Variant variant) noexcept
         case Variant::KingOfTheHill: return "kingofthehill";
         case Variant::ThreeCheck:    return "threecheck";
         case Variant::Antichess:     return "antichess";
+        case Variant::Crazyhouse:    return "crazyhouse";
     }
     return "";
 }
@@ -33,7 +35,7 @@ inline std::optional<Variant> variantFromTag(std::string_view tag)
     // degrades to the standard game rather than guessing.
     for (Variant variant : {Variant::Standard, Variant::Chess960,
                             Variant::KingOfTheHill, Variant::ThreeCheck,
-                            Variant::Antichess}) {
+                            Variant::Antichess, Variant::Crazyhouse}) {
         if (variantTag(variant) == tag)
             return variant;
     }
@@ -61,6 +63,7 @@ constexpr std::string_view variantDisplayName(Variant variant) noexcept
         case Variant::KingOfTheHill: return "King of the Hill";
         case Variant::ThreeCheck:    return "Three-check";
         case Variant::Antichess:     return "Antichess";
+        case Variant::Crazyhouse:    return "Crazyhouse";
     }
     return "Standard";
 }

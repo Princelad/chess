@@ -74,6 +74,9 @@ struct State {
     Variant variant = Variant::Standard;
     // Three-check: checks each side has delivered (indexed by Color).
     std::array<int, 2> checksDelivered = {0, 0};
+    // Crazyhouse pockets, indexed [Color][PieceType 0..4 = pawn..queen].
+    // Never in FEN and never in the repetition key (Board::isRepetition).
+    std::array<std::array<int, 5>, 2> pockets = {};
 };
 
 struct Snapshot {
@@ -120,6 +123,23 @@ public:
     int checksDelivered(Color color) const
     {
         return m_state.checksDelivered[static_cast<int>(color)];
+    }
+
+    // Crazyhouse pockets (piece types pawn..queen only; kings never pocket).
+    const std::array<int, 5>& pocket(Color color) const
+    {
+        return m_state.pockets[static_cast<int>(color) & 1];
+    }
+    int pocketCount(Color color, PieceType type) const
+    {
+        const int i = static_cast<int>(type);
+        return (i >= 0 && i < 5) ? pocket(color)[static_cast<std::size_t>(i)] : 0;
+    }
+    void setPocketCount(Color color, PieceType type, int count)
+    {
+        const int i = static_cast<int>(type);
+        if (i >= 0 && i < 5)
+            m_state.pockets[static_cast<int>(color) & 1][static_cast<std::size_t>(i)] = count;
     }
 
     void setSideToMove(Color color) { m_state.sideToMove = color; }
