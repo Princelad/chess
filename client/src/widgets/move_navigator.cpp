@@ -78,7 +78,8 @@ void MoveNavigator::setGame(Board initialBoard, std::vector<chess::Move> moves,
 
 void MoveNavigator::appendMove(const chess::Move& m, const std::string& san)
 {
-    Color mover = finalBoard_.pieceAt(m.from).color;
+    Color mover = m.isDrop() ? finalBoard_.sideToMove()
+                             : finalBoard_.pieceAt(m.from).color;
     if (m.isEnPassant()) {
         recordCapture(captured_[static_cast<int>(mover)],
                       Piece::of(opposite(mover), PieceType::Pawn));
@@ -115,7 +116,8 @@ void MoveNavigator::rebuildFromMoves()
     captured_ = {};
     finalBoard_ = initialBoard_;
     for (const auto& m : moves_) {
-        Color mover = finalBoard_.pieceAt(m.from).color;
+        Color mover = m.isDrop() ? finalBoard_.sideToMove()
+                                 : finalBoard_.pieceAt(m.from).color;
         if (m.isEnPassant()) {
             recordCapture(captured_[static_cast<int>(mover)],
                           Piece::of(opposite(mover), PieceType::Pawn));
@@ -136,6 +138,7 @@ void MoveNavigator::replayTo(int ply)
 std::optional<std::pair<int, int>> MoveNavigator::lastMoveFrom() const
 {
     if (currentPly_ == 0) return std::nullopt;
+    if (moves_[currentPly_ - 1].isDrop()) return std::nullopt;
     return std::make_pair(
         static_cast<int>(chess::fileOf(moves_[currentPly_ - 1].from)),
         static_cast<int>(chess::rankOf(moves_[currentPly_ - 1].from)));

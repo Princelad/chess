@@ -18,6 +18,18 @@ static const char* pieceLetter(PieceType type)
     }
 }
 
+static const char* dropLetter(PieceType type)
+{
+    switch (type) {
+        case PieceType::Pawn:   return "P";
+        case PieceType::Knight: return "N";
+        case PieceType::Bishop: return "B";
+        case PieceType::Rook:   return "R";
+        case PieceType::Queen:  return "Q";
+        default: return "";
+    }
+}
+
 static const char* promoLetter(PieceType type)
 {
     switch (type) {
@@ -31,6 +43,17 @@ static const char* promoLetter(PieceType type)
 
 std::string toSan(const Board& board, const Move& m)
 {
+    if (m.isDrop()) {
+        std::string san = std::string(dropLetter(m.promotion)) + "@" + squareToString(m.to);
+        Board b = board;
+        b.makeMove(m);
+        if (inCheck(b, opposite(board.sideToMove()))) {
+            auto legal = generateLegalMoves(b);
+            san += legal.empty() ? '#' : '+';
+        }
+        return san;
+    }
+
     if (m.isCastle()) {
         const int destFile = m.to & 7;
         std::string san = (destFile == 6) ? "O-O" : "O-O-O";
@@ -72,6 +95,8 @@ std::string toSan(const Board& board, const Move& m)
         bool sameRankOther = false;
 
         for (const auto& lm : legal) {
+            // Drops carry no origin square; they never disambiguate a slide.
+            if (lm.isDrop()) continue;
             if (lm.to != m.to) continue;
             if (lm.from == m.from) continue;
             const Piece p = board.pieceAt(lm.from);
@@ -135,6 +160,26 @@ std::optional<Move> fromSan(const Board& board, const std::string& san)
     while (!s.empty() && (s.back() == '+' || s.back() == '#'
                           || s.back() == '!' || s.back() == '?')) {
         s.pop_back();
+    }
+
+    // Crazyhouse drop: "<piece>@<square>", e.g. "N@f3" / "P@e4".
+    if (s.size() == 4 && s[1] == '@') {
+        PieceType dropType = PieceType::None;
+        switch (s[0]) {
+            case 'P': dropType = PieceType::Pawn;   break;
+            case 'N': dropType = PieceType::Knight; break;
+            case 'B': dropType = PieceType::Bishop; break;
+            case 'R': dropType = PieceType::Rook;   break;
+            case 'Q': dropType = PieceType::Queen;  break;
+            default: return std::nullopt;
+        }
+        const int f = s[2] - 'a';
+        const int r = s[3] - '1';
+        if (f < 0 || f > 7 || r < 0 || r > 7) return std::nullopt;
+        const Square dropTo = squareOf(f, r);
+        for (const auto& m : generateLegalMoves(board))
+            if (m.isDrop() && m.promotion == dropType && m.to == dropTo) return m;
+        return std::nullopt;
     }
 
     // Parse promotion
@@ -232,7 +277,8 @@ std::optional<Move> fromSan(const Board& board, const std::string& san)
     for (const auto& m : legal) {
         // Castle moves are named O-O/O-O-O only; a plain token such as "Kg1"
         // refers to a king walk, never to the castling jump landing there.
-        if (m.isCastle()) continue;
+        // Drops have their own "N@f3" spelling (parsed above).
+        if (m.isCastle() || m.isDrop()) continue;
 
         // Destination
         if (m.to != dest) continue;

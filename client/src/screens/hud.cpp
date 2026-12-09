@@ -177,8 +177,10 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         black.remainingMs = clocksOn_
             ? std::optional<double>(shownRemainingMs(Color::Black))
             : std::nullopt;
-        black.captured = &navigator_.capturedBy(Color::Black).pieces;
-        black.materialDiff = navigator_.materialAdvantage(Color::Black);
+        if (!pocketMode_) {
+            black.captured = &navigator_.capturedBy(Color::Black).pieces;
+            black.materialDiff = navigator_.materialAdvantage(Color::Black);
+        }
         black.myTurn = live && !whiteToMove;
         opponentCard_.draw(window, font, app_, black);
 
@@ -191,8 +193,10 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         white.remainingMs = clocksOn_
             ? std::optional<double>(shownRemainingMs(Color::White))
             : std::nullopt;
-        white.captured = &navigator_.capturedBy(Color::White).pieces;
-        white.materialDiff = navigator_.materialAdvantage(Color::White);
+        if (!pocketMode_) {
+            white.captured = &navigator_.capturedBy(Color::White).pieces;
+            white.materialDiff = navigator_.materialAdvantage(Color::White);
+        }
         white.myTurn = live && whiteToMove;
         white.watcherCount = watcherCount_;
         localCard_.draw(window, font, app_, white);
@@ -206,8 +210,10 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         opponent.remainingMs = clocksOn_
             ? std::optional<double>(shownRemainingMs(opposite(myColor_)))
             : std::nullopt;
-        opponent.captured = &navigator_.capturedBy(opposite(myColor_)).pieces;
-        opponent.materialDiff = navigator_.materialAdvantage(opposite(myColor_));
+        if (!pocketMode_) {
+            opponent.captured = &navigator_.capturedBy(opposite(myColor_)).pieces;
+            opponent.materialDiff = navigator_.materialAdvantage(opposite(myColor_));
+        }
         opponent.thinking = opponentThinking_ && !gameOver_;
         opponent.connection = opponentConnection_;
         opponentCard_.draw(window, font, app_, opponent);
@@ -223,8 +229,10 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         local.remainingMs = clocksOn_
             ? std::optional<double>(shownRemainingMs(myColor_))
             : std::nullopt;
-        local.captured = &navigator_.capturedBy(myColor_).pieces;
-        local.materialDiff = navigator_.materialAdvantage(myColor_);
+        if (!pocketMode_) {
+            local.captured = &navigator_.capturedBy(myColor_).pieces;
+            local.materialDiff = navigator_.materialAdvantage(myColor_);
+        }
         local.myTurn = myTurn_ && !gameOver_;
         local.premovePending = premovePending_;
         localCard_.draw(window, font, app_, local);

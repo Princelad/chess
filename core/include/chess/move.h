@@ -14,6 +14,7 @@ enum MoveFlag : int {
     Castle     = 1 << 2,
     EnPassant  = 1 << 3,
     Promotion  = 1 << 4,
+    Drop       = 1 << 5,
 };
 
 struct Move {
@@ -26,12 +27,14 @@ struct Move {
     constexpr Move(Square from_, Square to_, int flags_ = Quiet) noexcept
         : from(from_), to(to_), flags(flags_) {}
 
-    constexpr bool isNone() const noexcept { return from == SquareNone; }
+    constexpr bool isNone() const noexcept { return from == SquareNone && !isDrop(); }
     constexpr bool isCapture() const noexcept { return (flags & Capture) != 0; }
     constexpr bool isDoublePush() const noexcept { return (flags & DoublePush) != 0; }
     constexpr bool isCastle() const noexcept { return (flags & Castle) != 0; }
     constexpr bool isEnPassant() const noexcept { return (flags & EnPassant) != 0; }
     constexpr bool isPromotion() const noexcept { return (flags & Promotion) != 0; }
+    // Crazyhouse drop: no origin square, `promotion` names the dropped piece.
+    constexpr bool isDrop() const noexcept { return (flags & Drop) != 0; }
 
     constexpr bool operator==(const Move& other) const noexcept
     {
@@ -62,8 +65,20 @@ constexpr Move promotionMove(Square from, Square to, PieceType piece,
     return m;
 }
 
+constexpr Move dropMove(Square to, PieceType piece) noexcept
+{
+    Move m{SquareNone, to, Drop};
+    m.promotion = piece;
+    return m;
+}
+
 inline std::string toUci(const Move& m)
 {
+    if (m.isDrop()) {
+        const int t = static_cast<int>(m.promotion);
+        const std::string letter = (t >= 0 && t < 5) ? std::string(1, "PNBRQK"[t]) : "?";
+        return letter + "@" + squareToString(m.to);
+    }
     std::string result = squareToString(m.from) + squareToString(m.to);
     if (m.isPromotion()) {
         switch (m.promotion) {

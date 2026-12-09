@@ -68,6 +68,9 @@ public:
     void setOpponentConnection(int state) { opponentConnection_ = state; }
     void setOpponentThinking(bool thinking) { opponentThinking_ = thinking; }
     void setPremoveVisible(bool visible) { premovePending_ = visible; }
+    // Crazyhouse (20.3): captured pieces live in the pockets, so the card's
+    // captured row and material diff would duplicate (and mis-count) them.
+    void setPocketMode(bool on) { pocketMode_ = on; }
     void handleScroll(float delta) { navigator_.handleScroll(delta); }
     void update(float dtSec);
     void draw(sf::RenderWindow& window, const sf::Font& font);
@@ -103,6 +106,7 @@ private:
     int opponentConnection_ = 0; // Link icon: 0 none / 1 connected / 2 away
     bool opponentThinking_ = false;
     bool premovePending_ = false;
+    bool pocketMode_ = false;
 
     // 15.2: the player card widget renders both seats (spectator mode
     // speaks in seat names; local mode wraps opponent/local).

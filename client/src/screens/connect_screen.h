@@ -65,8 +65,8 @@ private:
     // Time-control presets before pairing (11.1); first entry = unlimited.
     static constexpr int TimeControlCount = 7;
     // Game variant presets before pairing (12.1, 20): standard first, then
-    // every shipped rules variant (Crazyhouse waits for ship B).
-    static constexpr int VariantCount = 5;
+    // every shipped rules variant.
+    static constexpr int VariantCount = 6;
 
     void tryConnectOrRetry();
     void startBrowse(BrowseTarget target);

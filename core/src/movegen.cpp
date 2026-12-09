@@ -259,6 +259,25 @@ void genCastling(Square from, Color color, const Board& board, MoveFilter filter
     }
 }
 
+// Crazyhouse drops: place a pocket piece on any empty square. Pawns never
+// drop on the first/eighth rank; drops are never captures.
+void genDrops(Color color, const Board& board, MoveFilter filter,
+              std::vector<Move>& moves)
+{
+    if (filter == MoveFilter::CapturesOnly) return;
+    for (int t = 0; t < 5; ++t) {
+        if (board.pocketCount(color, static_cast<PieceType>(t)) <= 0) continue;
+        for (int sq = 0; sq < BoardSize; ++sq) {
+            if (offBoard(sq) || !board.isEmpty(sq)) continue;
+            if (t == 0) {
+                const int rank = (sq >> 4) & 7;
+                if (rank == 0 || rank == 7) continue;
+            }
+            moves.push_back(dropMove(sq, static_cast<PieceType>(t)));
+        }
+    }
+}
+
 } // namespace
 
 bool isAttacked(const Board& board, Square sq, Color byColor)
@@ -371,6 +390,9 @@ std::vector<Move> generateMoves(const Board& board, MoveFilter filter)
         }
     }
 
+    if (board.variant() == Variant::Crazyhouse)
+        genDrops(side, board, filter, moves);
+
     return moves;
 }
 
@@ -460,6 +482,18 @@ GameState evaluateGameState(const Board& board)
 
     const auto legal = generateLegalMoves(board);
 
+    // Crazyhouse: pocket pieces are droppable material, so a bare board is
+    // not a dead draw while either side still holds one.
+    const bool pocketMaterial =
+        board.variant() == Variant::Crazyhouse
+        && ([&board] {
+               for (Color c : { Color::White, Color::Black })
+                   for (int t = 0; t < 5; ++t)
+                       if (board.pocketCount(c, static_cast<PieceType>(t)) > 0)
+                           return true;
+               return false;
+           })();
+
     // Audit 6.2: FIDE 9.6.2 is explicit — "If the last move resulted in
     // checkmate, that shall take precedence." A quiet mating move can
     // land on halfmove clock 100 and still wins. Every other precedence
@@ -470,7 +504,7 @@ GameState evaluateGameState(const Board& board)
 
     if (threefoldRepetition(board)) return GameState::Draw;
     if (fiftyMoveRule(board)) return GameState::Draw;
-    if (insufficientMaterial(board)) return GameState::Draw;
+    if (insufficientMaterial(board) && !pocketMaterial) return GameState::Draw;
 
     if (legal.empty()) return GameState::Stalemate;
     return GameState::Ongoing;

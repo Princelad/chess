@@ -37,7 +37,8 @@ TEST(VariantTagTest, TagsRoundTrip)
     EXPECT_EQ(variantTag(Variant::Standard), "");
     EXPECT_EQ(variantFromTag(""), Variant::Standard);
     for (Variant v : {Variant::Chess960, Variant::KingOfTheHill,
-                      Variant::ThreeCheck, Variant::Antichess}) {
+                      Variant::ThreeCheck, Variant::Antichess,
+                      Variant::Crazyhouse}) {
         auto parsed = variantFromTag(variantTag(v));
         ASSERT_TRUE(parsed.has_value());
         EXPECT_EQ(*parsed, v);
@@ -49,8 +50,6 @@ TEST(VariantTagTest, UnknownTagIsRejected)
     EXPECT_FALSE(variantFromTag("kingofthehillx").has_value());
     EXPECT_FALSE(variantFromTag("Chess960").has_value());
     EXPECT_FALSE(variantFromTag("standard").has_value());
-    // Crazyhouse is not implemented yet (ship B) — its tag is unknown here.
-    EXPECT_FALSE(variantFromTag("crazyhouse").has_value());
 }
 
 TEST(VariantTagTest, OnlyStandardAndChess960AreRated)
@@ -60,6 +59,7 @@ TEST(VariantTagTest, OnlyStandardAndChess960AreRated)
     EXPECT_FALSE(variantIsRated(Variant::KingOfTheHill));
     EXPECT_FALSE(variantIsRated(Variant::ThreeCheck));
     EXPECT_FALSE(variantIsRated(Variant::Antichess));
+    EXPECT_FALSE(variantIsRated(Variant::Crazyhouse));
 }
 
 TEST(VariantTagTest, DisplayNamesAndEngineSupport)
@@ -69,6 +69,7 @@ TEST(VariantTagTest, DisplayNamesAndEngineSupport)
     EXPECT_TRUE(variantEnginePlayable(Variant::Standard));
     EXPECT_TRUE(variantEnginePlayable(Variant::Chess960));
     EXPECT_FALSE(variantEnginePlayable(Variant::Antichess));
+    EXPECT_FALSE(variantEnginePlayable(Variant::Crazyhouse));
 }
 
 // ── King of the Hill ────────────────────────────────────────────────────────
@@ -201,4 +202,66 @@ TEST(AntichessTest, InsufficientMaterialIsNotADraw)
     Board board = variantBoard("7k/8/8/8/8/8/8/K7 w - - 0 1",
                                Variant::Antichess);
     EXPECT_NE(evaluateGameState(board), GameState::Draw);
+}
+
+TEST(VariantTagTest, CrazyhouseTagRoundTrips)
+{
+    EXPECT_EQ(variantTag(Variant::Crazyhouse), "crazyhouse");
+    auto back = variantFromTag("crazyhouse");
+    ASSERT_TRUE(back.has_value());
+    EXPECT_EQ(*back, Variant::Crazyhouse);
+    EXPECT_EQ(variantDisplayName(Variant::Crazyhouse), "Crazyhouse");
+}
+
+TEST(VariantTagTest, CrazyhouseIsUnratedAndEngineBlind)
+{
+    EXPECT_FALSE(variantIsRated(Variant::Crazyhouse));
+    EXPECT_FALSE(variantEnginePlayable(Variant::Crazyhouse));
+}
+
+// ── Crazyhouse (20.3) ───────────────────────────────────────────────────────
+
+TEST(CrazyhouseTest, DropsUseEveryEmptySquareAndSkipPawnRanks)
+{
+    Board board = variantBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+                               Variant::Crazyhouse);
+    board.setPocketCount(Color::White, PieceType::Knight, 1);
+    board.setPocketCount(Color::White, PieceType::Pawn, 1);
+
+    int knightDrops = 0, pawnDrops = 0;
+    for (const auto& m : generateLegalMoves(board)) {
+        if (!m.isDrop()) continue;
+        if (m.promotion == PieceType::Knight) ++knightDrops;
+        if (m.promotion == PieceType::Pawn) {
+            ++pawnDrops;
+            EXPECT_NE((m.to >> 4) & 7, 0);
+            EXPECT_NE((m.to >> 4) & 7, 7);
+        }
+        EXPECT_TRUE(board.isEmpty(m.to));
+    }
+    EXPECT_EQ(knightDrops, 62);  // every empty square (64 minus the two kings)
+    EXPECT_EQ(pawnDrops, 48);    // 6 allowed ranks x 8 files
+}
+
+TEST(CrazyhouseTest, DropMustBlockACheckToBeLegal)
+{
+    Board board = variantBoard("k3r3/8/8/8/8/8/8/4K3 w - - 0 1",
+                               Variant::Crazyhouse);
+    board.setPocketCount(Color::White, PieceType::Rook, 1);
+
+    int totalDrops = 0;
+    for (const auto& m : generateLegalMoves(board)) {
+        if (!m.isDrop()) continue;
+        ++totalDrops;
+        EXPECT_EQ(m.to & 7, 4);  // e-file only: e2..e7 block the check
+    }
+    EXPECT_EQ(totalDrops, 6);
+}
+TEST(CrazyhouseTest, PocketPiecesKeepTheGameAliveOnABareBoard)
+{
+    Board board = variantBoard("4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+                               Variant::Crazyhouse);
+    EXPECT_EQ(evaluateGameState(board), GameState::Draw);  // nothing to drop
+    board.setPocketCount(Color::White, PieceType::Rook, 1);
+    EXPECT_EQ(evaluateGameState(board), GameState::Ongoing);
 }

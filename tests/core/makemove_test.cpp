@@ -603,4 +603,48 @@ TEST(MakeMove, UndoRestoresSnapshotCount)
     EXPECT_EQ(board.snapshotCount(), 0u);
 }
 
+// --- Crazyhouse pockets (20.3) ---
+
+TEST(MakeMove, PocketsTakeCapturedPieces)
+{
+    auto board = fromFen("4k3/8/8/8/8/8/3b4/4K3 w - - 0 1");
+    ASSERT_TRUE(board.has_value());
+    board->setVariant(Variant::Crazyhouse);
+    // White king e1 takes the black bishop on d2.
+    board->makeMove(captureMove(squareOf(File::E, Rank::R1),
+                                squareOf(File::D, Rank::R2)));
+    EXPECT_EQ(board->pocketCount(Color::White, PieceType::Bishop), 1);
+    EXPECT_EQ(board->pocketCount(Color::Black, PieceType::Bishop), 0);
+}
+
+TEST(MakeMove, EnPassantCaptureFillsThePocket)
+{
+    auto board = fromFen("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+    ASSERT_TRUE(board.has_value());
+    board->setVariant(Variant::Crazyhouse);
+    board->makeMove(enPassantMove(squareOf(File::E, Rank::R5),
+                                  squareOf(File::D, Rank::R6)));
+    EXPECT_EQ(board->pocketCount(Color::White, PieceType::Pawn), 1);
+    EXPECT_TRUE(board->isEmpty(squareOf(File::D, Rank::R5)));
+}
+
+TEST(MakeMove, DropPlacesFromPocketAndUndoRestores)
+{
+    auto board = fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+    ASSERT_TRUE(board.has_value());
+    board->setVariant(Variant::Crazyhouse);
+    board->setPocketCount(Color::White, PieceType::Knight, 1);
+
+    const Move drop = dropMove(squareOf(File::F, Rank::R3), PieceType::Knight);
+    board->makeMove(drop);
+    EXPECT_EQ(board->pieceAt(squareOf(File::F, Rank::R3)),
+              Piece::of(Color::White, PieceType::Knight));
+    EXPECT_EQ(board->pocketCount(Color::White, PieceType::Knight), 0);
+    EXPECT_EQ(board->sideToMove(), Color::Black);
+
+    board->undoMove(drop);
+    EXPECT_EQ(board->pocketCount(Color::White, PieceType::Knight), 1);
+    EXPECT_TRUE(board->isEmpty(squareOf(File::F, Rank::R3)));
+}
+
 } // namespace chess

@@ -554,4 +554,20 @@ TEST(WidgetPromoStack, BottomAnchoredStackGrowsUpward)
 }
 
 } // namespace
+
+TEST(PocketStrip, SlotsSitInsideTheBandWithoutOverlap)
+{
+    const sf::FloatRect band({ 420.f, 100.f }, { 200.f, 44.f });
+    sf::FloatRect prev{};
+    for (int i = 0; i < kPocketKinds; ++i) {
+        const sf::FloatRect slot = pocketSlot(band, i);
+        EXPECT_GE(slot.position.x, band.position.x);
+        EXPECT_LE(slot.position.x + slot.size.x, band.position.x + band.size.x);
+        EXPECT_GE(slot.position.y, band.position.y);
+        EXPECT_LE(slot.position.y + slot.size.y, band.position.y + band.size.y);
+        if (i > 0) EXPECT_GE(slot.position.x, prev.position.x + prev.size.x);
+        prev = slot;
+    }
+}
+
 } // namespace chess::client

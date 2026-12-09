@@ -108,6 +108,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     // at pairing; empty = standard start, junk = fall back (never crash).
     hud_.setGame(startBoard(), {}, {});
     hud_.setInfo(opponentName_, myColor_, myTurn_, gameOver_);
+    hud_.setPocketMode(variant_ == chess::Variant::Crazyhouse);
     refreshRatingsHud();
 
     // Prime the clocks from the agreed time control (11.1): the server
@@ -312,6 +313,7 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     anim_.cancel();
     hl_.selectedSquare.reset();
     hl_.legalMoveTargets.clear();
+    selectedPocket_.reset();
     dragFrom_.reset();
     rightPress_.reset();
     promo_.reset();
@@ -408,9 +410,113 @@ void GameScreen::selectPiece(int file, int rank)
     }
 }
 
+void GameScreen::selectPocket(chess::PieceType type)
+{
+    hl_.selectedSquare.reset();
+    hl_.legalMoveTargets.clear();
+    selectedPocket_ = type;
+    const Board& live = hud_.navigator().finalBoard();
+    for (const auto& m : chess::generateLegalMoves(live)) {
+        if (m.isDrop() && m.promotion == type)
+            hl_.legalMoveTargets.push_back({
+                static_cast<int>(chess::fileOf(m.to)),
+                static_cast<int>(chess::rankOf(m.to)) });
+    }
+}
+
+std::optional<chess::PieceType> GameScreen::pocketAt(sf::Vector2f local)
+{
+    if (spectator_) return std::nullopt;
+    const Board& shown = hud_.navigator().board();
+    for (int i = 0; i < kPocketKinds; ++i) {
+        if (!pocketSlot(panelLayout_.localCard, i).contains(local)) continue;
+        const auto type = static_cast<chess::PieceType>(i);
+        if (shown.pocketCount(myColor_, type) <= 0) return std::nullopt;
+        return type;
+    }
+    return std::nullopt;
+}
+
+void GameScreen::drawPockets(sf::RenderWindow& window)
+{
+    if (variant_ != chess::Variant::Crazyhouse) return;
+    const Board& shown = hud_.navigator().board();
+    auto& font = app_.font();
+
+    const std::array<std::pair<Color, const sf::FloatRect*>, 2> seats = {{
+        { chess::opposite(myColor_), &panelLayout_.opponentCard },
+        { myColor_, &panelLayout_.localCard },
+    } };
+    for (const auto& seat : seats) {
+        // The strip sits on the card's captured row; a card-coloured plate
+        // behind it keeps captured glyphs from bleeding in from the left.
+        bool any = false;
+        for (int i = 0; i < kPocketKinds && !any; ++i)
+            any = shown.pocketCount(seat.first,
+                    static_cast<chess::PieceType>(i)) > 0;
+        if (any) {
+            const sf::FloatRect first = pocketSlot(*seat.second, 0);
+            const sf::FloatRect last = pocketSlot(*seat.second, kPocketKinds - 1);
+            sf::RectangleShape plate({ last.position.x + last.size.x
+                                           - first.position.x + 4.f,
+                                       first.size.y + 2.f });
+            plate.setPosition({ first.position.x - 2.f, first.position.y - 1.f });
+            plate.setFillColor(ui::pal::bgCard);
+            window.draw(plate);
+        }
+        for (int i = 0; i < kPocketKinds; ++i) {
+            const auto type = static_cast<chess::PieceType>(i);
+            const int count = shown.pocketCount(seat.first, type);
+            if (count <= 0) continue;
+            const sf::FloatRect slot = pocketSlot(*seat.second, i);
+            if (seat.first == myColor_ && selectedPocket_
+                && *selectedPocket_ == type) {
+                sf::RectangleShape tint(slot.size);
+                tint.setPosition(slot.position);
+                tint.setFillColor(ui::pal::selectionBlue);
+                window.draw(tint);
+            }
+            const sf::Texture& tex = app_.pieceTexture(seat.first, type);
+            const auto texSize = tex.getSize();
+            if (texSize.x > 0 && texSize.y > 0) {
+                sf::Sprite sprite(tex);
+                const float scale = slot.size.x / static_cast<float>(texSize.x);
+                sprite.setScale({ scale, scale });
+                sprite.setPosition(slot.position);
+                window.draw(sprite);
+            }
+            if (count > 1) {
+                sf::Text label(font, std::to_string(count), 11);
+                label.setFillColor(ui::pal::textBright);
+                label.setPosition({ slot.position.x + slot.size.x - 8.f,
+                                    slot.position.y + slot.size.y - 13.f });
+                window.draw(label);
+            }
+        }
+    }
+}
+
 void GameScreen::trySendMove(int targetFile, int targetRank)
 {
     if (gameOver_) return;
+    // Crazyhouse drop: the selected pocket piece lands on an empty square.
+    if (selectedPocket_) {
+        if (!myTurn_) {
+            hud_.setStatus("Pockets wait for your turn", 2.f);
+            return;
+        }
+        const Board& live = hud_.navigator().finalBoard();
+        const Square to = squareOf(targetFile, targetRank);
+        for (const auto& m : chess::generateLegalMoves(live)) {
+            if (m.isDrop() && m.promotion == *selectedPocket_ && m.to == to) {
+                commitMove(m);
+                return;
+            }
+        }
+        hud_.setStatus("Illegal drop", 2.f);
+        deselect();
+        return;
+    }
     // Not our turn yet: the move is queued as a premove and auto-sends the
     // moment the echoed response makes it legal (11.4).
     if (!myTurn_) {
@@ -479,6 +585,7 @@ void GameScreen::deselect()
 {
     hl_.selectedSquare.reset();
     hl_.legalMoveTargets.clear();
+    selectedPocket_.reset();
 }
 
 // Queues the opponent-waiting move (11.4). The latest attempt replaces any
@@ -580,6 +687,7 @@ void GameScreen::clearBoardInput()
     drag_.cancel();
     dragFrom_.reset();
     rightPress_.reset();
+    selectedPocket_.reset();
 }
 
 bool GameScreen::ownPieceAt(int file, int rank)
@@ -890,6 +998,25 @@ void GameScreen::handleEvent(const sf::Event& event)
             annotations_.clear();
             if (gameOver_) return;
 
+            // Crazyhouse (20.3): a click on the own pocket strip picks (or
+            // unpicks) that piece; the drop square is the next board click.
+            if (auto type = pocketAt(local)) {
+                if (!hud_.navigator().atEnd()) {
+                    hud_.navigator().goEnd();
+                    deselect();
+                    return;
+                }
+                if (!myTurn_) {
+                    hud_.setStatus("Pockets wait for your turn", 2.f);
+                    return;
+                }
+                if (selectedPocket_ && *selectedPocket_ == *type)
+                    deselect();
+                else
+                    selectPocket(*type);
+                return;
+            }
+
             if (!hud_.navigator().atEnd()) {
                 hud_.navigator().goEnd();
                 deselect();
@@ -921,7 +1048,12 @@ void GameScreen::handleEvent(const sf::Event& event)
             auto square = boardView_.pixelToSquare(local);
             cursor_ = local;
 
-            if (dragFrom_) {
+            if (dragFrom_ && selectedPocket_) {
+                if (square)
+                    trySendMove(square->first, square->second);
+                else
+                    deselect();
+            } else if (dragFrom_) {
                 if (wasDragging) {
                     if (square && *square != *dragFrom_
                         && ownPieceAt(dragFrom_->first, dragFrom_->second)) {
@@ -1009,6 +1141,7 @@ void GameScreen::update(float dtSec)
                                 move->remainingMs);
                 hl_.selectedSquare.reset();
                 hl_.legalMoveTargets.clear();
+                selectedPocket_.reset();
                 if (spectator_) {
                     // The watcher count hops with the move relay (12.4).
                     if (move->spectators != spectatorCount_) {
@@ -1334,6 +1467,7 @@ void GameScreen::applyTakeback(const std::vector<std::string>& sans)
     anim_.cancel();
     hl_.selectedSquare.reset();
     hl_.legalMoveTargets.clear();
+    selectedPocket_.reset();
     dragFrom_.reset();
     rightPress_.reset();
     promo_.reset();
@@ -1626,6 +1760,7 @@ void GameScreen::draw(sf::RenderWindow& window)
     }
 
     hud_.draw(window, font);
+    drawPockets(window);
     drawButtons(window);
     drawChat(window);
 
