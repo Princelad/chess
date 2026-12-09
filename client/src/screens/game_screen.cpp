@@ -108,6 +108,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     // at pairing; empty = standard start, junk = fall back (never crash).
     hud_.setGame(startBoard(), {}, {});
     hud_.setInfo(opponentName_, myColor_, myTurn_, gameOver_);
+    hud_.setPocketMode(variant_ == chess::Variant::Crazyhouse);
     refreshRatingsHud();
 
     // Prime the clocks from the agreed time control (11.1): the server
