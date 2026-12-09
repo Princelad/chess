@@ -379,7 +379,10 @@ static void sendResumeState(Client& rejoiner, const Match& match,
     msg.opponent = other.name;
     msg.rating = other.rating;
     msg.deviation = other.deviation;
-    msg.rated = mine.playerId.has_value() && other.playerId.has_value();
+    // 20.5/20.3: rule-changing variants (and unrated events) must not
+    // reappear as rated after a resume.
+    msg.rated = mine.playerId.has_value() && other.playerId.has_value()
+        && chess::variantIsRated(match.variant());
     msg.timeControl = match.timeControl();
     msg.fen = match.currentFen();
     msg.sans = match.sanHistory();

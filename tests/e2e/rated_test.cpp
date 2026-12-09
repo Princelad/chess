@@ -336,6 +336,49 @@ TEST_F(RatedE2eTest, VariantGameStaysUnratedAndArchivesItsTag)
     EXPECT_FALSE(record->rated);
 }
 
+TEST_F(RatedE2eTest, CrazyhousePairsUnratedAndRelaysADrop)
+{
+    // 20.3: the fifth variant end to end - a capture pockets the pawn
+    // server-side and the drop arrives back as "P@e4".
+    auto white = connectClient();
+    auto black = connectClient();
+    sendMsg(white, chess::net::LoginMsg{"Cora", "pw"});
+    sendMsg(black, chess::net::LoginMsg{"Dex", "pw"});
+    ASSERT_TRUE(await<chess::net::ProfileMsg>(white).has_value());
+    ASSERT_TRUE(await<chess::net::ProfileMsg>(black).has_value());
+
+    sendMsg(white, chess::net::JoinMsg{"Cora", "", "crazyhouse"});
+    sendMsg(black, chess::net::JoinMsg{"Dex", "", "crazyhouse"});
+    auto wWelcome = await<chess::net::WelcomeMsg>(white);
+    auto bWelcome = await<chess::net::WelcomeMsg>(black);
+    ASSERT_TRUE(wWelcome.has_value());
+    ASSERT_TRUE(bWelcome.has_value());
+    EXPECT_EQ(wWelcome->variant, "crazyhouse");
+    EXPECT_FALSE(wWelcome->rated);
+
+    ASSERT_TRUE(playMove(white, "e4"));
+    ASSERT_TRUE(playMove(black, "d5"));
+    ASSERT_TRUE(playMove(white, "exd5"));  // pawn captured into White's pocket
+    ASSERT_TRUE(playMove(black, "Nf6"));
+    ASSERT_TRUE(playMove(white, "P@e4"));  // ... and dropped straight back
+
+    sendMsg(black, chess::net::ResignMsg{});
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(white).has_value());
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(black).has_value());
+
+    sendMsg(white, chess::net::ArchiveRequestMsg{10, false});
+    auto list = await<chess::net::ArchiveListMsg>(white);
+    ASSERT_TRUE(list.has_value());
+    ASSERT_EQ(list->games.size(), 1u);
+    EXPECT_FALSE(list->games[0].rated);
+    sendMsg(white, chess::net::ArchiveGetMsg{list->games[0].id});
+    auto record = await<chess::net::ArchiveGameMsg>(white);
+    ASSERT_TRUE(record.has_value());
+    EXPECT_EQ(record->variant, "crazyhouse");
+    EXPECT_NE(record->sanMoves.find("exd5"), std::string::npos);
+    EXPECT_NE(record->sanMoves.find("P@e4"), std::string::npos);
+}
+
 TEST_F(RatedE2eTest, ArchivePersistsAndServesCompletedGames)
 {
     auto white = connectClient();
