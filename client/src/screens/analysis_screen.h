@@ -16,8 +16,11 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include <chess/net/messages.h>
 
 namespace chess::client {
 
@@ -49,7 +52,18 @@ private:
     void drawBestMoveArrows(sf::RenderWindow& window) const;
     void drawEvalText(sf::RenderWindow& window);
     void drawEvalGraph(sf::RenderWindow& window);
+    void drawExplorer(sf::RenderWindow& window);
     void layoutPanel();
+
+    // 21.1 opening explorer: request stats for the shown position, apply a
+    // clicked archive move onto a scratch line, and drop the scratch line
+    // when the navigator moves again.
+    void refreshExplorer();
+    bool applyExplorerReply(const net::ExplorerReplyMsg& msg);
+    int explorerRowAt(float y) const;
+    void exploreMove(const std::string& san);
+    void clearExploreLine();
+    const Board& shownBoard() const;
 
     // 16.4 annotation editing + persistence (client-local config).
     void loadNotes();
@@ -98,6 +112,19 @@ private:
     std::string notesHash_;
     std::vector<BoardAnnotations> notes_;
     DragTracker rightDrag_{12.f};
+
+    // 21.1 opening explorer. `explorerReplyFen_`/`explorerRequestFen_` key
+    // the rows and the in-flight request so a late reply for a position the
+    // user already left is dropped; `exploreBoard_` is a click-built scratch
+    // line shown instead of the navigator's position until any nav step.
+    Checkbox explorerToggle_;
+    std::vector<net::ExplorerRowMsg> explorerRows_;
+    std::string explorerReplyFen_;
+    std::string explorerRequestFen_;
+    std::string explorerNote_;
+    bool explorerWaiting_ = false;
+    std::optional<Board> exploreBoard_;
+    int exploreBasePly_ = 0;
 };
 
 } // namespace chess::client

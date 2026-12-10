@@ -5,6 +5,7 @@
 
 #include <chess/net/messages.h>
 
+#include <functional>
 #include <optional>
 #include <utility>
 
@@ -22,10 +23,13 @@ namespace chess::client {
 // Consumes only what acts on this handover: WelcomeMsg (the pairing —
 // when this returns true the caller must switch into the fresh GameScreen
 // and return immediately, nothing of `this` after) and ProfileMsg (the
-// app-owned profile refresh). Everything else — notably a buffered
+// app-owned profile refresh). `extra` lets a caller claim further message
+// types it owns (the analysis screen's explorer replies); it returns true
+// when it consumed the message. Everything else — notably a buffered
 // ServerRematchRequestMsg — is UNREAD back onto the inbox front, so
 // GameOverScreen still sees it with exact ordering when the user returns.
-inline bool pumpPairing(App& app)
+inline bool pumpPairing(App& app,
+    const std::function<bool(const chess::net::ServerMessage&)>& extra = {})
 {
     app.connection().poll();
 
@@ -47,6 +51,8 @@ inline bool pumpPairing(App& app)
             app.setProfile(*profile);
             continue;
         }
+        if (extra && extra(msg))
+            continue;
         // Not ours: give it back for the conversation's owner.
         app.connection().unreadMessage(std::move(msg));
         return false;

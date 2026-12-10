@@ -2325,6 +2325,71 @@ TEST(ProtocolRoundTrip, ServerGameOverVariantReasons)
     }
 }
 
+TEST(ProtocolRoundTrip, ClientExplorerRequest)
+{
+    ClientMessage msg = ExplorerRequestMsg{"8/8/8/8/8/8/8/8 w - - 0 1", 12};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ExplorerRequestMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->fen, "8/8/8/8/8/8/8/8 w - - 0 1");
+    EXPECT_EQ(m->limit, 12);
+}
+
+TEST(ProtocolRoundTrip, ServerExplorerReply)
+{
+    ExplorerReplyMsg reply;
+    reply.fen = "8/8/8/8/8/8/8/8 w - -";
+    reply.rows.push_back(ExplorerRowMsg{"e4", 12, 5, 4, 3, 1720.5});
+    ServerMessage msg = reply;
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ExplorerReplyMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->fen, reply.fen);
+    ASSERT_EQ(m->rows.size(), 1u);
+    EXPECT_EQ(m->rows[0].san, "e4");
+    EXPECT_EQ(m->rows[0].games, 12);
+    EXPECT_EQ(m->rows[0].whiteWins, 5);
+    EXPECT_EQ(m->rows[0].draws, 4);
+    EXPECT_EQ(m->rows[0].blackWins, 3);
+    EXPECT_DOUBLE_EQ(m->rows[0].avgRating, 1720.5);
+}
+
+TEST(ProtocolGarbage, ServerExplorerReplyTooManyRowsFails)
+{
+    // Tag 32 is ExplorerReply; the row count is refused before allocation.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(32)
+      << std::string("8/8/8/8/8/8/8/8 w - -")
+      << static_cast<int32_t>(MaxExplorerRows + 1);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ServerExplorerReplyNegativeCountFails)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(32)
+      << std::string("8/8/8/8/8/8/8/8 w - -")
+      << static_cast<int32_t>(1)
+      << std::string("e4") << static_cast<int32_t>(-1)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << 1500.0;
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, ClientExplorerRequestOversizedFenFails)
+{
+    // Tag 39 is ExplorerRequest.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(39)
+      << std::string(MaxExplorerFenLength + 1, 'x')
+      << static_cast<int32_t>(10);
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
 } // namespace
 } // namespace net
 } // namespace chess

@@ -2,6 +2,7 @@
 
 #include "analysis_notes.h"
 #include "connection_pump.h"
+#include "explorer_format.h"
 #include "move_quality.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
@@ -98,6 +99,18 @@ AnalysisScreen::AnalysisScreen(App& app,
         app_.config().save();
     });
 
+    // 21.1 explorer toggle: swaps the move list for archive statistics of
+    // the shown position (server answers only when a live connection has an
+    // archive, so an offline replay simply finds nothing).
+    explorerToggle_.setLabel("Explorer");
+    explorerToggle_.setChecked(app.config().getBool("analysis.explorer", false));
+    explorerToggle_.setOnToggle([this](bool on) {
+        app_.config().set("analysis.explorer", on ? "true" : "false");
+        app_.config().save();
+        if (!on)
+            clearExploreLine();
+    });
+
     loadNotes();
     layoutPanel();
 
@@ -147,9 +160,14 @@ void AnalysisScreen::layoutPanel()
     evalTextLabel_.setPosition({panelLayout_.panelX, panelLayout_.evalTextY});
     turnLabel_.setPosition({panelLayout_.panelX, panelLayout_.evalTurnY});
 
+    // The row splits in half so the explorer toggle sits beside it.
     pvToggle_.setRect(sf::FloatRect(
         sf::Vector2f(panelLayout_.panelX, panelLayout_.pvToggleY),
-        sf::Vector2f(panelLayout_.panelWidth, 20.f)));
+        sf::Vector2f(panelLayout_.panelWidth / 2.f - 4.f, 20.f)));
+    explorerToggle_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + panelLayout_.panelWidth / 2.f + 4.f,
+                     panelLayout_.pvToggleY),
+        sf::Vector2f(panelLayout_.panelWidth / 2.f - 4.f, 20.f)));
 }
 
 void AnalysisScreen::startEngineAnalysis()
@@ -231,19 +249,108 @@ void AnalysisScreen::refreshClassLayer()
 
 void AnalysisScreen::syncHighlights()
 {
-    const Board& shown = navigator_.board();
-    hl_.lastMoveFrom = navigator_.lastMoveFrom();
-    hl_.lastMoveTo = navigator_.lastMoveTo();
+    const Board& shown = shownBoard();
+    // A scratch explorer line has no navigator move to highlight.
+    hl_.lastMoveFrom = exploreBoard_
+        ? std::optional<std::pair<int, int>>{} : navigator_.lastMoveFrom();
+    hl_.lastMoveTo = exploreBoard_
+        ? std::optional<std::pair<int, int>>{} : navigator_.lastMoveTo();
     Color stm = shown.sideToMove();
     hl_.checkSquare = chess::inCheck(shown, stm)
         ? findKingSquare(shown, stm)
         : std::optional<std::pair<int, int>>{};
 }
 
+const Board& AnalysisScreen::shownBoard() const
+{
+    return exploreBoard_ ? *exploreBoard_ : navigator_.board();
+}
+
+void AnalysisScreen::refreshExplorer()
+{
+    if (!explorerToggle_.isChecked()) return;
+    const std::string fen = shownBoard().toFen();
+    if (fen == explorerReplyFen_ || fen == explorerRequestFen_) return;
+
+    explorerRows_.clear();
+    explorerWaiting_ = false;
+    explorerNote_.clear();
+    explorerReplyFen_.clear();
+    if (app_.connection().state() != ConnectionState::Connected) {
+        explorerNote_ = "Connect to a server to browse the archive";
+        explorerReplyFen_ = fen; // don't re-note every frame
+        return;
+    }
+    explorerRequestFen_ = fen;
+    explorerWaiting_ = true;
+    app_.connection().send(net::ExplorerRequestMsg{fen, 12});
+}
+
+bool AnalysisScreen::applyExplorerReply(const net::ExplorerReplyMsg& msg)
+{
+    // Consumed either way: a reply for a position the user already left is
+    // stale and must not sit at the inbox front blocking later messages.
+    if (explorerRequestFen_.empty() || msg.fen != explorerRequestFen_)
+        return true;
+    explorerRows_ = msg.rows;
+    explorerReplyFen_ = msg.fen;
+    explorerRequestFen_.clear();
+    explorerWaiting_ = false;
+    return true;
+}
+
+int AnalysisScreen::explorerRowAt(float y) const
+{
+    constexpr float HeaderH = 26.f;
+    constexpr float RowH = 18.f;
+    const float listTop = panelLayout_.moveList.position.y;
+    const float listH = panelLayout_.moveList.size.y;
+    const int visible = static_cast<int>((listH - HeaderH) / RowH);
+    const int index = static_cast<int>((y - listTop - HeaderH) / RowH);
+    if (y < listTop + HeaderH || index < 0 || index >= visible
+        || index >= static_cast<int>(explorerRows_.size()))
+        return -1;
+    return index;
+}
+
+void AnalysisScreen::exploreMove(const std::string& san)
+{
+    const Board base = shownBoard();
+    const auto move = san::fromSan(base, san);
+    if (!move) return;
+    if (!exploreBoard_) {
+        exploreBoard_ = base;
+        exploreBasePly_ = navigator_.currentPly();
+    }
+    exploreBoard_->makeMove(*move);
+    // The loaded rows belong to the position before this move.
+    explorerRows_.clear();
+    explorerReplyFen_.clear();
+    explorerRequestFen_.clear();
+    explorerWaiting_ = false;
+    explorerNote_.clear();
+}
+
+void AnalysisScreen::clearExploreLine()
+{
+    if (!exploreBoard_) return;
+    exploreBoard_.reset();
+    explorerRows_.clear();
+    explorerReplyFen_.clear();
+    explorerRequestFen_.clear();
+    explorerWaiting_ = false;
+    explorerNote_.clear();
+}
+
 void AnalysisScreen::handleEvent(const sf::Event& event)
 {
     if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
         if (kp->code == sf::Keyboard::Key::Escape) {
+            // Esc backs out of a scratch explorer line before leaving.
+            if (exploreBoard_) {
+                clearExploreLine();
+                return;
+            }
             app_.goBack();
             return;
         }
@@ -259,6 +366,29 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     else if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>())
         local = app_.toLocal(rb->position);
 
+    // 16.4/21.1: the PV and explorer checkboxes share the toggle row.
+    if (pvToggle_.handleEvent(event, local)) return;
+    if (explorerToggle_.handleEvent(event, local)) return;
+
+    // Explorer open: its rows replace the move grid, so clicks in the list
+    // rect walk the archive instead of the navigator. The nav row below the
+    // rect still drives the navigator (which drops the scratch line).
+    if (explorerToggle_.isChecked()
+        && panelLayout_.moveList.contains(local)) {
+        if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
+            if (mb->button == sf::Mouse::Button::Left) {
+                const int index = explorerRowAt(local.y);
+                if (index >= 0)
+                    exploreMove(explorerRows_[index].san);
+            }
+            return;
+        }
+        if (event.getIf<sf::Event::MouseButtonReleased>()
+            || event.getIf<sf::Event::MouseMoved>()
+            || event.getIf<sf::Event::MouseWheelScrolled>())
+            return;
+    }
+
     if (const auto* we = event.getIf<sf::Event::MouseWheelScrolled>()) {
         if (app_.toLocal(we->position).x >= panelLayout_.panelX) {
             navigator_.handleScroll(we->delta);
@@ -269,7 +399,7 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     // 16.4: right-mouse annotation editing over the shown position — a drag
     // draws an arrow, a tap toggles a circle. Left mouse stays navigator-only.
     if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
-        if (mb->button == sf::Mouse::Button::Right
+        if (mb->button == sf::Mouse::Button::Right && !exploreBoard_
             && boardView_.pixelToSquare(local)) {
             rightDrag_.press(local.x, local.y);
             return;
@@ -308,10 +438,28 @@ void AnalysisScreen::update(float /*dtSec*/)
     // Audit 9.2: pump before anything else — a pairing (the arena pass
     // re-pairs idle GameOver seats ~1 s after a game ends) hands the
     // screen over here, and the rematch conversation stays queued for
-    // GameOverScreen. Everything below is dead code on a handover frame.
-    if (pumpPairing(app_))
+    // GameOverScreen. The explorer reply is the only message this screen
+    // owns (a failure lands as ErrorMsg while a request is in flight).
+    // Everything below is dead code on a handover frame.
+    if (pumpPairing(app_, [this](const net::ServerMessage& msg) {
+            if (auto* reply = std::get_if<net::ExplorerReplyMsg>(&msg))
+                return applyExplorerReply(*reply);
+            auto* error = std::get_if<net::ErrorMsg>(&msg);
+            if (error != nullptr && explorerWaiting_) {
+                explorerWaiting_ = false;
+                explorerNote_ = error->message;
+                explorerReplyFen_ = explorerRequestFen_;
+                explorerRequestFen_.clear();
+                return true;
+            }
+            return false;
+        }))
         return;
 
+    // A navigator step (nav button / key / grid) ends the scratch line.
+    if (exploreBoard_ && navigator_.currentPly() != exploreBasePly_)
+        clearExploreLine();
+    refreshExplorer();
     refreshClassLayer();
 
     if (!engineReady_ || !engine_) return;
@@ -355,7 +503,7 @@ void AnalysisScreen::update(float /*dtSec*/)
 void AnalysisScreen::draw(sf::RenderWindow& window)
 {
     auto& font = app_.font();
-    const Board& shown = navigator_.board();
+    const Board& shown = shownBoard();
 
     boardView_.drawSquares(window);
     syncHighlights();
@@ -364,23 +512,32 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     boardView_.drawPieces(window, font, shown, app_);
 
     const int ply = navigator_.currentPly();
-    if (ply >= 0 && ply < static_cast<int>(notes_.size())
+    if (!exploreBoard_ && ply >= 0 && ply < static_cast<int>(notes_.size())
         && !notes_[ply].empty())
         boardView_.drawAnnotations(window, notes_[ply].arrows(),
                                    notes_[ply].circles());
 
-    drawEvalBar(window);
-    drawBestMoveArrows(window);
+    // The engine evaluates the navigator position; while a scratch explorer
+    // line is on the board its bar/arrows would describe another position.
+    if (!exploreBoard_) {
+        drawEvalBar(window);
+        drawBestMoveArrows(window);
+    }
     navigator_.draw(window, font, app_);
-    drawEvalText(window);
+    drawExplorer(window);
+    if (!exploreBoard_)
+        drawEvalText(window);
     drawEvalGraph(window);
     pvToggle_.draw(window, font);
+    explorerToggle_.draw(window, font);
 
     resultLabel_.draw(window, font);
     analysisLabel_.draw(window, font);
 
-    plyLabel_.setText("Position " + std::to_string(navigator_.currentPly())
-                      + " / " + std::to_string(navigator_.totalPlies()));
+    plyLabel_.setText(exploreBoard_
+        ? "Exploring - Esc: return"
+        : "Position " + std::to_string(navigator_.currentPly())
+            + " / " + std::to_string(navigator_.totalPlies()));
     plyLabel_.draw(window, font);
 
     hint_.draw(window, font);
@@ -532,6 +689,50 @@ void AnalysisScreen::drawEvalText(sf::RenderWindow& window)
     Color sideToMove = navigator_.board().sideToMove();
     turnLabel_.setText(sideToMove == Color::White ? "White to move" : "Black to move");
     turnLabel_.draw(window, font);
+}
+
+// 21.1: archive statistics over the navigator's move grid. The panel is the
+// move-list rect; nav buttons stay usable below it.
+void AnalysisScreen::drawExplorer(sf::RenderWindow& window)
+{
+    if (!explorerToggle_.isChecked()) return;
+
+    const sf::FloatRect list = panelLayout_.moveList;
+    Panel bg(list, ui::pal::bgPanel, ui::overlay::panelStroke, 1.f);
+    bg.draw(window);
+
+    auto& font = app_.font();
+    sf::Text header(font, "Opening explorer", 14);
+    header.setFillColor(ui::pal::textSecondary);
+    header.setPosition({list.position.x + 6.f, list.position.y + 2.f});
+    window.draw(header);
+
+    constexpr float HeaderH = 26.f;
+    constexpr float RowH = 18.f;
+    std::string note;
+    if (explorerWaiting_)
+        note = "Loading...";
+    else if (explorerRows_.empty())
+        note = explorerNote_.empty()
+            ? "No archived games for this position" : explorerNote_;
+    if (!note.empty()) {
+        sf::Text noteText(font, safeTruncate(note, 62), 13);
+        noteText.setFillColor(ui::pal::textMuted);
+        noteText.setPosition({list.position.x + 6.f, list.position.y + HeaderH});
+        window.draw(noteText);
+        return;
+    }
+
+    const int visible = static_cast<int>((list.size.y - HeaderH) / RowH);
+    for (int i = 0; i < visible
+         && i < static_cast<int>(explorerRows_.size()); ++i) {
+        sf::Text rowText(font,
+            safeTruncate(explorerfmt::rowLabel(explorerRows_[i]), 62), 13);
+        rowText.setFillColor(ui::pal::textPrimary);
+        rowText.setPosition({list.position.x + 6.f,
+                             list.position.y + HeaderH + RowH * float(i)});
+        window.draw(rowText);
+    }
 }
 
 // 16.4 eval graph: the 8.5 eval-graph promise, upgraded — a win% polyline

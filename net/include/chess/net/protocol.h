@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -37,6 +38,12 @@ constexpr int32_t MaxProfileHistory = 24;
 // One lobby chat line (19.5); the server refuses a longer payload before
 // relaying it.
 constexpr int32_t MaxLobbyChatLength = 280;
+
+// Opening explorer (21.1): row, FEN and SAN guards. The server clamps its
+// reply to the same row maximum, so a genuine reply can never trip the wire.
+constexpr int32_t MaxExplorerRows = 20;
+constexpr std::size_t MaxExplorerFenLength = 100;
+constexpr std::size_t MaxExplorerSanLength = 16;
 
 // ── Serialization ───────────────────────────────────────────────────────────
 

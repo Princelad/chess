@@ -346,7 +346,9 @@ void GameOverScreen::declineRematch()
 void GameOverScreen::activateAnalyze()
 {
     if (moves_.empty()) return;
-    app_.connection().disconnect();
+    // 21.1: the analysis screen's opening explorer reads the archive over
+    // this link, and it pumps the connection itself (audit 9.2), so the
+    // match link stays up; a pairing still hands over from there.
     app_.pushScreen(std::make_unique<AnalysisScreen>(
         app_, initialBoard_, moves_, sanMoves_, resultText_));
 }

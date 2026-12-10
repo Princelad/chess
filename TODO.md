@@ -1073,10 +1073,10 @@ saved studies in the analysis board.
 **Exit version:** `v2.4.0` — explorer panel in Analysis, puzzle themes/rating
 dashboard, PGN import and local studies; suite green.
 
-- [ ] **21.1 Opening explorer**
-  - [ ] `game_moves(game_id, ply, san, position_key)` populated on archive insert (schema rev 6) plus a one-shot backfill pass that replays existing archive rows; `position_key` = the four-field FEN (side to move, castling, ep included)
-  - [ ] `ExplorerRequestMsg{fen, limit}` → `ExplorerReplyMsg{rows[{san, games, whiteWins, draws, blackWins, avgRating}]}` answered in any connection state, capped rows
-  - [ ] AnalysisScreen explorer panel: top moves with counts/win split; clicking a row plays it; empty state for unindexed positions
+- [x] **21.1 Opening explorer**
+  - [x] `game_moves(game_id, ply, san, position_key)` populated on archive insert (schema rev 6) plus a one-shot backfill pass that replays existing archive rows; `position_key` = the four-field FEN (side to move, castling, ep included)
+  - [x] `ExplorerRequestMsg{fen, limit}` → `ExplorerReplyMsg{rows[{san, games, whiteWins, draws, blackWins, avgRating}]}` answered in any connection state, capped rows
+  - [x] AnalysisScreen explorer panel: top moves with counts/win split; clicking a row plays it; empty state for unindexed positions
   - Tests: position-key normalization, aggregation counts/win rates, cap, backfill idempotence
 
 - [ ] **21.2 Puzzle themes + tactics rating**

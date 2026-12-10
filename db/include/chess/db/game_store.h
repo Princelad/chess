@@ -27,6 +27,16 @@ struct Game {
     std::int64_t playedAt = 0;
 };
 
+// One candidate move from one position, aggregated over the archive (21.1).
+struct ExplorerRow {
+    std::string san;
+    int games = 0;
+    int whiteWins = 0;
+    int draws = 0;
+    int blackWins = 0;
+    double avgRating = 1500.0; // mover's CURRENT account rating; 1500 for guests
+};
+
 // SQL-backed archive of completed games over a Database (10.3 will wire the
 // server to persist into it and build PGN/browser screens on top).
 class GameStore {
@@ -34,7 +44,9 @@ public:
     explicit GameStore(Database& db);
 
     // Inserts a completed game row; returns its id on success. Fails when a
-    // player id does not exist (foreign key violation).
+    // player id does not exist (foreign key violation). Also indexes the
+    // SAN list into game_moves for the opening explorer; an unparseable
+    // chain leaves that game unindexed without failing the archive write.
     std::optional<std::int64_t> insert(const Game& game);
 
     std::optional<Game> byId(std::int64_t id);
@@ -51,10 +63,20 @@ public:
     // the only way to collect their games.
     std::vector<Game> latestForName(const std::string& name, int limit);
 
+    // Opening explorer (21.1): move statistics from one position. `fen` is
+    // any FEN (only the four identity fields are used). Rows are ordered by
+    // game count, highest first; limit is caller-clamped.
+    std::vector<ExplorerRow> explore(const std::string& fen, int limit);
+
+    // One-shot idempotent backfill of game_moves from archive rows that have
+    // no index yet. Returns how many games were indexed.
+    int backfillMoveIndex();
+
     const std::string& errorMessage() const { return errorMessage_; }
 
 private:
     static void scanRow(const Statement& stmt, Game& game);
+    bool indexGameMoves(std::int64_t gameId, const Game& game);
 
     Database& db_;
     std::string errorMessage_;

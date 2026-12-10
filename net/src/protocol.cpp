@@ -50,6 +50,7 @@ enum class ClientMsgType : uint8_t {
     InviteAccept,
     InviteDecline,
     LobbyChat,
+    ExplorerRequest,
 };
 
 enum class ServerMsgType : uint8_t {
@@ -85,6 +86,7 @@ enum class ServerMsgType : uint8_t {
     Invite,
     InviteDeclined,
     LobbyChat,
+    ExplorerReply,
 };
 
 // Refuses absurd archive counts on deserialize: a corrupt or hostile packet
@@ -399,6 +401,13 @@ bool writeClient(sf::Packet& packet, const LobbyChatMsg& msg)
     return static_cast<bool>(packet);
 }
 
+bool writeClient(sf::Packet& packet, const ExplorerRequestMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::ExplorerRequest)
+           << msg.fen << static_cast<int32_t>(msg.limit);
+    return static_cast<bool>(packet);
+}
+
 bool writeServer(sf::Packet& packet, const WelcomeMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::Welcome)
@@ -689,6 +698,19 @@ bool writeServer(sf::Packet& packet, const LobbyChatBroadcastMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::LobbyChat)
            << msg.name << msg.text;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const ExplorerReplyMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::ExplorerReply) << msg.fen
+           << static_cast<int32_t>(msg.rows.size());
+    for (const auto& row : msg.rows)
+        packet << row.san << static_cast<int32_t>(row.games)
+               << static_cast<int32_t>(row.whiteWins)
+               << static_cast<int32_t>(row.draws)
+               << static_cast<int32_t>(row.blackWins)
+               << row.avgRating;
     return static_cast<bool>(packet);
 }
 
@@ -1119,6 +1141,16 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
                 return std::nullopt;
             return msg;
         }
+        case ClientMsgType::ExplorerRequest: {
+            ExplorerRequestMsg msg;
+            packet >> msg.fen >> msg.limit;
+            // An empty or absurd FEN is a client bug; the store would simply
+            // answer nothing. Refuse it at the wire like any other junk.
+            if (!static_cast<bool>(packet) || msg.fen.empty()
+                || msg.fen.size() > MaxExplorerFenLength)
+                return std::nullopt;
+            return msg;
+        }
         default:
             return std::nullopt;
     }
@@ -1521,6 +1553,27 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
                 return std::nullopt;
             return msg;
         }
+        case ServerMsgType::ExplorerReply: {
+            ExplorerReplyMsg msg;
+            int32_t count = 0;
+            packet >> msg.fen >> count;
+            if (!static_cast<bool>(packet) || msg.fen.size() > MaxExplorerFenLength
+                || count < 0 || count > MaxExplorerRows)
+                return std::nullopt;
+            msg.rows.reserve(static_cast<std::size_t>(count));
+            for (int32_t i = 0; i < count; ++i) {
+                ExplorerRowMsg row;
+                packet >> row.san >> row.games >> row.whiteWins >> row.draws
+                       >> row.blackWins >> row.avgRating;
+                if (!static_cast<bool>(packet) || row.san.empty()
+                    || row.san.size() > MaxExplorerSanLength || row.games < 0
+                    || row.whiteWins < 0 || row.draws < 0 || row.blackWins < 0
+                    || row.avgRating < 0)
+                    return std::nullopt;
+                msg.rows.push_back(std::move(row));
+            }
+            return msg;
+        }
         case ServerMsgType::PlayerProfile: {
             PlayerProfileMsg msg;
             packet >> msg.name;
@@ -1695,6 +1748,9 @@ std::string debugString(const ClientMessage& msg)
             return "InviteDecline{from=\"" + escape(m.from) + "\"}";
         else if constexpr (std::is_same_v<T, LobbyChatMsg>)
             return "LobbyChat{text=\"" + escape(m.text) + "\"}";
+        else if constexpr (std::is_same_v<T, ExplorerRequestMsg>)
+            return "ExplorerRequest{fen=\"" + escape(m.fen) + "\", limit="
+                + std::to_string(m.limit) + "}";
     }, msg);
 }
 
@@ -1801,6 +1857,9 @@ std::string debugString(const ServerMessage& msg)
         else if constexpr (std::is_same_v<T, LobbyChatBroadcastMsg>)
             return "LobbyChat{from=\"" + escape(m.name) + "\", text=\""
                 + escape(m.text) + "\"}";
+        else if constexpr (std::is_same_v<T, ExplorerReplyMsg>)
+            return "ExplorerReply{fen=\"" + escape(m.fen) + "\", rows="
+                + std::to_string(m.rows.size()) + "}";
     }, msg);
 }
 

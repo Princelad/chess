@@ -293,6 +293,17 @@ struct LobbyChatMsg {
     std::string name;
 };
 
+// ── Opening explorer (21.1) ────────────────────────────────────────────────
+
+// Archive-derived move statistics for one position. `fen` is any FEN for the
+// position — the server keeps only its four identity fields (placement, side
+// to move, castling, en passant). limit 0 = server default; the server clamps
+// to MaxExplorerRows. Answered in any connection state.
+struct ExplorerRequestMsg {
+    std::string fen;
+    int limit = 10;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -332,7 +343,8 @@ using ClientMessage = std::variant<
     InviteMsg,
     InviteAcceptMsg,
     InviteDeclineMsg,
-    LobbyChatMsg
+    LobbyChatMsg,
+    ExplorerRequestMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -688,6 +700,25 @@ struct LobbyChatBroadcastMsg {
     std::string text;
 };
 
+// One candidate move from the requested explorer position, aggregated over
+// the whole archive.
+struct ExplorerRowMsg {
+    std::string san;
+    int games = 0;
+    int whiteWins = 0;
+    int draws = 0;
+    int blackWins = 0;
+    double avgRating = 1500.0; // mover's current account rating; guests = 1500
+};
+
+// Explorer statistics ordered by game count (highest first). `fen` echoes the
+// request so a late reply for a position the user already left can be
+// ignored.
+struct ExplorerReplyMsg {
+    std::string fen;
+    std::vector<ExplorerRowMsg> rows;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -720,7 +751,8 @@ using ServerMessage = std::variant<
     PlayerProfileMsg,
     ServerInviteMsg,
     InviteDeclinedMsg,
-    LobbyChatBroadcastMsg
+    LobbyChatBroadcastMsg,
+    ExplorerReplyMsg
 >;
 
 } // namespace net

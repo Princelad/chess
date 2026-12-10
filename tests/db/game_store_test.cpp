@@ -191,5 +191,129 @@ TEST(GameStore, MissingRowsReportedCleanly)
     EXPECT_FALSE(games.byId(424242).has_value());
 }
 
+// ── Opening explorer (21.1) ────────────────────────────────────────────────
+
+namespace {
+constexpr const char* StartKey =
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
+}
+
+TEST(GameStore, ExplorerIndexesEveryPlyFromItsOwnPosition)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    ASSERT_TRUE(games.insert(makeGame("Ada", "Bob")).has_value());
+
+    auto rows = games.explore(StartKey, 10);
+    ASSERT_EQ(rows.size(), 1u);
+    EXPECT_EQ(rows[0].san, "e4");
+    EXPECT_EQ(rows[0].games, 1);
+
+    // After 1.e4 the reply was e5; the key rides the position, not the ply.
+    const auto afterE4 = games.explore(
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3", 10);
+    ASSERT_EQ(afterE4.size(), 1u);
+    EXPECT_EQ(afterE4[0].san, "e5");
+}
+
+TEST(GameStore, ExplorerKeyIgnoresClockFields)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+    ASSERT_TRUE(games.insert(makeGame("Ada", "Bob")).has_value());
+
+    // Same position, different halfmove/fullmove counters: one key.
+    EXPECT_EQ(games.explore(std::string(StartKey) + " 0 1", 10).size(), 1u);
+    EXPECT_EQ(games.explore(std::string(StartKey) + " 17 42", 10).size(), 1u);
+    EXPECT_TRUE(games.explore("", 10).empty());
+    EXPECT_TRUE(games.explore("8/8/8/8/8/8/8/8 w - -", 10).empty());
+}
+
+TEST(GameStore, ExplorerAggregatesResultsAndMoverRating)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    GameStore games(db);
+
+    const auto ada = players.registerPlayer("Ada", "pw");
+    const auto bob = players.registerPlayer("Bob", "pw");
+    ASSERT_TRUE(ada.has_value() && bob.has_value());
+    ASSERT_TRUE(db.exec("UPDATE players SET rating = 1800.0 WHERE id = "
+        + std::to_string(ada->id)));
+
+    Game first = makeGame("Ada", "Bob");
+    first.whiteId = ada->id;
+    first.blackId = bob->id;
+    first.result = int(chess::net::GameResult::WhiteWins);
+    ASSERT_TRUE(games.insert(first).has_value());
+
+    Game second = makeGame("Ada", "Bob");
+    second.whiteId = ada->id;
+    second.blackId = bob->id;
+    second.result = int(chess::net::GameResult::Draw);
+    ASSERT_TRUE(games.insert(second).has_value());
+
+    auto rows = games.explore(StartKey, 10);
+    ASSERT_EQ(rows.size(), 1u);
+    EXPECT_EQ(rows[0].games, 2);
+    EXPECT_EQ(rows[0].whiteWins, 1);
+    EXPECT_EQ(rows[0].draws, 1);
+    EXPECT_EQ(rows[0].blackWins, 0);
+    // The mover (white) reads the account's current rating.
+    EXPECT_DOUBLE_EQ(rows[0].avgRating, 1800.0);
+}
+
+TEST(GameStore, ExplorerOrdersByGameCountAndHonoursLimit)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    Game d4 = makeGame("Ada", "Bob");
+    d4.sanMoves = "d4 d5";
+    ASSERT_TRUE(games.insert(d4).has_value());
+    ASSERT_TRUE(games.insert(makeGame("Ada", "Bob")).has_value());
+    ASSERT_TRUE(games.insert(makeGame("Ada", "Bob")).has_value());
+
+    auto rows = games.explore(StartKey, 10);
+    ASSERT_EQ(rows.size(), 2u);
+    EXPECT_EQ(rows[0].san, "e4") << "two games beat one";
+    EXPECT_EQ(rows[1].san, "d4");
+    EXPECT_EQ(games.explore(StartKey, 1).size(), 1u);
+}
+
+TEST(GameStore, ExplorerSkipsUnreplayableChainsButKeepsTheArchiveRow)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    Game junk = makeGame("Ada", "Bob");
+    junk.sanMoves = "e4 Zx9";
+    const auto id = games.insert(junk);
+    ASSERT_TRUE(id.has_value());
+    ASSERT_TRUE(games.byId(*id).has_value());
+    EXPECT_TRUE(games.explore(StartKey, 10).empty());
+}
+
+TEST(GameStore, BackfillMoveIndexIsIdempotent)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    ASSERT_TRUE(games.insert(makeGame("Ada", "Bob")).has_value());
+    // Simulate a row archived before the explorer existed.
+    ASSERT_TRUE(db.exec("DELETE FROM game_moves"));
+
+    EXPECT_EQ(games.backfillMoveIndex(), 1);
+    EXPECT_EQ(games.backfillMoveIndex(), 0) << "already indexed games are skipped";
+    ASSERT_EQ(games.explore(StartKey, 10).size(), 1u);
+}
+
 } // namespace
 } // namespace chess::db

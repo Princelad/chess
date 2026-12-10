@@ -760,6 +760,12 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         }
         playerStoreOpt.emplace(database);
         gameStoreOpt.emplace(database);
+        // 21.1: fill the opening-explorer index from archive rows that
+        // predate it (idempotent — already-indexed games are skipped).
+        const int indexed = gameStoreOpt->backfillMoveIndex();
+        if (indexed > 0)
+            LOG_INFO("Opening explorer indexed " + std::to_string(indexed)
+                + " archived games");
         LOG_INFO("Database opened: " + config.dbPath);
     } else {
         // Silent degradation is the worst failure mode: every persistence
@@ -1504,6 +1510,30 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 list.players =
                                     toLeaderboardEntries(players->topPlayers(limit));
                                 sendTo(client, list);
+                            }
+                        }
+                        else if (auto* explorerReq = std::get_if<
+                                     chess::net::ExplorerRequestMsg>(&*msg)) {
+                            // 21.1: opening explorer, another read-only
+                            // store query answered from any state.
+                            constexpr int DefaultExplorerLimit = 10;
+                            int limit = explorerReq->limit <= 0
+                                ? DefaultExplorerLimit : explorerReq->limit;
+                            limit = std::min(limit, static_cast<int>(
+                                chess::net::MaxExplorerRows));
+                            if (games == nullptr) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "This server has no game archive"});
+                            } else {
+                                chess::net::ExplorerReplyMsg reply;
+                                reply.fen = explorerReq->fen;
+                                for (const auto& row : games->explore(
+                                         explorerReq->fen, limit))
+                                    reply.rows.push_back({
+                                        row.san, row.games, row.whiteWins,
+                                        row.draws, row.blackWins,
+                                        row.avgRating});
+                                sendTo(client, reply);
                             }
                         }
                         else if (auto* profileReq = std::get_if<

@@ -83,6 +83,7 @@ if(BUILD_TESTING)
         e2e/profile_test.cpp
         e2e/invite_test.cpp
         e2e/lobby_chat_test.cpp
+        e2e/explorer_test.cpp
         client/puzzle_test.cpp
         client/board_layout_test.cpp
         client/eval_harness_test.cpp
@@ -93,6 +94,7 @@ if(BUILD_TESTING)
         client/persona_test.cpp
         client/lobby_format_test.cpp
         client/sparkline_test.cpp
+        client/explorer_format_test.cpp
         server/bot_personas_test.cpp
         server/invites_test.cpp)
 

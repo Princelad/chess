@@ -5,13 +5,15 @@
 namespace chess::db {
 namespace {
 
-// Schema revision 4 (phase 19.1): friendships (one canonical pair row) and
+// Schema revision 6 (phase 21.1): game_moves, the archive-derived opening
+// explorer index (one row per ply with the position it was played from).
+// Revision 4 (phase 19.1): friendships (one canonical pair row) and
 // rating_history (one point per player per rated game). Revision 3 (phase
 // 11.1b) added per-rating-class rows keyed by classifyTimeControl; revision
 // 2 (phase 10.2) brought accounts + completed games and last_rated_at for
 // idle-period deviation growth. Bump SchemaVersion and extend the migration
 // chain when the layout changes.
-constexpr int SchemaVersion = 5;
+constexpr int SchemaVersion = 6;
 
 const char* SchemaSql =
     "CREATE TABLE IF NOT EXISTS players (\n"
@@ -86,7 +88,20 @@ const char* SchemaSql =
     "    at INTEGER NOT NULL\n"
     ");\n"
     "CREATE INDEX IF NOT EXISTS idx_rating_history_player\n"
-    "    ON rating_history (player_id, class, at);\n";
+    "    ON rating_history (player_id, class, at);\n"
+    // Opening explorer index (21.1): one row per accepted ply with the
+    // four-field FEN key of the position it was played from. Derived from
+    // games.san_moves by GameStore (best-effort; archive rows stay the
+    // source of truth).
+    "CREATE TABLE IF NOT EXISTS game_moves (\n"
+    "    game_id INTEGER NOT NULL REFERENCES games(id),\n"
+    "    ply INTEGER NOT NULL,\n"
+    "    san TEXT NOT NULL,\n"
+    "    position_key TEXT NOT NULL,\n"
+    "    PRIMARY KEY (game_id, ply)\n"
+    ");\n"
+    "CREATE INDEX IF NOT EXISTS idx_game_moves_position\n"
+    "    ON game_moves (position_key);\n";
 
 } // namespace
 
@@ -264,6 +279,8 @@ bool Database::open(const std::string& path)
     // last_rated_at column via ALTER; revision 3 seeds one "unlimited"
     // per-class row per existing player from their single flat rating;
     // revision 4 only needs the new empty tables SchemaSql already created.
+    // Revision 6's game_moves table is the same (SchemaSql creates it empty;
+    // GameStore::backfillMoveIndex fills it from the archive at startup).
     // Fresh databases just get stamped.
     // Audit 3.7: the whole chain runs in ONE transaction — SQLite DDL is
     // transactional, and the old autocommit-per-statement form bricked the

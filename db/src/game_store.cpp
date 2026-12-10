@@ -1,5 +1,13 @@
 #include <chess/db/game_store.h>
 
+#include <chess/board.h>
+#include <chess/san.h>
+#include <chess/variant.h>
+
+#include <optional>
+#include <sstream>
+#include <utility>
+
 namespace chess::db {
 
 namespace {
@@ -7,6 +15,21 @@ namespace {
 constexpr const char* SelectColumns =
     "SELECT id, white_id, black_id, white_name, black_name, result, reason, "
     "time_control, start_fen, san_moves, played_at, variant FROM games";
+
+// The explorer's identity for a position: the four-field FEN (placement,
+// side to move, castling rights, en passant). The clocks and move number are
+// noise. Input shorter than four fields is used as given.
+std::string positionKeyOf(const std::string& fen)
+{
+    std::size_t pos = 0;
+    for (int field = 0; field < 4; ++field) {
+        pos = fen.find(' ', pos);
+        if (pos == std::string::npos)
+            return fen;
+        ++pos;
+    }
+    return fen.substr(0, pos - 1);
+}
 
 } // namespace
 
@@ -45,7 +68,12 @@ std::optional<std::int64_t> GameStore::insert(const Game& game)
             errorMessage_ = "game insert failed";
         return std::nullopt;
     }
-    return sqlite3_last_insert_rowid(db_.handle());
+    const std::int64_t id = sqlite3_last_insert_rowid(db_.handle());
+    // Best-effort derived index: a game whose SAN chain does not replay
+    // stays archived (the row above is the source of truth) but is invisible
+    // to the explorer.
+    indexGameMoves(id, game);
+    return id;
 }
 
 std::optional<Game> GameStore::byId(std::int64_t id)
@@ -141,6 +169,128 @@ std::vector<Game> GameStore::latestForName(const std::string& name, int limit)
     if (!stmt.errorMessage().empty())
         errorMessage_ = stmt.errorMessage();
     return games;
+}
+
+bool GameStore::indexGameMoves(std::int64_t gameId, const Game& game)
+{
+    if (game.sanMoves.empty())
+        return false;
+    std::optional<Board> board = game.startFen.empty()
+        ? std::optional<Board>(Board::fromStartPos())
+        : Board::fromFen(game.startFen);
+    if (!board)
+        return false;
+    board->setVariant(
+        chess::variantFromTag(game.variant).value_or(chess::Variant::Standard));
+
+    // Validate the whole chain before writing: a half-indexed game would
+    // pollute the explorer with a truncated line.
+    std::vector<std::pair<std::string, std::string>> rows; // (key, san)
+    std::istringstream in(game.sanMoves);
+    std::string san;
+    while (in >> san) {
+        auto move = chess::san::fromSan(*board, san);
+        if (!move)
+            return false;
+        rows.emplace_back(positionKeyOf(board->toFen()), san);
+        board->makeMove(*move);
+    }
+    if (rows.empty())
+        return false;
+
+    // One transaction for the whole line: a per-ply autocommit would fsync
+    // hundreds of times on the server loop, and a crash mid-write must not
+    // leave a truncated line.
+    Transaction tx(db_);
+    if (!tx)
+        return false;
+
+    Statement del;
+    if (!del.prepare(db_.handle(), "DELETE FROM game_moves WHERE game_id = ?")
+        || !del.bind(1, gameId) || del.step() != Statement::Step::Done)
+        return false;
+
+    Statement ins;
+    if (!ins.prepare(db_.handle(),
+            "INSERT OR IGNORE INTO game_moves (game_id, ply, san, position_key) "
+            "VALUES (?, ?, ?, ?)"))
+        return false;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (!ins.bind(1, gameId)
+            || !ins.bind(2, std::int64_t(i) + 1)
+            || !ins.bind(3, rows[i].second)
+            || !ins.bind(4, rows[i].first)
+            || ins.step() != Statement::Step::Done)
+            return false;
+        ins.reset();
+    }
+    return tx.commit();
+}
+
+std::vector<ExplorerRow> GameStore::explore(const std::string& fen, int limit)
+{
+    errorMessage_.clear();
+    std::vector<ExplorerRow> rows;
+    const std::string key = positionKeyOf(fen);
+    if (limit <= 0 || key.empty())
+        return rows;
+    // DISTINCT (game, move) so a game that revisits the same position
+    // counts once. Rating = the mover's CURRENT account rating (the archive
+    // stores no per-game rating); guests read 1500.
+    Statement stmt;
+    if (!stmt.prepare(db_.handle(),
+            "SELECT san, COUNT(*), "
+            "SUM(result = 0), SUM(result = 2), SUM(result = 1), "
+            "AVG(COALESCE(rating, 1500.0)) FROM ("
+            "  SELECT DISTINCT gm.game_id, gm.san, g.result, p.rating"
+            "  FROM game_moves gm"
+            "  JOIN games g ON g.id = gm.game_id"
+            "  LEFT JOIN players p ON p.id = CASE WHEN gm.ply % 2 = 1"
+            "    THEN g.white_id ELSE g.black_id END"
+            "  WHERE gm.position_key = ?"
+            ") GROUP BY san ORDER BY COUNT(*) DESC, san LIMIT ?")
+        || !stmt.bind(1, key) || !stmt.bind(2, std::int64_t(limit))) {
+        errorMessage_ = stmt.errorMessage();
+        return rows;
+    }
+    while (stmt.step() == Statement::Step::Ready) {
+        ExplorerRow row;
+        row.san = stmt.columnText(0);
+        row.games = stmt.columnInt(1);
+        row.whiteWins = stmt.columnInt(2);
+        row.draws = stmt.columnInt(3);
+        row.blackWins = stmt.columnInt(4);
+        row.avgRating = stmt.columnDouble(5);
+        rows.push_back(std::move(row));
+    }
+    if (!stmt.errorMessage().empty())
+        errorMessage_ = stmt.errorMessage();
+    return rows;
+}
+
+int GameStore::backfillMoveIndex()
+{
+    errorMessage_.clear();
+    Statement stmt;
+    if (!stmt.prepare(db_.handle(),
+            std::string(SelectColumns)
+            + " WHERE san_moves <> '' AND NOT EXISTS"
+              " (SELECT 1 FROM game_moves gm WHERE gm.game_id = games.id)")) {
+        errorMessage_ = stmt.errorMessage();
+        return 0;
+    }
+    std::vector<Game> pending;
+    while (stmt.step() == Statement::Step::Ready) {
+        Game game;
+        scanRow(stmt, game);
+        pending.push_back(std::move(game));
+    }
+    int indexed = 0;
+    for (const auto& game : pending) {
+        if (indexGameMoves(game.id, game))
+            ++indexed;
+    }
+    return indexed;
 }
 
 void GameStore::scanRow(const Statement& stmt, Game& game)
