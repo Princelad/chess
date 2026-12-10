@@ -33,17 +33,22 @@ void Board::makeMove(const Move& m)
     // A drop has no origin square; everything else does.
     const Piece movingPiece = m.isDrop() ? Piece::None() : pieceAt(m.from);
 
-    // Crazyhouse: the captured piece flips into the capturer's pocket.
+    // Crazyhouse: the captured piece flips into the capturer's pocket. A
+    // promoted piece goes back as a pawn, so remember that before clearing.
+    const Square capturedSquare = m.isEnPassant()
+        ? squareOf(m.to & 7, (m.from >> 4) & 7)
+        : m.to;
+    const bool capturedWasPromoted =
+        m.isCapture() && isPromoted(capturedSquare);
     Piece capturedPiece;
-    if (m.isEnPassant())
-        capturedPiece = pieceAt(squareOf(m.to & 7, (m.from >> 4) & 7));
-    else if (m.isCapture())
-        capturedPiece = pieceAt(m.to);
+    if (m.isCapture())
+        capturedPiece = pieceAt(capturedSquare);
 
     // --- Move piece(s) based on flags ---
 
     if (m.isDrop()) {
         setPiece(m.to, Piece(side, m.promotion));
+        clearPromoted(m.to); // a dropped piece is its original type
         const int p = static_cast<int>(m.promotion);
         if (p >= 0 && p < 5)
             --m_state.pockets[static_cast<int>(side)][static_cast<std::size_t>(p)];
@@ -64,24 +69,41 @@ void Board::makeMove(const Move& m)
         clearSquare(m.from);        // king vacates (square may be the rook's destination)
         setPiece(m.to, movingPiece);
         setPiece(rookTo, rook);
+        clearPromoted(m.from);
+        clearPromoted(m.to);
     } else if (m.isEnPassant()) {
         // Move pawn to target, remove captured pawn (same rank as from, same file as to)
         setPiece(m.to, movingPiece);
         clearSquare(m.from);
         clearSquare(squareOf(m.to & 7, (m.from >> 4) & 7));
+        clearPromoted(m.from);
+        clearPromoted(capturedSquare);
+        clearPromoted(m.to);
     } else if (m.isPromotion()) {
         // Move pawn to target, replace with promoted piece
         setPiece(m.to, Piece(side, m.promotion));
         clearSquare(m.from);
+        clearPromoted(m.from);
+        clearPromoted(m.to);
+        setPromoted(m.to);
     } else {
-        // Quiet or capture — just move the piece
+        // Quiet or capture — just move the piece. A promoted piece keeps its
+        // identity when it walks, so carry the flag with it.
+        const bool wasPromoted = isPromoted(m.from);
         setPiece(m.to, movingPiece);
         clearSquare(m.from);
+        clearPromoted(m.from);
+        clearPromoted(m.to);
+        if (wasPromoted)
+            setPromoted(m.to);
     }
 
     if (!capturedPiece.isNone() && capturedPiece.type != PieceType::King
         && m_state.variant == Variant::Crazyhouse) {
-        const int p = static_cast<int>(capturedPiece.type);
+        // A captured promoted piece reverts to a pawn in the pocket.
+        const PieceType pocketType = capturedWasPromoted
+            ? PieceType::Pawn : capturedPiece.type;
+        const int p = static_cast<int>(pocketType);
         if (p >= 0 && p < 5)
             ++m_state.pockets[static_cast<int>(side)][static_cast<std::size_t>(p)];
     }

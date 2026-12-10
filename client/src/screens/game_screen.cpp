@@ -268,6 +268,9 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     startFen_ = msg.startFen;
     variant_ = chess::variantFromTag(msg.variant)
         .value_or(chess::Variant::Standard);
+    // TV "Next game" can switch variants on this same screen, so the pocket
+    // strip has to follow the variant here too (the ctor only set it once).
+    hud_.setPocketMode(variant_ == chess::Variant::Crazyhouse);
 
     hud_.setSpectatorMode(true);
     hud_.setSpectatorNames(msg.whiteName, msg.blackName);
@@ -1366,8 +1369,8 @@ void GameScreen::giveUpReconnect()
     app_.switchScreen(std::make_unique<GameOverScreen>(
         app_, net::GameResult::Abort, net::GameOverReason::Disconnection,
         hud_.navigator().initialBoard(), hud_.navigator().moves(),
-        hud_.navigator().sans(), false, std::string(), std::string(), 0,
-        opponentName_));
+        hud_.navigator().sans(), false, std::string(),
+        std::string(chess::variantTag(variant_)), 0, opponentName_));
 }
 
 // The board every SAN-chain reconstruction starts from (12.1): the welcome's

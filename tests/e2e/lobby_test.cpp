@@ -59,6 +59,25 @@ TEST_F(LobbyE2eTest, SnapshotListsWaitingPlayersAndLiveGames)
     EXPECT_EQ(list3->games[0].spectators, 1);
 }
 
+TEST_F(LobbyE2eTest, LiveGameRowCarriesItsRulesVariant)
+{
+    // Phase 20: a live game's row must report its real variant, not
+    // "standard unless the start FEN says Chess960".
+    auto white = connectClient();
+    auto black = connectClient();
+    sendMsg(white, chess::net::JoinMsg{"White", "1+0", "crazyhouse"});
+    sendMsg(black, chess::net::JoinMsg{"Black", "1+0", "crazyhouse"});
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(white).has_value());
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(black).has_value());
+
+    auto viewer = connectClient();
+    sendMsg(viewer, chess::net::LobbyRequestMsg{});
+    auto list = await<chess::net::LobbyListMsg>(viewer);
+    ASSERT_TRUE(list.has_value());
+    ASSERT_EQ(list->games.size(), 1u);
+    EXPECT_EQ(list->games[0].variant, "crazyhouse");
+}
+
 TEST_F(LobbyE2eTest, DirectedPairingSeatsTheWaitingPlayerWhite)
 {
     auto waiter = connectClient();

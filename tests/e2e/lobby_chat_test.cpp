@@ -61,6 +61,28 @@ TEST_F(LobbyChatE2eTest, SixLinesInARowTripTheRateLimit)
         << "the sixth line was never relayed";
 }
 
+TEST_F(LobbyChatE2eTest, WatchersDoNotReceiveLobbyChat)
+{
+    auto white = connectClient();
+    auto black = connectClient();
+    joinBoth(white, black, "White", "Black");
+
+    auto watcher = connectClient();
+    sendMsg(watcher, chess::net::SpectateMsg{""});
+    ASSERT_TRUE(await<chess::net::SpectateStateMsg>(watcher).has_value());
+
+    auto talker = connectClient();
+    sendMsg(talker, chess::net::PingMsg{});
+    ASSERT_TRUE(await<chess::net::PongMsg>(talker).has_value());
+    sendMsg(talker, chess::net::LobbyChatMsg{"hello lobby", "Talker"});
+    ASSERT_TRUE(await<chess::net::LobbyChatBroadcastMsg>(talker).has_value());
+
+    EXPECT_FALSE(await<chess::net::LobbyChatBroadcastMsg>(
+                     watcher, std::chrono::milliseconds(300))
+                     .has_value())
+        << "a watcher is not in the lobby";
+}
+
 TEST_F(LobbyChatE2eTest, SeatedPlayersCannotTalkToTheLobby)
 {
     auto white = connectClient();

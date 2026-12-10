@@ -48,6 +48,27 @@ TEST_F(ChallengeE2eTest, CreateAcceptStartsMatchWithChosenTerms)
     EXPECT_EQ(guestWelcome->timeControl, "3+2");
 }
 
+TEST_F(ChallengeE2eTest, RefusedCreateKeepsTheConnectionQueued)
+{
+    // A second create fails ("already have a challenge") and must not
+    // silently remove a waiting player from the matchmaking queue.
+    auto host = connectClient();
+    sendMsg(host, chess::net::ChallengeCreateMsg{"1+0", "", 0, "Host"});
+    ASSERT_TRUE(await<chess::net::ChallengeCreatedMsg>(host).has_value());
+
+    sendMsg(host, chess::net::JoinMsg{"Host", "1+0", ""});
+    sendMsg(host, chess::net::ChallengeCreateMsg{"1+0", "", 0, "Host"});
+    auto refused = await<chess::net::ErrorMsg>(host);
+    ASSERT_TRUE(refused.has_value());
+    EXPECT_EQ(refused->message, "You already have a challenge");
+
+    // Still in the queue: a second player on the same terms pairs at once.
+    auto guest = connectClient();
+    sendMsg(guest, chess::net::JoinMsg{"Guest", "1+0", ""});
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(host).has_value());
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(guest).has_value());
+}
+
 TEST_F(ChallengeE2eTest, UnknownOwnAndDuplicateCodesAreRefused)
 {
     auto host = connectClient();

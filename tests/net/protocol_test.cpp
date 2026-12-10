@@ -2186,6 +2186,34 @@ TEST(ProtocolRoundTrip, ServerPlayerProfile)
     EXPECT_TRUE(m->isGuest);
 }
 
+TEST(ProtocolRoundTrip, ServerPlayerProfileHistoryInANonLastClass)
+{
+    // The class rows are interleaved: each row's history follows its own
+    // header. A history on any row but the last must survive the round trip.
+    PlayerProfileMsg msg;
+    msg.name = "Ada";
+    msg.classes.push_back(ProfileClassRowMsg{
+        "bullet", 1610.0, 90.0, 4, 1, 0, {1500.0, 1610.0}});
+    msg.classes.push_back(ProfileClassRowMsg{
+        "blitz", 1720.0, 82.0, 12, 3, 2, {}});
+    msg.classes.push_back(ProfileClassRowMsg{
+        "rapid", 1490.0, 120.0, 1, 1, 0, {1490.0}});
+    ServerMessage server = msg;
+    sf::Packet p = freshPacket(serializeServer(server));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<PlayerProfileMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    ASSERT_EQ(m->classes.size(), 3u);
+    EXPECT_EQ(m->classes[0].ratingClass, "bullet");
+    ASSERT_EQ(m->classes[0].history.size(), 2u);
+    EXPECT_DOUBLE_EQ(m->classes[0].history[1], 1610.0);
+    EXPECT_EQ(m->classes[1].ratingClass, "blitz");
+    EXPECT_TRUE(m->classes[1].history.empty());
+    EXPECT_EQ(m->classes[2].ratingClass, "rapid");
+    ASSERT_EQ(m->classes[2].history.size(), 1u);
+}
+
 TEST(ProtocolGarbage, ServerPlayerProfileHistoryTooLongFails)
 {
     sf::Packet p;

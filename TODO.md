@@ -62,6 +62,7 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | 19 — Social layer & profiles | `v2.2.0` | Friends, presence, profiles, direct invites, lobby chat |
 | 20 — Variant expansion | `v2.3.0` | King of the Hill, Three-check, Antichess |
 | 20.3 — Crazyhouse | `v2.3.1` | done |
+| Audit — round 12 | `v2.3.2` | Variant lobby tags/pockets/promoted pockets, profile wire layout, invite/challenge/lobby-chat/social fixes |
 | 21 — Learning & content | `v2.4.0` | Opening explorer, puzzle themes/rating, PGN import, studies |
 | 22 — Daily / correspondence chess | `v2.5.0` | Persistent multi-day games across logins and restarts |
 | 23 — Platform, accessibility & fair play | `v2.6.0` | Windows/macOS, a11y, i18n, reporting and moderation |

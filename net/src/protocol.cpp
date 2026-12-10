@@ -704,15 +704,17 @@ bool writeServer(sf::Packet& packet, const PlayerProfileMsg& msg)
            << static_cast<int32_t>(msg.draws)
            << static_cast<int32_t>(msg.friendStatus)
            << static_cast<int32_t>(msg.classes.size());
-    for (const auto& row : msg.classes)
+    // Interleaved per row: the reader consumes each row's history right after
+    // its header. Emitting all headers first desynced any non-last history.
+    for (const auto& row : msg.classes) {
         packet << row.ratingClass << row.rating << row.deviation
                << static_cast<int32_t>(row.wins)
                << static_cast<int32_t>(row.losses)
                << static_cast<int32_t>(row.draws)
                << static_cast<int32_t>(row.history.size());
-    for (const auto& row : msg.classes)
         for (double point : row.history)
             packet << point;
+    }
     packet << static_cast<int32_t>(msg.recentGames.size());
     for (const auto& entry : msg.recentGames)
         writeEntry(packet, entry);

@@ -116,6 +116,56 @@ TEST_F(InviteE2eTest, DeclineNotifiesTheInviterAndSeatsNobody)
     EXPECT_NE(err->message.find("expired"), std::string::npos);
 }
 
+TEST_F(InviteE2eTest, DeclineRemovesOnlyTheDeclinedInvite)
+{
+    auto alice = login("Alice", "pw");
+    auto bob = login("Bob", "pw");
+    auto carol = login("Carol", "pw");
+
+    // Bob's invite is first in the registry, Alice's second. Declining
+    // Alice's must not erase Bob's.
+    sendMsg(bob, chess::net::InviteMsg{"Carol", "", "", 0, ""});
+    ASSERT_TRUE(await<chess::net::ServerInviteMsg>(carol).has_value());
+    sendMsg(alice, chess::net::InviteMsg{"Carol", "", "", 0, ""});
+    ASSERT_TRUE(await<chess::net::ServerInviteMsg>(carol).has_value());
+
+    sendMsg(carol, chess::net::InviteDeclineMsg{"Alice", ""});
+    auto declined = await<chess::net::InviteDeclinedMsg>(alice);
+    ASSERT_TRUE(declined.has_value());
+    EXPECT_EQ(declined->from, "Carol");
+
+    // Bob's invite is still live.
+    sendMsg(carol, chess::net::InviteAcceptMsg{"Bob", ""});
+    auto carolWelcome = await<chess::net::WelcomeMsg>(carol);
+    auto bobWelcome = await<chess::net::WelcomeMsg>(bob);
+    ASSERT_TRUE(carolWelcome.has_value());
+    ASSERT_TRUE(bobWelcome.has_value());
+    EXPECT_EQ(bobWelcome->opponent, "Carol");
+}
+
+TEST_F(InviteE2eTest, AcceptingAnInviteNotifiesTheAcceptorsOwnInvitee)
+{
+    // Bob has an outgoing invite to Dave; accepting Alice's invite must not
+    // leave Dave's prompt hanging for the full 60 s.
+    auto alice = login("Alice", "pw");
+    auto bob = login("Bob", "pw");
+    auto dave = login("Dave", "pw");
+
+    sendMsg(bob, chess::net::InviteMsg{"Dave", "", "", 0, ""});
+    ASSERT_TRUE(await<chess::net::ServerInviteMsg>(dave).has_value());
+
+    sendMsg(alice, chess::net::InviteMsg{"Bob", "", "", 0, ""});
+    ASSERT_TRUE(await<chess::net::ServerInviteMsg>(bob).has_value());
+
+    sendMsg(bob, chess::net::InviteAcceptMsg{"Alice", ""});
+    auto declined = await<chess::net::InviteDeclinedMsg>(dave);
+    ASSERT_TRUE(declined.has_value());
+    EXPECT_EQ(declined->from, "Bob");
+
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(bob).has_value());
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(alice).has_value());
+}
+
 TEST_F(InviteE2eTest, WithdrawNotifiesTheInvitee)
 {
     auto alice = login("Alice", "pw");

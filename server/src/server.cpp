@@ -1610,8 +1610,18 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             const std::string variant = pending->variant;
                             const chess::Color color = pending->color;
                             invites.removeFor(inviter);
-                            // The acceptor's own pending invite dies too.
-                            invites.removeFor(client);
+                            // The acceptor's own pending invite dies too; tell
+                            // its target so a stale prompt does not linger
+                            // (unless that target is the inviter we just
+                            // paired with).
+                            const auto ownInvite = invites.removeFor(client);
+                            if (ownInvite.has_value()
+                                && !spectateNameEquals(ownInvite->targetName,
+                                                       inviter.name))
+                                if (Client* target = onlineClientByName(
+                                        clients, ownInvite->targetName))
+                                    sendTo(*target, chess::net::InviteDeclinedMsg{
+                                        client.name});
                             leaveQueue(inviter);
                             leaveQueue(client);
                             unbindSpectator(inviter);
@@ -1660,11 +1670,15 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             if (incoming == nullptr)
                                 return;
                             Client* inviter = incoming->from;
-                            invites.removeTo(client.name);
-                            if (inviter != nullptr)
+                            // Remove the exact invite that was declined: a
+                            // target can hold several pending invites, and
+                            // removeTo(any target) could erase another one.
+                            if (inviter != nullptr) {
+                                invites.removeFor(*inviter);
                                 sendTo(*inviter,
                                     chess::net::InviteDeclinedMsg{
                                         client.name});
+                            }
                             }();
                         }
                         else if (auto* lobbyChat = std::get_if<
@@ -1700,7 +1714,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             const chess::net::LobbyChatBroadcastMsg line{
                                 client.name, lobbyChat->text};
                             for (auto& other : clients) {
+                                // Lobby members only: a watcher is Connected
+                                // too, but is not in the lobby.
                                 if (other->isBot
+                                    || other->spectating != nullptr
                                     || other->state != ClientState::Connected)
                                     continue;
                                 sendTo(*other, line);
@@ -1777,11 +1794,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 row.whiteName = white.name;
                                 row.blackName = black.name;
                                 row.timeControl = match->timeControl();
-                                // The Match does not carry its tag (12.1): a
-                                // non-empty start FEN is the Chess960 marker.
-                                row.variant = match->startFen().empty()
-                                    ? std::string()
-                                    : std::string(chess::net::Chess960Variant);
+                                // Match carries its rules tag since phase 20;
+                                // deriving it from the start FEN alone hid the
+                                // new variants from the lobby (only 960 has one).
+                                row.variant = std::string(
+                                    chess::variantTag(match->variant()));
                                 row.spectators = match->spectatorCount();
                                 list.games.push_back(std::move(row));
                             }
@@ -2036,8 +2053,6 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             }
                             if (!resolveGuestName(client, players, create->name))
                                 return;
-                            leaveQueue(client);
-                            unbindSpectator(client);
                             auto challenge = challenges.create(
                                 client,
                                 canonicalTimeControl(create->timeControl),
@@ -2049,6 +2064,11 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                     "You already have a challenge"});
                                 return;
                             }
+                            // Only a real challenge changes the connection's
+                            // intent: a refused create must not silently
+                            // de-queue a waiting player.
+                            leaveQueue(client);
+                            unbindSpectator(client);
                             sendTo(client, chess::net::ChallengeCreatedMsg{
                                 challenge->code, challenge->timeControl,
                                 challenge->variant});
@@ -2210,12 +2230,25 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 // 19.2: a fresh login announces the account
                                 // as online to its accepted friends.
                                 if (client.playerId.has_value()
-                                    && client.playerId != priorAccount)
+                                    && client.playerId != priorAccount) {
+                                    // A rebrand off an account leaves the old
+                                    // one offline to its friends — unless
+                                    // another connection still holds it.
+                                    if (priorAccount.has_value()
+                                        && onlineAccountClient(clients,
+                                               *priorAccount) == nullptr)
+                                        notifyFriendsOfPresence(clients, players,
+                                            *priorAccount, 3);
                                     notifyFriendsOfPresence(clients, players,
                                         *client.playerId, 2);
+                                }
                             } else if (auto* join = std::get_if<chess::net::JoinMsg>(&*msg)) {
                                 // Audit 1.10: queueing unbinds the stands.
                                 unbindSpectator(client);
+                                // One intent at a time: a stale arena/Swiss
+                                // row must not re-seat this connection while
+                                // it waits in the ordinary queue.
+                                leaveMembership(client);
                                 // IIFE (audit 1.2): the guest-join refusals
                                 // below must not escape the per-client loop
                                 // with a bare break — there is no switch at

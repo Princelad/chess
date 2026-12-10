@@ -155,6 +155,32 @@ TEST_F(ProfileE2eTest, RecentGamesAppearOnTheProfile)
     EXPECT_TRUE(profile->recentGames[0].rated);
 }
 
+TEST_F(ProfileE2eTest, RatedGameFillsThatClassHistoryAndTheProfileDecodes)
+{
+    // Regression: the wire used to emit every class header before any
+    // history, so a profile with history in a non-last class failed to
+    // deserialize. A rated 1+0 (bullet) game puts history in class 0.
+    auto alice = login("Alice", "pw");
+    auto bob = login("Bob", "pw");
+
+    sendMsg(alice, chess::net::JoinMsg{"Alice", "1+0", ""});
+    sendMsg(bob, chess::net::JoinMsg{"Bob", "1+0", ""});
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(alice).has_value());
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(bob).has_value());
+    ASSERT_TRUE(playMove(alice, "f3"));
+    sendMsg(bob, chess::net::ResignMsg{});
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(alice).has_value());
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(bob).has_value());
+
+    sendMsg(alice, chess::net::PlayerProfileRequestMsg{"Alice"});
+    auto profile = await<chess::net::PlayerProfileMsg>(alice);
+    ASSERT_TRUE(profile.has_value());
+    ASSERT_EQ(profile->classes.size(), 5u);
+    EXPECT_EQ(profile->classes[0].ratingClass, "bullet");
+    EXPECT_FALSE(profile->classes[0].history.empty());
+    EXPECT_TRUE(profile->classes[2].history.empty());
+}
+
 TEST_F(ProfileE2eTest, GuestProfileComesFromTheArchive)
 {
     auto alice = login("Alice", "pw");

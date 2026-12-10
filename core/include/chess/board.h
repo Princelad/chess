@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -77,6 +78,11 @@ struct State {
     // Crazyhouse pockets, indexed [Color][PieceType 0..4 = pawn..queen].
     // Never in FEN and never in the repetition key (Board::isRepetition).
     std::array<std::array<int, 5>, 2> pockets = {};
+    // Crazyhouse: one bit per square holding a promoted piece. A captured
+    // promoted piece returns to the pocket as a pawn, so the board must know.
+    // shortcut: not in FEN — only SAN replay reconstructs it; upgrade if a
+    // FEN snapshot ever has to preserve promoted pieces.
+    std::array<std::uint64_t, 2> promoted = {};
 };
 
 struct Snapshot {
@@ -140,6 +146,22 @@ public:
         const int i = static_cast<int>(type);
         if (i >= 0 && i < 5)
             m_state.pockets[static_cast<int>(color) & 1][static_cast<std::size_t>(i)] = count;
+    }
+
+    bool isPromoted(Square sq) const
+    {
+        return !offBoard(sq)
+            && (m_state.promoted[sq >> 6] & (std::uint64_t{1} << (sq & 63))) != 0;
+    }
+    void setPromoted(Square sq)
+    {
+        if (!offBoard(sq))
+            m_state.promoted[sq >> 6] |= (std::uint64_t{1} << (sq & 63));
+    }
+    void clearPromoted(Square sq)
+    {
+        if (!offBoard(sq))
+            m_state.promoted[sq >> 6] &= ~(std::uint64_t{1} << (sq & 63));
     }
 
     void setSideToMove(Color color) { m_state.sideToMove = color; }

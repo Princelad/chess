@@ -5,6 +5,6 @@
 // table (phase 19 closes as v2.2.0).
 namespace chess::client {
 
-inline constexpr const char* kAppVersion = "2.3.1";
+inline constexpr const char* kAppVersion = "2.3.2";
 
 } // namespace chess::client

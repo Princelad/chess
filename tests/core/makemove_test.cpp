@@ -628,6 +628,32 @@ TEST(MakeMove, EnPassantCaptureFillsThePocket)
     EXPECT_TRUE(board->isEmpty(squareOf(File::D, Rank::R5)));
 }
 
+TEST(MakeMove, CapturedPromotedPieceRevertsToPawnInThePocket)
+{
+    // Crazyhouse: a promoted queen captured later goes back as a pawn.
+    auto board = fromFen("k7/1P6/8/8/8/8/8/1r5K w - - 0 1");
+    ASSERT_TRUE(board.has_value());
+    board->setVariant(Variant::Crazyhouse);
+
+    const Square b8 = squareOf(File::B, Rank::R8);
+    board->makeMove(promotionMove(squareOf(File::B, Rank::R7), b8,
+                                  PieceType::Queen));
+    EXPECT_TRUE(board->isPromoted(b8));
+
+    // The flag follows the piece when it moves.
+    const Square b5 = squareOf(File::B, Rank::R5);
+    board->setSideToMove(Color::White); // test-only: give White a second move
+    board->makeMove(move(b8, b5));
+    EXPECT_FALSE(board->isPromoted(b8));
+    EXPECT_TRUE(board->isPromoted(b5));
+
+    board->setSideToMove(Color::Black);
+    board->makeMove(captureMove(squareOf(File::B, Rank::R1), b5));
+    EXPECT_EQ(board->pocketCount(Color::Black, PieceType::Pawn), 1);
+    EXPECT_EQ(board->pocketCount(Color::Black, PieceType::Queen), 0);
+    EXPECT_FALSE(board->isPromoted(b5));
+}
+
 TEST(MakeMove, DropPlacesFromPocketAndUndoRestores)
 {
     auto board = fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
