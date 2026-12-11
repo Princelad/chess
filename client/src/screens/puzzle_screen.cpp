@@ -54,7 +54,6 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
         {panelLayout_.buttonWidth, panelLayout_.buttonHeight}));
     dailyBtn_.setOnClick([this] { enterDailyMode(); });
 
-    themeBtn_.setLabel("Theme: All");
     themeBtn_.setIcon(std::nullopt);
     themeBtn_.setStyle(ui::buttonCycle());
     themeBtn_.setRect(sf::FloatRect(
