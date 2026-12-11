@@ -101,6 +101,7 @@ struct BoardLayout {
     float puzzleStatusY = 0.f;
     float puzzleSolutionY = 0.f;
     float puzzleDailyY = 0.f; // 17.2: daily-streak + all-time stats line
+    float puzzleThemeY = 0.f; // 21.2: active-theme accuracy line
     float buttonInsetX = 0.f;
     float buttonWidth = 0.f;
     float buttonHeight = 0.f;

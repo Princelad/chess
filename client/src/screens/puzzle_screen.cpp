@@ -1,6 +1,7 @@
 #include "puzzle_screen.h"
 
 #include "daily.h"
+#include "puzzle_tactics.h"
 #include "ui/theme.h"
 #include "asset_paths.h"
 #include "keyboard.h"
@@ -30,9 +31,11 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
 {
     puzzles_ = loadPuzzlesFromDirs(assetRoots());
     streak_.best = app_.config().getInt("puzzle.best_streak", 0);
+    themeFilter_ = app_.config().get("puzzle.theme_filter");
+    rebuildThemeFilter();
 
     if (!puzzles_.empty())
-        loadPuzzle(0);
+        loadPuzzle(filtered_.empty() ? 0 : filtered_.front());
     else
         setStatus("No puzzles found (missing puzzles.pgn)", 999.f);
 
@@ -50,6 +53,14 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
          panelLayout_.buttonY(4)},
         {panelLayout_.buttonWidth, panelLayout_.buttonHeight}));
     dailyBtn_.setOnClick([this] { enterDailyMode(); });
+
+    themeBtn_.setIcon(std::nullopt);
+    themeBtn_.setStyle(ui::buttonCycle());
+    themeBtn_.setRect(sf::FloatRect(
+        {panelLayout_.panelX + panelLayout_.buttonInsetX,
+         panelLayout_.buttonY(5)},
+        {panelLayout_.buttonWidth, panelLayout_.buttonHeight}));
+    themeBtn_.setOnClick([this] { cycleThemeFilter(); });
 
     auto place = [&](Button& b, int fromBottom) {
         b.setRect(sf::FloatRect(
@@ -91,9 +102,92 @@ const Puzzle* PuzzleScreen::current() const
     return &puzzles_[index_];
 }
 
+void PuzzleScreen::rebuildThemeFilter()
+{
+    const auto themes = puzzleThemes(puzzles_);
+    if (!themeFilter_.empty()
+        && std::find(themes.begin(), themes.end(), themeFilter_)
+            == themes.end())
+        themeFilter_.clear(); // stale hand-edited / removed tag -> All
+    filtered_ = puzzleIndicesForTheme(puzzles_, themeFilter_);
+    themeBtn_.setLabel(themeFilter_.empty() ? "Theme: All"
+                                            : "Theme: " + themeFilter_);
+}
+
+void PuzzleScreen::cycleThemeFilter()
+{
+    const auto themes = puzzleThemes(puzzles_);
+    if (themes.empty())
+        return;
+    int pos = -1;
+    if (!themeFilter_.empty()) {
+        const auto it = std::find(themes.begin(), themes.end(), themeFilter_);
+        if (it != themes.end())
+            pos = static_cast<int>(it - themes.begin());
+    }
+    ++pos;
+    themeFilter_ = pos >= static_cast<int>(themes.size()) ? "" : themes[pos];
+    app_.config().set("puzzle.theme_filter", themeFilter_);
+    app_.config().save();
+    rebuildThemeFilter();
+    if (!daily_ && !filtered_.empty())
+        loadPuzzle(filtered_.front());
+}
+
+void PuzzleScreen::rateAttempt(bool solved)
+{
+    const auto* puzzle = current();
+    if (attemptRated_ || !puzzle)
+        return;
+    attemptRated_ = true;
+
+    auto& cfg = app_.config();
+    const int opponent = tactics::puzzleDifficulty(puzzle->mateIn());
+    cfg.setInt("puzzle.rating",
+        tactics::ratingAfter(cfg.getInt("puzzle.rating",
+                                       tactics::kInitialRating),
+            opponent, solved));
+    cfg.setInt("puzzle.rating_games",
+        cfg.getInt("puzzle.rating_games", 0) + 1);
+    if (solved)
+        cfg.setInt("puzzle.rating_solves",
+            cfg.getInt("puzzle.rating_solves", 0) + 1);
+    for (const auto& theme : puzzle->themes) {
+        const std::string base = "puzzle.theme." + theme;
+        cfg.setInt(base + ".attempts", cfg.getInt(base + ".attempts", 0) + 1);
+        if (solved)
+            cfg.setInt(base + ".solved", cfg.getInt(base + ".solved", 0) + 1);
+    }
+    cfg.save();
+}
+
+std::string PuzzleScreen::themeAccuracyLine() const
+{
+    const auto& cfg = app_.config();
+    int attempts = 0;
+    int solved = 0;
+    if (themeFilter_.empty()) {
+        attempts = cfg.getInt("puzzle.rating_games", 0);
+        solved = cfg.getInt("puzzle.rating_solves", 0);
+    } else {
+        const std::string base = "puzzle.theme." + themeFilter_;
+        attempts = cfg.getInt(base + ".attempts", 0);
+        solved = cfg.getInt(base + ".solved", 0);
+    }
+    if (attempts <= 0)
+        return (themeFilter_.empty() ? std::string("Themes")
+                                     : themeFilter_)
+            + ": no attempts yet";
+    const int pct = tactics::accuracyPercent(solved, attempts);
+    return (themeFilter_.empty() ? std::string("Themes") : themeFilter_)
+        + ": " + std::to_string(solved) + "/" + std::to_string(attempts)
+        + " (" + std::to_string(pct) + "%)";
+}
+
 void PuzzleScreen::loadPuzzle(int index)
 {
     index_ = index;
+    attemptRated_ = false;
     resetPosition();
 
     const auto* puzzle = current();
@@ -316,6 +410,7 @@ void PuzzleScreen::fireReply()
 void PuzzleScreen::onSolved()
 {
     solved_ = true;
+    rateAttempt(true);
     streak_.onSolved();
     app_.config().setInt("puzzle.best_streak", streak_.best);
     app_.config().save();
@@ -340,6 +435,7 @@ void PuzzleScreen::onSolved()
 
 void PuzzleScreen::onWrongMove()
 {
+    rateAttempt(false);
     streak_.onFail();
     setStatus("Not the move - puzzle restarted. Streak reset to 0.", 4.f);
     deselect();
@@ -359,6 +455,7 @@ void PuzzleScreen::hint()
         return;
 
     if (hintLevel_ == 0) {
+        rateAttempt(false); // the first hint makes the attempt assisted
         ++hintLevel_;
         const auto& m = puzzle->solution[solutionPly_];
         annotations_.clear();
@@ -407,6 +504,7 @@ void PuzzleScreen::revealSolution()
     if (!puzzle || solved_ || revealed_)
         return;
 
+    rateAttempt(false);
     streak_.onFail();
     revealed_ = true;
     hintLevel_ = 2;
@@ -424,9 +522,14 @@ void PuzzleScreen::nextPuzzle()
         leaveDailyMode();
         return;
     }
-    if (puzzles_.empty())
+    if (filtered_.empty())
         return;
-    loadPuzzle((index_ + 1) % static_cast<int>(puzzles_.size()));
+    const auto it = std::find(filtered_.begin(), filtered_.end(), index_);
+    const int pos = it == filtered_.end()
+        ? 0
+        : (static_cast<int>(it - filtered_.begin()) + 1)
+            % static_cast<int>(filtered_.size());
+    loadPuzzle(filtered_[pos]);
 }
 
 void PuzzleScreen::enterDailyMode()
@@ -456,7 +559,8 @@ void PuzzleScreen::leaveDailyMode()
 {
     daily_ = false;
     nextBtn_.setLabel("Next puzzle");
-    loadPuzzle(0);
+    if (!filtered_.empty())
+        loadPuzzle(filtered_.front());
 }
 
 void PuzzleScreen::refreshDailyStats()
@@ -668,6 +772,7 @@ void PuzzleScreen::handleEvent(const sf::Event& event)
     if (solutionBtn_.handleEvent(event, local)) return;
     if (nextBtn_.handleEvent(event, local)) return;
     if (dailyBtn_.handleEvent(event, local)) return;
+    if (themeBtn_.handleEvent(event, local)) return;
 
     if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
         if (mb->button == sf::Mouse::Button::Left) {
@@ -859,10 +964,16 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
         if (std::strftime(buf, sizeof(buf), "%b %d", &tm) > 0)
             title += std::string("  -  ") + buf;
     } else if (puzzle) {
+        // Position within the active filtered set (All keeps absolute order).
+        const auto it = std::find(filtered_.begin(), filtered_.end(), index_);
+        const int pos = it == filtered_.end()
+            ? index_ + 1
+            : static_cast<int>(it - filtered_.begin()) + 1;
+        const int count = static_cast<int>(filtered_.size());
         const char* side =
             puzzle->solverColor == chess::Color::White ? "White" : "Black";
-        title = "Puzzle " + std::to_string(index_ + 1) + " of " +
-                std::to_string(puzzles_.size()) + "  -  " + side +
+        title = "Puzzle " + std::to_string(pos) + " of " +
+                std::to_string(count) + "  -  " + side +
                 " mates in " + std::to_string(puzzle->mateIn());
     }
     sf::Text titleText(font, title, 15);
@@ -913,14 +1024,30 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
         window.draw(dailyText);
     }
 
+    // 21.2 tactics dashboard: rating plus the active theme's accuracy.
+    {
+        const int rating =
+            app_.config().getInt("puzzle.rating", tactics::kInitialRating);
+        sf::Text ratingText(font,
+                            "Rating " + std::to_string(rating) + "  -  "
+                                + themeAccuracyLine(),
+                            13);
+        ratingText.setFillColor(ui::pal::textGhost);
+        ratingText.setPosition({px + panelLayout_.buttonInsetX,
+                                panelLayout_.puzzleThemeY});
+        window.draw(ratingText);
+    }
+
     hintBtn_.setEnabled(puzzle && !solved_);
     solutionBtn_.setEnabled(puzzle && !solved_ && !revealed_);
     nextBtn_.setEnabled(puzzle);
     dailyBtn_.setEnabled(puzzle && !daily_);
+    themeBtn_.setEnabled(puzzle && !daily_);
     hintBtn_.draw(window, font);
     solutionBtn_.draw(window, font);
     nextBtn_.draw(window, font);
     if (!daily_) dailyBtn_.draw(window, font);
+    if (!daily_) themeBtn_.draw(window, font);
     backBtn_.draw(window, font);
 
     if (showingHelp_) drawHelpOverlay(window);

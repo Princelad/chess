@@ -43,9 +43,11 @@ RushScreen::RushScreen(App& app)
         if (selectState_ || run_.over || !solverTurn())
             return;
         if (run_.step(rush::Step::Skipped)) {
+            rateAttempt(false);
             finishRun();
             return;
         }
+        rateAttempt(false);
         setStatus("Skipped - streak reset.", 3.f);
         armAdvance(0.5f);
     });
@@ -53,7 +55,7 @@ RushScreen::RushScreen(App& app)
 
 void RushScreen::startRun(rush::Mode mode)
 {
-    if (puzzles_.empty())
+    if (filtered_.empty())
         return;
 
     // Per-session feed: a fresh seed each run, recorded in config so the
@@ -68,14 +70,14 @@ void RushScreen::startRun(rush::Mode mode)
                          static_cast<int>(seed_ & 0x7FFFFFFF));
     app_.config().save();
 
-    order_ = rush::shuffledOrder(seed_, static_cast<int>(puzzles_.size()));
+    order_ = rush::shuffledOrder(seed_, static_cast<int>(filtered_.size()));
     orderPos_ = 0;
     selectState_ = false;
     advanceTimer_ = -1.f;
     run_ = rush::Run::start(mode, app_.config().getInt(rush::bestKey(mode), 0));
 
     nextBtn_.setLabel("Next puzzle");
-    loadPuzzle(order_[0]);
+    loadPuzzle(filtered_[order_[0]]);
 }
 
 void RushScreen::finishRun()
@@ -102,17 +104,17 @@ void RushScreen::finishRun()
 
 void RushScreen::advancePuzzle()
 {
-    if (puzzles_.empty())
+    if (filtered_.empty())
         return;
     ++orderPos_;
     if (orderPos_ >= static_cast<int>(order_.size())) {
         // Pool exhausted: reshuffle from the seed stream and loop (only
         // Survival outlasts the bundled set).
         seed_ = seed_ * 6364136223846793005ull + 1442695040888963407ull;
-        order_ = rush::shuffledOrder(seed_, static_cast<int>(puzzles_.size()));
+        order_ = rush::shuffledOrder(seed_, static_cast<int>(filtered_.size()));
         orderPos_ = 0;
     }
-    loadPuzzle(order_[orderPos_]);
+    loadPuzzle(filtered_[order_[orderPos_]]);
 }
 
 void RushScreen::armAdvance(float seconds)
@@ -153,6 +155,7 @@ void RushScreen::onSolved()
 void RushScreen::onWrongMove()
 {
     // NOT the base restart: a rush run advances to the next puzzle.
+    rateAttempt(false);
     streak_.onFail();
     deselect();
     clearBoardInput();
@@ -390,6 +393,7 @@ void RushScreen::drawRunPanel(sf::RenderWindow& window)
     // would swap the board mid-run). Keep them inert while live.
     nextBtn_.setEnabled(run_.over);
     dailyBtn_.setEnabled(false);
+    themeBtn_.setEnabled(false); // 21.2: cycling the pool mid-run would swap the board
 
     if (run_.over) {
         nextBtn_.draw(window, font);

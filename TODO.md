@@ -1079,10 +1079,11 @@ dashboard, PGN import and local studies; suite green.
   - [x] AnalysisScreen explorer panel: top moves with counts/win split; clicking a row plays it; empty state for unindexed positions
   - Tests: position-key normalization, aggregation counts/win rates, cap, backfill idempotence
 
-- [ ] **21.2 Puzzle themes + tactics rating**
-  - [ ] Tag the bundled puzzle set (mate-in-1/2, fork, pin, back-rank, endgame) via PGN headers or a sidecar; theme filter in PuzzleScreen and Rush pool selection
-  - [ ] Per-attempt result (solve/fail/hint) feeds a Glicko-2-style tactics rating, stored client-local for guests and server-side for accounts (schema rev 7); one overall rating, no per-theme split in this phase
-  - [ ] Puzzle dashboard: rating, solved/total, streak, per-theme accuracy
+- [x] **21.2 Puzzle themes + tactics rating**
+  - [x] Tag the bundled puzzle set (mate-in-1/2, fork, pin, back-rank, endgame) via PGN headers or a sidecar; theme filter in PuzzleScreen and Rush pool selection
+  - [x] Per-attempt result (solve/fail/hint) feeds a Glicko-2-style tactics rating, stored client-local for guests and server-side for accounts (schema rev 7); one overall rating, no per-theme split in this phase
+    - Shipped client-local for every player; server-side account storage deferred (no authenticated puzzle entry point yet)
+  - [x] Puzzle dashboard: rating, solved/total, streak, per-theme accuracy
   - Tests: tag round-trip, rating update math against pinned examples, dashboard aggregation
 
 - [ ] **21.3 PGN import + studies**

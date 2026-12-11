@@ -109,6 +109,7 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
         l.puzzleStatusY = 68.f;
         l.puzzleSolutionY = 96.f;
         l.puzzleDailyY = l.puzzleSolutionY + 22.f;
+        l.puzzleThemeY = l.puzzleDailyY + 20.f; // 21.2: theme accuracy line
 
         l.buttonInsetX = 14.f;
         l.buttonWidth = 150.f;
