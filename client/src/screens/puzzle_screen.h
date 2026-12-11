@@ -57,6 +57,10 @@ protected:
     void enterDailyMode();
     void leaveDailyMode();
     void revealLine();
+    void rebuildThemeFilter();
+    void cycleThemeFilter();
+    void rateAttempt(bool solved);
+    std::string themeAccuracyLine() const;
 
     void selectPiece(int file, int rank);
     void tryMove(int targetFile, int targetRank);
@@ -116,6 +120,13 @@ protected:
     Button nextBtn_;
     Button backBtn_;
     Button dailyBtn_; // 17.2: normal-mode entry into the daily puzzle
+    Button themeBtn_; // 21.2: theme filter cycler
+
+    // 21.2 themes + tactics rating. `filtered_` holds absolute puzzle
+    // indices; empty filter = the whole set.
+    std::string themeFilter_;
+    std::vector<int> filtered_;
+    bool attemptRated_ = false; // one rated attempt per puzzle load
 
     // 17.2 daily mode state (daily_ = the date-seeded one-a-day puzzle).
     bool daily_ = false;

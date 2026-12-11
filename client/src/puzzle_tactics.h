@@ -36,4 +36,13 @@ inline int ratingAfter(int player, int opponent, bool solved,
         kMaxRating);
 }
 
+// Dashboard aggregation: rounded solve percentage, 0 with no attempts.
+inline int accuracyPercent(int solved, int attempts)
+{
+    if (attempts <= 0)
+        return 0;
+    return std::clamp(
+        static_cast<int>(100.0 * solved / attempts + 0.5), 0, 100);
+}
+
 } // namespace chess::client::tactics

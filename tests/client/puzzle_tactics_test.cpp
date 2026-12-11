@@ -43,3 +43,12 @@ TEST(PuzzleTactics, CustomKScalesTheStep)
     const int large = tactics::ratingAfter(1200, 1400, true, 64);
     EXPECT_LT(small, large);
 }
+
+TEST(PuzzleTactics, AccuracyPercentRounds)
+{
+    EXPECT_EQ(tactics::accuracyPercent(0, 0), 0);
+    EXPECT_EQ(tactics::accuracyPercent(0, 5), 0);
+    EXPECT_EQ(tactics::accuracyPercent(1, 3), 33);
+    EXPECT_EQ(tactics::accuracyPercent(2, 3), 67);
+    EXPECT_EQ(tactics::accuracyPercent(3, 3), 100);
+}
