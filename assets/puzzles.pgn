@@ -1,5 +1,7 @@
 [Event "Back-rank breakthrough"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "backRank"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"]
@@ -8,6 +10,8 @@
 
 [Event "Back-rank breakthrough (black)"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "backRank"]
 [Result "0-1"]
 [SetUp "1"]
 [FEN "r5k1/8/8/8/8/8/5PPP/6K1 b - - 0 1"]
@@ -16,6 +20,8 @@
 
 [Event "The self-blocked king"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "smothered"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "6rk/6pp/8/4N3/8/8/8/6K1 w - - 0 1"]
@@ -24,6 +30,8 @@
 
 [Event "The self-blocked king (black)"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "smothered"]
 [Result "0-1"]
 [SetUp "1"]
 [FEN "1k6/8/8/8/3n4/8/PP6/KR6 b - - 0 1"]
@@ -32,6 +40,8 @@
 
 [Event "Ladder finish"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "ladder"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "7k/R7/8/8/8/8/8/1R5K w - - 0 1"]
@@ -40,6 +50,8 @@
 
 [Event "Ladder finish (black)"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "ladder"]
 [Result "0-1"]
 [SetUp "1"]
 [FEN "k5r1/8/8/8/8/8/7r/K7 b - - 0 1"]
@@ -48,6 +60,8 @@
 
 [Event "Touching the king"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "queenMate"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "6k1/8/1P4K1/8/8/8/1Q6/8 w - - 0 1"]
@@ -56,6 +70,8 @@
 
 [Event "Cutting the eighth rank"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "backRank"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "6k1/5pp1/3R2Q1/8/8/8/8/1K6 w - - 0 1"]
@@ -64,6 +80,8 @@
 
 [Event "Knight and rook"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "rookMate"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "1k6/p7/1N6/8/5R2/8/7B/6K1 w - - 0 1"]
@@ -72,6 +90,8 @@
 
 [Event "Covered capture"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "captureMate"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "4k3/5r2/8/3Q3Q/8/8/8/1K6 w - - 0 1"]
@@ -80,6 +100,8 @@
 
 [Event "Rook-backed queen"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "queenMate"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "5k2/5pp1/8/8/3Q4/5BR1/8/1K6 w - - 0 1"]
@@ -88,6 +110,8 @@
 
 [Event "Anastasia's finish"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "anastasia"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "8/4N1pk/8/8/8/2R5/8/6K1 w - - 0 1"]
@@ -96,6 +120,8 @@
 
 [Event "Removing the guard"]
 [Site "Chess"]
+[Theme "mateIn1"]
+[Theme "deflection"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "3r2k1/5ppp/8/8/3Q4/8/5PPP/R5K1 w - - 0 1"]
@@ -104,6 +130,8 @@
 
 [Event "Cornering the king"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "endgame"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "4k3/3p4/1Q6/8/7N/B7/8/2K5 w - - 0 1"]
@@ -112,6 +140,8 @@
 
 [Event "Forked diagonals"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "fork"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "6k1/2p4p/8/8/4R3/2Q5/8/1K6 w - - 0 1"]
@@ -120,6 +150,8 @@
 
 [Event "Sweeping rooks (black)"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "ladder"]
 [Result "0-1"]
 [SetUp "1"]
 [FEN "5k2/2r5/8/r7/8/8/P7/1K6 b - - 0 1"]
@@ -128,6 +160,8 @@
 
 [Event "Queenside net (black)"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "queenMate"]
 [Result "0-1"]
 [SetUp "1"]
 [FEN "1k6/3rq3/8/8/8/8/8/6K1 b - - 0 1"]
@@ -136,6 +170,8 @@
 
 [Event "Bishop pair (black)"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "queenMate"]
 [Result "0-1"]
 [SetUp "1"]
 [FEN "4k3/q7/8/3n4/8/7b/5P2/6K1 b - - 0 1"]
@@ -144,6 +180,8 @@
 
 [Event "Two queens (black)"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "queenMate"]
 [Result "0-1"]
 [SetUp "1"]
 [FEN "6k1/8/1q6/8/5q2/8/3R4/2K5 b - - 0 1"]
@@ -152,6 +190,8 @@
 
 [Event "Escalating checks"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "rookMate"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "6k1/5p1p/8/5R2/8/3Q3N/8/1K6 w - - 0 1"]
@@ -160,6 +200,8 @@
 
 [Event "The repeating ladder"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "ladder"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "1k6/8/2R2R2/8/8/8/8/6K1 w - - 0 1"]
@@ -168,6 +210,8 @@
 
 [Event "Bishop's last word"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "queenMate"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "6k1/5p2/1Q6/8/8/5B2/8/2K5 w - - 0 1"]
@@ -176,6 +220,8 @@
 
 [Event "Pincer mate"]
 [Site "Chess"]
+[Theme "mateIn2"]
+[Theme "rookMate"]
 [Result "1-0"]
 [SetUp "1"]
 [FEN "4k3/8/1N3R2/6R1/8/8/8/1K6 w - - 0 1"]

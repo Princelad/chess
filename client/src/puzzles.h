@@ -20,6 +20,9 @@ struct Puzzle {
     std::string startFen;
     std::vector<chess::Move> solution;
     chess::Color solverColor = chess::Color::None;
+    // Authored PGN `Theme` headers (21.2): deduped, in header order. One of
+    // them is the difficulty tag (mateIn1/mateIn2); the rest are motifs.
+    std::vector<std::string> themes;
 
     // Solver moves only; replies ride along, so a k-move mate line is
     // 2k-1 plies and ends on the solver's move.
@@ -40,6 +43,13 @@ std::vector<Puzzle> puzzlesFromPgn(const std::vector<chess::PgnGame>& games);
 // wins) and returns its verified puzzles; a missing file yields an empty
 // set — the screen degrades gracefully rather than erroring.
 std::vector<Puzzle> loadPuzzlesFromDirs(const std::vector<std::string>& dirs);
+
+// 21.2 theme helpers: sorted unique tags across the set, and the absolute
+// puzzle indices carrying `theme` (empty theme = the whole set). The screen
+// keeps absolute indices so `PuzzleScreen::current()` stays unchanged.
+std::vector<std::string> puzzleThemes(const std::vector<Puzzle>& puzzles);
+std::vector<int> puzzleIndicesForTheme(const std::vector<Puzzle>& puzzles,
+    const std::string& theme);
 
 // Pure streak state: a solve raises the current streak (and best), a wrong
 // move or a revealed solution zeroes it. Best-streak persistence is the

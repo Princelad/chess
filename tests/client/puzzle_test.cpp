@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -157,6 +158,84 @@ TEST(PuzzleLoad, MissingDirsYieldNothing)
 {
     EXPECT_TRUE(loadPuzzlesFromDirs(
         {"no/such/dir/", "still/nothing/"}).empty());
+}
+
+// ── 21.2 themes ─────────────────────────────────────────────────────────────
+
+TEST(PuzzleThemes, ParsesAndDedupesHeaders)
+{
+    auto puzzles = parse(
+        "[SetUp \"1\"]\n"
+        "[Theme \"mateIn1\"]\n"
+        "[Theme \"backRank\"]\n"
+        "[Theme \"backRank\"]\n"
+        "[FEN \"6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1\"]\n"
+        "\n"
+        "1. Ra8# 1-0\n");
+    ASSERT_EQ(puzzles.size(), 1u);
+    EXPECT_EQ(puzzles.front().themes,
+              (std::vector<std::string>{"mateIn1", "backRank"}));
+}
+
+TEST(PuzzleThemes, SortedUniqueList)
+{
+    std::vector<Puzzle> set(3);
+    set[0].themes = {"ladder", "mateIn1"};
+    set[1].themes = {"backRank", "mateIn1"};
+    set[2].themes = {};
+    EXPECT_EQ(puzzleThemes(set),
+              (std::vector<std::string>{"backRank", "ladder", "mateIn1"}));
+}
+
+TEST(PuzzleThemes, FiltersIndices)
+{
+    std::vector<Puzzle> set(3);
+    set[0].themes = {"mateIn1", "ladder"};
+    set[1].themes = {"mateIn1", "backRank"};
+    set[2].themes = {"mateIn2", "ladder"};
+    EXPECT_EQ(puzzleIndicesForTheme(set, ""),
+              (std::vector<int>{0, 1, 2}));
+    EXPECT_EQ(puzzleIndicesForTheme(set, "ladder"),
+              (std::vector<int>{0, 2}));
+    EXPECT_EQ(puzzleIndicesForTheme(set, "backRank"),
+              (std::vector<int>{1}));
+    EXPECT_TRUE(puzzleIndicesForTheme(set, "nope").empty());
+}
+
+TEST(PuzzleAsset, ThemesMatchLinesAndAllowlist)
+{
+    const char* roots[] = {"assets/", "../assets/", "../../assets/",
+                           "../../../assets/"};
+    std::vector<Puzzle> set;
+    for (const char* root : roots) {
+        if (std::filesystem::exists(std::string(root) + "puzzles.pgn")) {
+            set = loadPuzzlesFromDirs({root});
+            break;
+        }
+    }
+    ASSERT_EQ(set.size(), 23u);
+
+    const std::vector<std::string> allowed = {
+        "mateIn1", "mateIn2", "backRank", "smothered", "ladder", "queenMate",
+        "rookMate", "captureMate", "anastasia", "deflection", "endgame",
+        "fork"};
+    for (const auto& puzzle : set) {
+        ASSERT_GE(puzzle.themes.size(), 2u) << puzzle.startFen;
+        int difficultyTags = 0;
+        for (const auto& theme : puzzle.themes) {
+            EXPECT_NE(std::find(allowed.begin(), allowed.end(), theme),
+                      allowed.end())
+                << "unknown theme " << theme << " in " << puzzle.startFen;
+            if (theme == "mateIn1" || theme == "mateIn2")
+                ++difficultyTags;
+        }
+        EXPECT_EQ(difficultyTags, 1) << puzzle.startFen;
+        const std::string expected =
+            "mateIn" + std::to_string(puzzle.mateIn());
+        EXPECT_NE(std::find(puzzle.themes.begin(), puzzle.themes.end(), expected),
+                  puzzle.themes.end())
+            << puzzle.startFen;
+    }
 }
 
 TEST(PuzzleAsset, BundledSetLoadsAndIsSound)
