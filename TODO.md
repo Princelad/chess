@@ -1086,10 +1086,11 @@ dashboard, PGN import and local studies; suite green.
   - [x] Puzzle dashboard: rating, solved/total, streak, per-theme accuracy
   - Tests: tag round-trip, rating update math against pinned examples, dashboard aggregation
 
-- [ ] **21.3 PGN import + studies**
-  - [ ] Import a PGN by typed path or SFML file-drop into AnalysisScreen (parse with 8.4, reject junk with a status line)
-  - [ ] Save/reopen the current analysis as a study: mainline + per-ply annotations, stored under the config dir (client-local, no wire)
-  - Tests: import round-trip, junk refusal, study save/load round-trip
+- [x] **21.3 PGN import + studies**
+  - [x] Import a PGN by typed path or SFML file-drop into AnalysisScreen (parse with 8.4, reject junk with a status line)
+    - Shipped typed-path only: the installed SFML 3.1 has no `sf::Event::FileDropped`
+  - [x] Save/reopen the current analysis as a study: mainline + per-ply annotations, stored under the config dir (client-local, no wire)
+  - Tests: import round-trip, junk refusal, study save/load round-trip (`Study.*` + composer row pins)
 
 - [ ] **21.4 Lessons (optional, may defer)**
   - [ ] Bundled annotated lesson PGNs + a lesson browser that steps through comments/highlights
