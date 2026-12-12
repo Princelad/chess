@@ -90,6 +90,7 @@ if(BUILD_TESTING)
         client/eval_harness_test.cpp
         client/move_quality_test.cpp
         client/analysis_notes_test.cpp
+        client/study_test.cpp
         client/rush_test.cpp
         client/daily_test.cpp
         client/persona_test.cpp
