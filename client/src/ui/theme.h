@@ -435,6 +435,15 @@ constexpr ButtonStyle buttonPlain()
              sf::Color{ 160, 160, 160 }, type::Heading };
 }
 
+// Dense inline controls (analysis PGN/study row): neutral family at the
+// small type size so a 20 px row stays readable.
+constexpr ButtonStyle buttonCompact()
+{
+    ButtonStyle style = buttonNeutral();
+    style.textSize = type::Small;
+    return style;
+}
+
 // Connect screen cycle buttons (time control / variant)
 constexpr ButtonStyle buttonCycle()
 {

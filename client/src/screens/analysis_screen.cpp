@@ -4,18 +4,24 @@
 #include "connection_pump.h"
 #include "explorer_format.h"
 #include "move_quality.h"
+#include "study.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 #include "widgets/layout.h"
 #include "widgets/panel.h"
 
 #include <chess/movegen.h>
+#include <chess/pgn.h>
 #include <chess/san.h>
 #include <chess/uci_move.h>
+#include <chess/variant.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 namespace chess::client {
 
@@ -114,6 +120,23 @@ AnalysisScreen::AnalysisScreen(App& app,
     loadNotes();
     layoutPanel();
 
+    // 21.3: PGN import / study controls. One field serves both roles — a
+    // file path for Import, a study name for Save/Open; Enter imports.
+    pathField_.setPlaceholder("PGN path or study name");
+    pathField_.setMaxLength(200);
+    pathField_.setInputMode(InputMode::Utf8);
+    pathField_.setOnCommit([this] { importPgnFile(pathField_.text()); });
+
+    importBtn_.setLabel("Import");
+    importBtn_.setStyle(ui::buttonCompact());
+    importBtn_.setOnClick([this] { importPgnFile(pathField_.text()); });
+    saveStudyBtn_.setLabel("Save");
+    saveStudyBtn_.setStyle(ui::buttonCompact());
+    saveStudyBtn_.setOnClick([this] { saveStudy(pathField_.text()); });
+    openStudyBtn_.setLabel("Open");
+    openStudyBtn_.setStyle(ui::buttonCompact());
+    openStudyBtn_.setOnClick([this] { openStudy(pathField_.text()); });
+
     const char* envPath = std::getenv("CHESS_ENGINE_PATH");
     std::string enginePath = envPath ? envPath : "stockfish";
     engine_ = std::make_unique<uci::UciEngine>(enginePath);
@@ -168,6 +191,26 @@ void AnalysisScreen::layoutPanel()
         sf::Vector2f(panelLayout_.panelX + panelLayout_.panelWidth / 2.f + 4.f,
                      panelLayout_.pvToggleY),
         sf::Vector2f(panelLayout_.panelWidth / 2.f - 4.f, 20.f)));
+
+    layoutIoRow();
+}
+
+void AnalysisScreen::layoutIoRow()
+{
+    pathField_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX, panelLayout_.ioFieldY),
+        sf::Vector2f(panelLayout_.panelWidth, 22.f)));
+
+    constexpr float Gap = 4.f;
+    const float w = (panelLayout_.panelWidth - 2.f * Gap) / 3.f;
+    const float y = panelLayout_.ioButtonsY;
+    importBtn_.setRect(sf::FloatRect(sf::Vector2f(panelLayout_.panelX, y),
+                                     sf::Vector2f(w, 20.f)));
+    saveStudyBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + w + Gap, y), sf::Vector2f(w, 20.f)));
+    openStudyBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + 2.f * (w + Gap), y),
+        sf::Vector2f(w, 20.f)));
 }
 
 void AnalysisScreen::startEngineAnalysis()
@@ -208,6 +251,201 @@ void AnalysisScreen::saveCurrentNotes()
     else
         app_.config().set(key, value);
     app_.config().save();
+}
+
+void AnalysisScreen::setStatus(std::string text)
+{
+    statusText_ = std::move(text);
+    statusSec_ = 3.f;
+}
+
+void AnalysisScreen::loadGame(Board initialBoard, std::vector<chess::Move> moves,
+                              std::vector<std::string> sanMoves,
+                              std::string result)
+{
+    // Identity hashes BEFORE the navigator takes the moves.
+    const std::string startFen = initialBoard.toFen();
+    notesHash_ = notes::gameHash(startFen, sanMoves);
+    key_ = evalKeyFor(0, startFen, sanMoves);
+    clearExploreLine();
+
+    navigator_.setGame(std::move(initialBoard), std::move(moves),
+                       std::move(sanMoves));
+    navigator_.goEnd();
+    navigator_.setClassLayer(std::vector<signed char>{});
+    classLayer_.clear();
+    classLayerFetched_ = false;
+
+    evals_.assign(navigator_.totalPlies() + 1, PlyEval{});
+    evalDone_.assign(navigator_.totalPlies() + 1, false);
+    loadNotes();
+
+    resultText_ = std::move(result);
+    resultLabel_.setText(resultText_);
+
+    // startEngineAnalysis() stops the old search and re-points it.
+    if (engineReady_) startEngineAnalysis();
+}
+
+void AnalysisScreen::importPgnFile(const std::string& path)
+{
+    if (path.empty()) {
+        setStatus("Type a PGN file path first");
+        return;
+    }
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        setStatus("Can't open that file");
+        return;
+    }
+    std::string text((std::istreambuf_iterator<char>(in)),
+                     std::istreambuf_iterator<char>());
+    if (text.size() > 2u * 1024u * 1024u) {
+        setStatus("PGN file too large");
+        return;
+    }
+
+    auto game = chess::parsePgn(text);
+    if (!game) {
+        auto games = chess::parsePgnMulti(text);
+        if (games.empty()) {
+            setStatus("That file is not a readable PGN");
+            return;
+        }
+        game = std::move(games.front());
+    }
+    if (game->moves.empty()) {
+        setStatus("That PGN has no moves");
+        return;
+    }
+    if (game->moves.size() > study::kMaxMoves) {
+        setStatus("That PGN is too long");
+        return;
+    }
+
+    Board startBoard = Board::fromStartPos();
+    if (!game->startPosition.empty()) {
+        auto parsedStart = Board::fromFen(game->startPosition);
+        if (!parsedStart) {
+            setStatus("That PGN has a bad FEN");
+            return;
+        }
+        startBoard = *parsedStart;
+    }
+
+    // A PGN Variant header preserves non-standard rules on replay (the FEN
+    // alone cannot say Chess960); unknown tags degrade to standard.
+    for (const auto& [key, value] : game->headers) {
+        if (key != "Variant") continue;
+        startBoard.setVariant(variantFromTag(value).value_or(Variant::Standard));
+        break;
+    }
+
+    Board board = startBoard;
+    std::vector<std::string> sans;
+    sans.reserve(game->moves.size());
+    for (const chess::Move& move : game->moves) {
+        sans.push_back(san::toSan(board, move));
+        board.makeMove(move);
+    }
+
+    const std::string count = std::to_string(sans.size());
+    loadGame(std::move(startBoard), std::move(game->moves), std::move(sans),
+             game->result);
+    setStatus("Imported " + count + " moves");
+}
+
+void AnalysisScreen::saveStudy(const std::string& name)
+{
+    const std::string path = study::pathFor(name);
+    if (path.empty()) {
+        setStatus("Study name: 1-48 letters, digits, space, - or _");
+        return;
+    }
+
+    study::Study studyToSave;
+    studyToSave.startFen = navigator_.initialBoard().toFen();
+    studyToSave.result = resultText_.empty() ? "*" : resultText_;
+    studyToSave.variant =
+        std::string(variantTag(navigator_.initialBoard().variant()));
+    studyToSave.sans = navigator_.sans();
+    studyToSave.notes.resize(static_cast<std::size_t>(navigator_.totalPlies()) + 1);
+    for (std::size_t ply = 0; ply < studyToSave.notes.size(); ++ply) {
+        if (ply < notes_.size())
+            studyToSave.notes[ply] = notes::encodeAnnotations(notes_[ply]);
+    }
+
+    std::error_code ec;
+    std::filesystem::create_directories(
+        std::filesystem::path(path).parent_path(), ec);
+    std::ofstream out(path, std::ios::trunc | std::ios::binary);
+    if (!out) {
+        setStatus("Couldn't write the study file");
+        return;
+    }
+    out << study::serialize(studyToSave);
+    setStatus("Saved study '" + name + "'");
+}
+
+void AnalysisScreen::openStudy(const std::string& name)
+{
+    const std::string path = study::pathFor(name);
+    if (path.empty()) {
+        setStatus("Study name: 1-48 letters, digits, space, - or _");
+        return;
+    }
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        setStatus("No study named '" + name + "'");
+        return;
+    }
+    std::string text((std::istreambuf_iterator<char>(in)),
+                     std::istreambuf_iterator<char>());
+    if (text.size() > 2u * 1024u * 1024u) {
+        setStatus("Study file too large");
+        return;
+    }
+    auto parsed = study::parse(text);
+    if (!parsed) {
+        setStatus("That file is not a study");
+        return;
+    }
+
+    auto startBoard = Board::fromFen(parsed->startFen);
+    if (!startBoard) {
+        setStatus("That study has a bad FEN");
+        return;
+    }
+    startBoard->setVariant(study::variantForTag(parsed->variant));
+    std::vector<chess::Move> moves;
+    moves.reserve(parsed->sans.size());
+    Board board = *startBoard;
+    for (const std::string& san : parsed->sans) {
+        auto move = san::fromSan(board, san);
+        if (!move) {
+            setStatus("That study has an illegal move");
+            return;
+        }
+        moves.push_back(*move);
+        board.makeMove(*move);
+    }
+
+    std::vector<std::string> sans = parsed->sans;
+    std::vector<std::string> studyNotes = parsed->notes;
+    loadGame(*startBoard, std::move(moves), std::move(sans), parsed->result);
+
+    // The study's non-empty notes override the config copy for this game, so
+    // editing continues from here (16.4's per-game config keys).
+    for (int ply = 0; ply < static_cast<int>(studyNotes.size()); ++ply) {
+        if (studyNotes[ply].empty() || ply >= static_cast<int>(notes_.size()))
+            continue;
+        notes::decodeAnnotations(studyNotes[ply], notes_[ply]);
+        app_.config().set(
+            "analysis." + notesHash_ + "." + std::to_string(ply),
+            studyNotes[ply]);
+    }
+    app_.config().save();
+    setStatus("Opened study '" + name + "'");
 }
 
 void AnalysisScreen::refreshClassLayer()
@@ -344,6 +582,18 @@ void AnalysisScreen::clearExploreLine()
 
 void AnalysisScreen::handleEvent(const sf::Event& event)
 {
+    sf::Vector2f local(0.f, 0.f);
+    if (const auto* mm = event.getIf<sf::Event::MouseMoved>())
+        local = app_.toLocal(mm->position);
+    else if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>())
+        local = app_.toLocal(mb->position);
+    else if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>())
+        local = app_.toLocal(rb->position);
+
+    // 21.3: the path/study field takes typed input first (it only consumes
+    // Enter among key events, so Esc still backs out).
+    if (pathField_.handleEvent(event, local)) return;
+
     if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
         if (kp->code == sf::Keyboard::Key::Escape) {
             // Esc backs out of a scratch explorer line before leaving.
@@ -358,17 +608,14 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
         return;
     }
 
-    sf::Vector2f local(0.f, 0.f);
-    if (const auto* mm = event.getIf<sf::Event::MouseMoved>())
-        local = app_.toLocal(mm->position);
-    else if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>())
-        local = app_.toLocal(mb->position);
-    else if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>())
-        local = app_.toLocal(rb->position);
-
     // 16.4/21.1: the PV and explorer checkboxes share the toggle row.
     if (pvToggle_.handleEvent(event, local)) return;
     if (explorerToggle_.handleEvent(event, local)) return;
+
+    // 21.3 import/study buttons.
+    if (importBtn_.handleEvent(event, local)) return;
+    if (saveStudyBtn_.handleEvent(event, local)) return;
+    if (openStudyBtn_.handleEvent(event, local)) return;
 
     // Explorer open: its rows replace the move grid, so clicks in the list
     // rect walk the archive instead of the navigator. The nav row below the
@@ -433,7 +680,7 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     if (navigator_.handleEvent(event, local)) return;
 }
 
-void AnalysisScreen::update(float /*dtSec*/)
+void AnalysisScreen::update(float dtSec)
 {
     // Audit 9.2: pump before anything else — a pairing (the arena pass
     // re-pairs idle GameOver seats ~1 s after a game ends) hands the
@@ -455,6 +702,11 @@ void AnalysisScreen::update(float /*dtSec*/)
             return false;
         }))
         return;
+
+    // 21.3: the import/study status is a timed hint-line message.
+    if (statusSec_ > 0.f)
+        statusSec_ = std::max(0.f, statusSec_ - dtSec);
+    pathField_.update(dtSec);
 
     // A navigator step (nav button / key / grid) ends the scratch line.
     if (exploreBoard_ && navigator_.currentPly() != exploreBasePly_)
@@ -530,6 +782,10 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     drawEvalGraph(window);
     pvToggle_.draw(window, font);
     explorerToggle_.draw(window, font);
+    pathField_.draw(window, font);
+    importBtn_.draw(window, font);
+    saveStudyBtn_.draw(window, font);
+    openStudyBtn_.draw(window, font);
 
     resultLabel_.draw(window, font);
     analysisLabel_.draw(window, font);
@@ -540,6 +796,8 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
             + " / " + std::to_string(navigator_.totalPlies()));
     plyLabel_.draw(window, font);
 
+    hint_.setText(statusSec_ > 0.f ? safeTruncate(statusText_, 48) : "Esc: back");
+    hint_.setColor(statusSec_ > 0.f ? ui::pal::textMuted : ui::pal::stroke);
     hint_.draw(window, font);
 }
 

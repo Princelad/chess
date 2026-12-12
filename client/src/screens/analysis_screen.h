@@ -5,9 +5,11 @@
 #include "boardview.h"
 #include "board_interaction.h"
 #include "eval_harness.h"
+#include "widgets/button.h"
 #include "widgets/checkbox.h"
 #include "widgets/label.h"
 #include "widgets/move_navigator.h"
+#include "widgets/text_field.h"
 #include <chess/board.h>
 #include <chess/move.h>
 #include <chess/uci/engine.h>
@@ -70,6 +72,16 @@ private:
     void saveCurrentNotes();
     void refreshClassLayer();
 
+    // 21.3: PGN import + studies. loadGame swaps the whole replay identity
+    // (notes hash, eval key, navigator, engine search) in place.
+    void loadGame(Board initialBoard, std::vector<chess::Move> moves,
+                  std::vector<std::string> sanMoves, std::string result);
+    void importPgnFile(const std::string& path);
+    void saveStudy(const std::string& name);
+    void openStudy(const std::string& name);
+    void setStatus(std::string text);
+    void layoutIoRow();
+
     static constexpr float EvalBarWidth = 20.f;
 
     App& app_;
@@ -125,6 +137,15 @@ private:
     bool explorerWaiting_ = false;
     std::optional<Board> exploreBoard_;
     int exploreBasePly_ = 0;
+
+    // 21.3 PGN import / study row: one field serves both (a path for Import,
+    // a study name for Save/Open) with a timed status in the hint line.
+    TextField pathField_;
+    Button importBtn_;
+    Button saveStudyBtn_;
+    Button openStudyBtn_;
+    std::string statusText_;
+    float statusSec_ = 0.f;
 };
 
 } // namespace chess::client
