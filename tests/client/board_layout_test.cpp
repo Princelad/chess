@@ -160,6 +160,10 @@ TEST(BoardLayout, AnalysisStackShiftsTheTableAndAddsEvalSlot)
     EXPECT_FLOAT_EQ(l.evalGraphY, 490.f);
     EXPECT_FLOAT_EQ(l.evalGraphH, 44.f);
     EXPECT_FLOAT_EQ(l.pvToggleY, 536.f);
+    // 21.3: the PGN/study field and button trio sit between the toggle row
+    // and the bottom-edge hint.
+    EXPECT_FLOAT_EQ(l.ioFieldY, 556.f);
+    EXPECT_FLOAT_EQ(l.ioButtonsY, 580.f);
     EXPECT_FLOAT_EQ(l.hintY, WinH - 40.f); // 600
 }
 

@@ -93,6 +93,8 @@ struct BoardLayout {
     float evalGraphY = 0.f;    // 16.4: win% polyline strip
     float evalGraphH = 0.f;
     float pvToggleY = 0.f;     // 16.4: PV-arrows checkbox row
+    float ioFieldY = 0.f;      // 21.3: PGN path / study name field
+    float ioButtonsY = 0.f;    // 21.3: Import / Save / Open row
     float hintY = 0.f;
 
     // Puzzle rows (opts.puzzle).

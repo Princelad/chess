@@ -9,6 +9,7 @@ src/connection.cpp
     src/eval_harness.cpp
     src/move_quality.cpp
     src/analysis_notes.cpp
+    src/study.cpp
     src/rush.cpp
     src/daily.cpp
     src/bot_personas.cpp

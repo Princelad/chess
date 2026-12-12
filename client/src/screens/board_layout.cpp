@@ -98,6 +98,10 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
         l.evalGraphY = l.evalTurnY + 18.f;
         l.evalGraphH = 44.f;
         l.pvToggleY = l.evalGraphY + l.evalGraphH + 2.f;
+        // 21.3: two dense rows for PGN import / studies between the toggle
+        // and the bottom-edge hint (field, then the button trio).
+        l.ioFieldY = l.pvToggleY + 20.f;
+        l.ioButtonsY = l.ioFieldY + 24.f;
         l.hintY = windowHeight - 40.f;
     }
 
