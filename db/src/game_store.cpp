@@ -273,24 +273,46 @@ std::vector<ExplorerRow> GameStore::explore(const std::string& fen, int limit)
 int GameStore::backfillMoveIndex()
 {
     errorMessage_.clear();
-    Statement stmt;
-    if (!stmt.prepare(db_.handle(),
-            std::string(SelectColumns)
-            + " WHERE san_moves <> '' AND NOT EXISTS"
-              " (SELECT 1 FROM game_moves gm WHERE gm.game_id = games.id)")) {
-        errorMessage_ = stmt.errorMessage();
-        return 0;
-    }
-    std::vector<Game> pending;
-    while (stmt.step() == Statement::Step::Ready) {
-        Game game;
-        scanRow(stmt, game);
-        pending.push_back(std::move(game));
-    }
+    // Audit 13: index in id-ordered batches. The old one-shot select held the
+    // whole unindexed archive (full SAN strings) in memory before writing a
+    // single row; a large archive meant a startup spike proportional to the
+    // database. Unreplayable rows still match on every startup and are
+    // re-replayed once per start (bounded, never indexed), but the id cursor
+    // always advances so they cannot starve the rows behind them.
+    constexpr int BatchSize = 64;
     int indexed = 0;
-    for (const auto& game : pending) {
-        if (indexGameMoves(game.id, game))
-            ++indexed;
+    std::int64_t afterId = 0;
+    for (;;) {
+        std::vector<Game> batch;
+        {
+            Statement stmt;
+            if (!stmt.prepare(db_.handle(),
+                    std::string(SelectColumns)
+                    + " WHERE id > ? AND san_moves <> '' AND NOT EXISTS"
+                      " (SELECT 1 FROM game_moves gm WHERE gm.game_id = games.id)"
+                      " ORDER BY id LIMIT ?")
+                || !stmt.bind(1, afterId)
+                || !stmt.bind(2, std::int64_t(BatchSize))) {
+                errorMessage_ = stmt.errorMessage();
+                return indexed;
+            }
+            while (stmt.step() == Statement::Step::Ready) {
+                Game game;
+                scanRow(stmt, game);
+                batch.push_back(std::move(game));
+            }
+            if (!stmt.errorMessage().empty()) {
+                errorMessage_ = stmt.errorMessage();
+                return indexed;
+            }
+        }
+        if (batch.empty())
+            break;
+        for (const auto& game : batch) {
+            afterId = game.id; // advance even for an unreplayable row
+            if (indexGameMoves(game.id, game))
+                ++indexed;
+        }
     }
     return indexed;
 }

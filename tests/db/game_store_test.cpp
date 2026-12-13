@@ -353,5 +353,25 @@ TEST(GameStore, BackfillMoveIndexIsIdempotent)
     ASSERT_EQ(games.explore(StartKey, 10).size(), 1u);
 }
 
+// Audit 13: the batched backfill walks past a full batch of unreplayable
+// rows without losing the indexable game behind them.
+TEST(GameStore, BackfillIndexesPastUnreplayableRows)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    for (int i = 0; i < 64; ++i) {
+        Game junk = makeGame("Junk", "Row");
+        junk.sanMoves = "e4 Zx9";
+        ASSERT_TRUE(games.insert(junk).has_value());
+    }
+    ASSERT_TRUE(games.insert(makeGame("Cy", "Di")).has_value());
+    ASSERT_TRUE(db.exec("DELETE FROM game_moves"));
+
+    EXPECT_EQ(games.backfillMoveIndex(), 1);
+    ASSERT_EQ(games.explore(StartKey, 10).size(), 1u);
+}
+
 } // namespace
 } // namespace chess::db
