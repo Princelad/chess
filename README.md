@@ -24,8 +24,9 @@ and press Enter to connect. The server pairs them automatically.
 The play hub is the app's home: quick-pair time-control cards, variant,
 private-challenge and arena/Swiss tournament entries, an open-game lobby, a
 collapsible connect drawer, the local bot persona cast, Watch TV (the
-highest-rated live game), and the offline tools (Daily puzzle, Puzzle Rush,
-archive, leaderboard, settings).
+highest-rated live game), the offline tools (Daily puzzle, Puzzle Rush,
+archive, leaderboard, settings), and the learning tools (analysis board with
+the archive-backed opening explorer, PGN import and saved studies).
 
 ## Game variants
 

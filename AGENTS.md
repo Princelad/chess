@@ -251,6 +251,8 @@ Library targets: `chesscore` (rules), `chessnet` (protocol), `chessdb` (SQLite p
 
 - **PGN import + studies (21.3):** pure `client/src/study.{h,cpp}` (`study::` namespace) — a saved analysis is a plain-text file (`chess-study 1` header, then `start`/`result`/`variant`/`note <ply> <16.4 tokens>`/`moves <SAN...>` lines) at `<config dir>/studies/<name>.chessstudy`; `pathFor` accepts 1-48 chars of letters/digits/space/`-`/`_` and refuses everything else (path traversal impossible), and `parse` validates the WHOLE chain (`Board::fromFen` + variant stamp + `san::fromSan` per token, capped at `kMaxMoves` 2048) while malformed note lines/out-of-range plys degrade best-effort exactly like `decodeAnnotations`. Import is typed-path only — the installed SFML 3.1 has NO `sf::Event::FileDropped` (TODO's "or" branch); `AnalysisScreen` uses one field for both roles (Enter = import, Import/Save/Open buttons), capped 2 MB per file, `parsePgn` falling back to the first `parsePgnMulti` game, and an `AnalysisScreen::loadGame()` rebuild that re-derives `notesHash_`/`key_`, clears the class layer and scratch explorer line, navigates to the end, and restarts the engine search. A PGN `Variant` header is stamped onto the start board after parsing (three-check counters etc. replay correctly); `shortcut: parsePgn itself replays under standard rules, so a Chess960 PGN whose castling needs FRC squares still refuses to parse`. Opening a study writes its non-empty notes back into the per-game `analysis.<hash>.<ply>` keys so annotation editing continues; status messages are timed in the hint line (3 s). Composer rows `ioFieldY`/`ioButtonsY` sit between `pvToggleY` and the bottom-edge hint, pinned by `board_layout_test`.
 
+- **Learning content close-out (21.5):** phase 21 ships `v2.4.0`; 21.4 (bundled annotated lesson PGNs + a lesson browser) is an explicit non-goal of this version — the analysis board already carries the study loop (load a game, annotate, save/open a `.chessstudy`), and lessons are content work rather than platform. The panels 21.1–21.3 added (explorer rows, puzzle theme/rating dashboard, analysis import/save rows) paint from `theme.h` tokens; restyles change values there, never at those call sites.
+
 ## 0x88 board reference
 
 - Square encoding: `squareOf(file, rank) = rank * 16 + file`
@@ -299,3 +301,4 @@ SemVer-style, pre-1.0: MINOR bump per phase, PATCH for bugfixes within a phase. 
 | 20 — Variant expansion | `v2.3.0` | done |
 | 20.3 — Crazyhouse | `v2.3.1` | done |
 | Round-12 bug audit | `v2.3.2` | done |
+| 21 — Learning & content | `v2.4.0` | done |
