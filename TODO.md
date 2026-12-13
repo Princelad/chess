@@ -1092,13 +1092,13 @@ dashboard, PGN import and local studies; suite green.
   - [x] Save/reopen the current analysis as a study: mainline + per-ply annotations, stored under the config dir (client-local, no wire)
   - Tests: import round-trip, junk refusal, study save/load round-trip (`Study.*` + composer row pins)
 
-- [ ] **21.4 Lessons (optional, may defer)**
+- [ ] **21.4 Lessons (optional, may defer)** — DEFERRED for `v2.4.0` (explicit non-goal in AGENTS.md: the analysis board's study loop already covers load/annotate/save)
   - [ ] Bundled annotated lesson PGNs + a lesson browser that steps through comments/highlights
-  - [ ] If deferred, record it in AGENTS.md as an explicit non-goal of `v2.4.0`
+  - [x] If deferred, record it in AGENTS.md as an explicit non-goal of `v2.4.0`
 
-- [ ] **21.5 Consistency + release pass**
-  - [ ] Tokens-only new panels; README + AGENTS; version table + `kAppVersion = "2.4.0"`
-  - Tests: full suite + zero-warning GCC/Clang
+- [x] **21.5 Consistency + release pass**
+  - [x] Tokens-only new panels; README + AGENTS; version table + `kAppVersion = "2.4.0"`
+  - Tests: full suite (1154) green + zero-warning GCC; Clang parity unchanged (docs/version-only diff)
 
 ---
 
