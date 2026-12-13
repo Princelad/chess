@@ -248,6 +248,8 @@ std::vector<ExplorerRow> GameStore::explore(const std::string& fen, int limit)
             "  LEFT JOIN players p ON p.id = CASE WHEN gm.ply % 2 = 1"
             "    THEN g.white_id ELSE g.black_id END"
             "  WHERE gm.position_key = ?"
+            "    AND g.result IN (0, 1, 2)" // decisive/draw; aborts are no stat
+            "    AND g.variant IN ('', 'chess960')" // standard rules only
             ") GROUP BY san ORDER BY COUNT(*) DESC, san LIMIT ?")
         || !stmt.bind(1, key) || !stmt.bind(2, std::int64_t(limit))) {
         errorMessage_ = stmt.errorMessage();

@@ -300,6 +300,44 @@ TEST(GameStore, ExplorerSkipsUnreplayableChainsButKeepsTheArchiveRow)
     EXPECT_TRUE(games.explore(StartKey, 10).empty());
 }
 
+TEST(GameStore, ExplorerCountsOnlyStandardRulesGames)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    ASSERT_TRUE(games.insert(makeGame("Ada", "Bob")).has_value());
+
+    // Chess960 shares the rules; a rule-changing variant at the same start
+    // FEN must not pad standard stats.
+    Game chess960 = makeGame("Ada", "Bob");
+    chess960.variant = "chess960";
+    chess960.sanMoves = "e4";
+    ASSERT_TRUE(games.insert(chess960).has_value());
+
+    Game antichess = makeGame("Ada", "Bob");
+    antichess.variant = "antichess";
+    antichess.sanMoves = "e4";
+    ASSERT_TRUE(games.insert(antichess).has_value());
+
+    auto rows = games.explore(StartKey, 10);
+    ASSERT_EQ(rows.size(), 1u);
+    EXPECT_EQ(rows[0].games, 2);
+}
+
+TEST(GameStore, ExplorerIgnoresAbortedGames)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    Game aborted = makeGame("Ada", "Bob");
+    aborted.result = int(chess::net::GameResult::Abort);
+    ASSERT_TRUE(games.insert(aborted).has_value());
+
+    EXPECT_TRUE(games.explore(StartKey, 10).empty());
+}
+
 TEST(GameStore, BackfillMoveIndexIsIdempotent)
 {
     Database db;
