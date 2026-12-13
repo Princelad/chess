@@ -300,6 +300,44 @@ TEST(GameStore, ExplorerSkipsUnreplayableChainsButKeepsTheArchiveRow)
     EXPECT_TRUE(games.explore(StartKey, 10).empty());
 }
 
+TEST(GameStore, ExplorerCountsOnlyStandardRulesGames)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    ASSERT_TRUE(games.insert(makeGame("Ada", "Bob")).has_value());
+
+    // Chess960 shares the rules; a rule-changing variant at the same start
+    // FEN must not pad standard stats.
+    Game chess960 = makeGame("Ada", "Bob");
+    chess960.variant = "chess960";
+    chess960.sanMoves = "e4";
+    ASSERT_TRUE(games.insert(chess960).has_value());
+
+    Game antichess = makeGame("Ada", "Bob");
+    antichess.variant = "antichess";
+    antichess.sanMoves = "e4";
+    ASSERT_TRUE(games.insert(antichess).has_value());
+
+    auto rows = games.explore(StartKey, 10);
+    ASSERT_EQ(rows.size(), 1u);
+    EXPECT_EQ(rows[0].games, 2);
+}
+
+TEST(GameStore, ExplorerIgnoresAbortedGames)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    Game aborted = makeGame("Ada", "Bob");
+    aborted.result = int(chess::net::GameResult::Abort);
+    ASSERT_TRUE(games.insert(aborted).has_value());
+
+    EXPECT_TRUE(games.explore(StartKey, 10).empty());
+}
+
 TEST(GameStore, BackfillMoveIndexIsIdempotent)
 {
     Database db;
@@ -312,6 +350,26 @@ TEST(GameStore, BackfillMoveIndexIsIdempotent)
 
     EXPECT_EQ(games.backfillMoveIndex(), 1);
     EXPECT_EQ(games.backfillMoveIndex(), 0) << "already indexed games are skipped";
+    ASSERT_EQ(games.explore(StartKey, 10).size(), 1u);
+}
+
+// Audit 13: the batched backfill walks past a full batch of unreplayable
+// rows without losing the indexable game behind them.
+TEST(GameStore, BackfillIndexesPastUnreplayableRows)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    GameStore games(db);
+
+    for (int i = 0; i < 64; ++i) {
+        Game junk = makeGame("Junk", "Row");
+        junk.sanMoves = "e4 Zx9";
+        ASSERT_TRUE(games.insert(junk).has_value());
+    }
+    ASSERT_TRUE(games.insert(makeGame("Cy", "Di")).has_value());
+    ASSERT_TRUE(db.exec("DELETE FROM game_moves"));
+
+    EXPECT_EQ(games.backfillMoveIndex(), 1);
     ASSERT_EQ(games.explore(StartKey, 10).size(), 1u);
 }
 

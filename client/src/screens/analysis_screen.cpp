@@ -276,8 +276,16 @@ void AnalysisScreen::loadGame(Board initialBoard, std::vector<chess::Move> moves
     classLayer_.clear();
     classLayerFetched_ = false;
 
-    evals_.assign(navigator_.totalPlies() + 1, PlyEval{});
-    evalDone_.assign(navigator_.totalPlies() + 1, false);
+    // Audit 13: the engine callback writes evals_/evalDone_ under evalMutex_
+    // on the UCI reader thread; a bare reassign here would free the strings
+    // it is writing into. Park the ply too so a late info line cannot stamp
+    // the previous game's eval into the new one.
+    {
+        std::lock_guard<std::mutex> lock(evalMutex_);
+        analysisPly_ = -1;
+        evals_.assign(navigator_.totalPlies() + 1, PlyEval{});
+        evalDone_.assign(navigator_.totalPlies() + 1, false);
+    }
     loadNotes();
 
     resultText_ = std::move(result);
@@ -291,6 +299,15 @@ void AnalysisScreen::importPgnFile(const std::string& path)
 {
     if (path.empty()) {
         setStatus("Type a PGN file path first");
+        return;
+    }
+    // Audit 13: stat before reading — the old 2 MB cap ran after the whole
+    // file was slurped, so it bounded nothing (a huge file was an uncaught
+    // bad_alloc). A failed stat falls through to the open-error message.
+    std::error_code sizeEc;
+    const auto size = std::filesystem::file_size(path, sizeEc);
+    if (!sizeEc && size > 2u * 1024u * 1024u) {
+        setStatus("PGN file too large");
         return;
     }
     std::ifstream in(path, std::ios::binary);
@@ -392,6 +409,13 @@ void AnalysisScreen::openStudy(const std::string& name)
     const std::string path = study::pathFor(name);
     if (path.empty()) {
         setStatus("Study name: 1-48 letters, digits, space, - or _");
+        return;
+    }
+    // Audit 13: same pre-read size guard as importPgnFile.
+    std::error_code sizeEc;
+    const auto size = std::filesystem::file_size(path, sizeEc);
+    if (!sizeEc && size > 2u * 1024u * 1024u) {
+        setStatus("Study file too large");
         return;
     }
     std::ifstream in(path, std::ios::binary);
@@ -521,7 +545,14 @@ void AnalysisScreen::refreshExplorer()
     }
     explorerRequestFen_ = fen;
     explorerWaiting_ = true;
-    app_.connection().send(net::ExplorerRequestMsg{fen, 12});
+    // Audit 13 (11.13 rule): a failed send used to leave the panel on
+    // "Loading..." forever with no note and no retry.
+    if (!app_.connection().send(net::ExplorerRequestMsg{fen, 12})) {
+        explorerWaiting_ = false;
+        explorerRequestFen_.clear();
+        explorerReplyFen_ = fen; // don't re-note every frame
+        explorerNote_ = "Connection lost - explorer not sent";
+    }
 }
 
 bool AnalysisScreen::applyExplorerReply(const net::ExplorerReplyMsg& msg)
@@ -590,9 +621,18 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     else if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>())
         local = app_.toLocal(rb->position);
 
-    // 21.3: the path/study field takes typed input first (it only consumes
-    // Enter among key events, so Esc still backs out).
+    // 21.3: the path/study field takes typed input first. While it holds the
+    // keyboard every key is the field's (the chat rule): Enter already fired
+    // the commit above, Escape steps out, everything else is ignored rather
+    // than stepping the navigator under a half-typed path.
     if (pathField_.handleEvent(event, local)) return;
+    if (pathField_.isFocused()) {
+        if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
+            if (kp->code == sf::Keyboard::Key::Escape)
+                pathField_.setFocused(false);
+            return;
+        }
+    }
 
     if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
         if (kp->code == sf::Keyboard::Key::Escape) {

@@ -64,6 +64,7 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | 20.3 — Crazyhouse | `v2.3.1` | done |
 | Audit — round 12 | `v2.3.2` | Variant lobby tags/pockets/promoted pockets, profile wire layout, invite/challenge/lobby-chat/social fixes |
 | 21 — Learning & content | `v2.4.0` | Opening explorer, puzzle themes/rating, PGN import, studies |
+| Audit — round 13 | `v2.4.1` | Explorer stats filter + backfill batching, selective-pump starvation, puzzle reply-window guards, analysis eval-race/file-cap/field fixes |
 | 22 — Daily / correspondence chess | `v2.5.0` | Persistent multi-day games across logins and restarts |
 | 23 — Platform, accessibility & fair play | `v2.6.0` | Windows/macOS, a11y, i18n, reporting and moderation |
 
