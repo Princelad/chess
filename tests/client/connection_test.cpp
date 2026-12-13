@@ -467,3 +467,75 @@ TEST(RematchConversationHandover, OnlyRematchMessagesAreForeign)
     chess::net::ServerMessage welcome = chess::net::WelcomeMsg{};
     EXPECT_FALSE(chess::client::isRematchConversation(welcome));
 }
+
+// Audit 13: a foreign front message used to be unread back onto the inbox
+// front immediately, so it was re-read every frame and every message behind
+// it starved — the explorer reply never arrived and a pairing WelcomeMsg
+// queued behind an arena broadcast left the opponent in a phantom game.
+TEST(PumpPairing, DrainsPastForeignMessagesAndKeepsTheHandover)
+{
+    Connection conn;
+    // unreadMessage pushes to the front: inject backwards for inbox order
+    // [ServerRematchDecline, Profile, Welcome].
+    conn.unreadMessage(chess::net::WelcomeMsg{});
+    conn.unreadMessage(chess::net::ProfileMsg{"Ada", 1600.0, 90.0, false});
+    conn.unreadMessage(chess::net::ServerRematchDeclineMsg{false});
+
+    bool welcomed = false;
+    std::string profileName;
+    const bool handover = chess::client::drainPairing(conn,
+        [&welcomed](const chess::net::WelcomeMsg&) { welcomed = true; },
+        [&profileName](const chess::net::ProfileMsg& p) {
+            profileName = p.name;
+        });
+
+    EXPECT_TRUE(handover);
+    EXPECT_TRUE(welcomed);
+    EXPECT_EQ(profileName, "Ada");
+    ASSERT_EQ(conn.messageCount(), 1u);
+    EXPECT_TRUE(std::holds_alternative<chess::net::ServerRematchDeclineMsg>(
+        conn.nextMessage()));
+}
+
+TEST(PumpPairing, HandsEveryUnclaimedMessageBackInOrder)
+{
+    Connection conn;
+    conn.unreadMessage(chess::net::ErrorMsg{"second"});
+    conn.unreadMessage(chess::net::ServerRematchRequestMsg{});
+    // Inbox order: [ServerRematchRequest, Error].
+
+    const bool handover = chess::client::drainPairing(conn,
+        [](const chess::net::WelcomeMsg&) {},
+        [](const chess::net::ProfileMsg&) {});
+    EXPECT_FALSE(handover);
+    ASSERT_EQ(conn.messageCount(), 2u);
+    EXPECT_TRUE(std::holds_alternative<chess::net::ServerRematchRequestMsg>(
+        conn.nextMessage()));
+    auto error = conn.nextMessage();
+    ASSERT_TRUE(std::holds_alternative<chess::net::ErrorMsg>(error));
+    EXPECT_EQ(std::get<chess::net::ErrorMsg>(error).message, "second");
+}
+
+TEST(PumpPairing, ExtraClaimsItsMessagesAndTheRestStillFlows)
+{
+    Connection conn;
+    conn.unreadMessage(chess::net::ErrorMsg{"unowned"});
+    conn.unreadMessage(chess::net::ExplorerReplyMsg{});
+    // Inbox order: [ExplorerReply, Error].
+
+    bool sawReply = false;
+    const bool handover = chess::client::drainPairing(conn,
+        [](const chess::net::WelcomeMsg&) {},
+        [](const chess::net::ProfileMsg&) {},
+        [&sawReply](const chess::net::ServerMessage& msg) {
+            if (!std::holds_alternative<chess::net::ExplorerReplyMsg>(msg))
+                return false;
+            sawReply = true;
+            return true;
+        });
+    EXPECT_FALSE(handover);
+    EXPECT_TRUE(sawReply);
+    ASSERT_EQ(conn.messageCount(), 1u);
+    EXPECT_TRUE(std::holds_alternative<chess::net::ErrorMsg>(
+        conn.nextMessage()));
+}
