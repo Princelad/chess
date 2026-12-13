@@ -449,7 +449,10 @@ void PuzzleScreen::onWrongMove()
 void PuzzleScreen::hint()
 {
     const auto* puzzle = current();
-    if (!puzzle || solved_ || revealed_)
+    // Audit 13: the defender-reply window is not the solver's turn — the
+    // stored ply at solutionPly_ is the opponent's answer, so a hint there
+    // circled the wrong piece and spent the one rated attempt on it.
+    if (!puzzle || solved_ || revealed_ || !solverTurn())
         return;
     if (puzzle->solution.empty())
         return;
@@ -482,6 +485,11 @@ void PuzzleScreen::revealLine()
     const auto* puzzle = current();
     if (!puzzle)
         return;
+    // Audit 13: a reveal during the delayed defender reply used to leave
+    // the armed reply behind; fireReply() then ran after the line was
+    // played and refreshStatus() overwrote the reveal's status.
+    pendingReply_.reset();
+    replyTimer_ = 0.f;
     deselect();
     clearBoardInput();
 

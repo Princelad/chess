@@ -82,6 +82,11 @@ void RushScreen::startRun(rush::Mode mode)
 
 void RushScreen::finishRun()
 {
+    // Audit 13: a delayed defender reply still armed when the clock ran out
+    // fired after the run ended and overwrote the result banner with the
+    // position prompt.
+    pendingReply_.reset();
+    replyTimer_ = 0.f;
     if (run_.beatBest) {
         app_.config().setInt(rush::bestKey(run_.mode), run_.best);
         app_.config().save();
@@ -174,6 +179,10 @@ void RushScreen::onWrongMove()
 
 void RushScreen::revealSolution()
 {
+    // Audit 13: the armed post-fail wait already advanced this puzzle, so a
+    // reveal clicked during it paid a second strike for the same failure.
+    if (advanceTimer_ >= 0.f)
+        return;
     PuzzleScreen::revealSolution(); // streak fail + full-line reveal
     if (run_.step(rush::Step::Skipped)) {
         finishRun();
