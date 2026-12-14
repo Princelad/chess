@@ -5,15 +5,18 @@
 namespace chess::db {
 namespace {
 
-// Schema revision 6 (phase 21.1): game_moves, the archive-derived opening
-// explorer index (one row per ply with the position it was played from).
-// Revision 4 (phase 19.1): friendships (one canonical pair row) and
-// rating_history (one point per player per rated game). Revision 3 (phase
-// 11.1b) added per-rating-class rows keyed by classifyTimeControl; revision
-// 2 (phase 10.2) brought accounts + completed games and last_rated_at for
-// idle-period deviation growth. Bump SchemaVersion and extend the migration
-// chain when the layout changes.
-constexpr int SchemaVersion = 6;
+// Schema revision 8 (phase 22.1): daily_games, persistent correspondence
+// games played across logins and server restarts. Revision 6 (phase 21.1):
+// game_moves, the archive-derived opening explorer index (one row per ply
+// with the position it was played from). Revision 4 (phase 19.1):
+// friendships (one canonical pair row) and rating_history (one point per
+// player per rated game). Revision 3 (phase 11.1b) added per-rating-class
+// rows keyed by classifyTimeControl; revision 2 (phase 10.2) brought accounts
+// + completed games and last_rated_at for idle-period deviation growth.
+// Revision 7 was reserved for the deferred server-side puzzle rating (21.2)
+// and never shipped. Bump SchemaVersion and extend the migration chain when
+// the layout changes.
+constexpr int SchemaVersion = 8;
 
 const char* SchemaSql =
     "CREATE TABLE IF NOT EXISTS players (\n"
@@ -101,7 +104,31 @@ const char* SchemaSql =
     "    PRIMARY KEY (game_id, ply)\n"
     ");\n"
     "CREATE INDEX IF NOT EXISTS idx_game_moves_position\n"
-    "    ON game_moves (position_key);\n";
+    "    ON game_moves (position_key);\n"
+    // Daily games (22.1): a persistent correspondence game. `status` is
+    // "open" or "finished"; next_deadline is the wall-clock flag time of the
+    // side to move, zeroed when the game finishes. Every accepted move is one
+    // UPDATE that appends the SAN and (on the last move) stamps the result.
+    "CREATE TABLE IF NOT EXISTS daily_games (\n"
+    "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+    "    white_id INTEGER REFERENCES players(id),\n"
+    "    black_id INTEGER REFERENCES players(id),\n"
+    "    white_name TEXT NOT NULL,\n"
+    "    black_name TEXT NOT NULL,\n"
+    "    variant TEXT NOT NULL DEFAULT '',\n"
+    "    start_fen TEXT NOT NULL DEFAULT '',\n"
+    "    days_per_move INTEGER NOT NULL,\n"
+    "    rated INTEGER NOT NULL DEFAULT 0,\n"
+    "    status TEXT NOT NULL DEFAULT 'open',\n"
+    "    result INTEGER NOT NULL DEFAULT 0,\n"
+    "    reason INTEGER NOT NULL DEFAULT 0,\n"
+    "    san_moves TEXT NOT NULL DEFAULT '',\n"
+    "    created_at INTEGER NOT NULL,\n"
+    "    last_move_at INTEGER NOT NULL,\n"
+    "    next_deadline INTEGER NOT NULL DEFAULT 0\n"
+    ");\n"
+    "CREATE INDEX IF NOT EXISTS idx_daily_games_open\n"
+    "    ON daily_games (status, next_deadline);\n";
 
 } // namespace
 
@@ -281,6 +308,8 @@ bool Database::open(const std::string& path)
     // revision 4 only needs the new empty tables SchemaSql already created.
     // Revision 6's game_moves table is the same (SchemaSql creates it empty;
     // GameStore::backfillMoveIndex fills it from the archive at startup).
+    // Revision 8's daily_games table likewise needs no ALTER: SchemaSql
+    // creates it empty for every file, and the stamp is the whole migration.
     // Fresh databases just get stamped.
     // Audit 3.7: the whole chain runs in ONE transaction — SQLite DDL is
     // transactional, and the old autocommit-per-statement form bricked the

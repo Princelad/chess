@@ -14,14 +14,16 @@
 #include <SFML/Network/TcpSocket.hpp>
 
 #include <chess/chess960.h>
-#include <chess/db/database.h>
 #include <chess/db/auth.h>
+#include <chess/db/daily_store.h>
+#include <chess/db/database.h>
 #include <chess/db/game_store.h>
 #include <chess/db/player_store.h>
 #include <chess/net/protocol.h>
 
 #include "client.h"
 #include "challenges.h"
+#include "daily.h"
 #include "invites.h"
 #include "log.h"
 #include "match.h"
@@ -752,6 +754,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
     chess::db::Database database;
     std::optional<chess::db::PlayerStore> playerStoreOpt;
     std::optional<chess::db::GameStore> gameStoreOpt;
+    std::optional<chess::db::DailyStore> dailyStoreOpt;
+    std::optional<chess::server::DailyManager> dailyManagerOpt;
     if (!config.dbPath.empty()) {
         if (!database.open(config.dbPath)) {
             LOG_ERROR("Failed to open database " + config.dbPath + ": "
@@ -766,6 +770,13 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         if (indexed > 0)
             LOG_INFO("Opening explorer indexed " + std::to_string(indexed)
                 + " archived games");
+        // 22.1: daily games survive restarts, so every open row is replayed
+        // through the rules engine before the loop starts.
+        dailyStoreOpt.emplace(database);
+        dailyManagerOpt.emplace(*dailyStoreOpt, &*playerStoreOpt);
+        const int resumed = dailyManagerOpt->load();
+        if (resumed > 0)
+            LOG_INFO("Resumed " + std::to_string(resumed) + " daily games");
         LOG_INFO("Database opened: " + config.dbPath);
     } else {
         // Silent degradation is the worst failure mode: every persistence
@@ -776,6 +787,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         playerStoreOpt.has_value() ? &*playerStoreOpt : nullptr;
     chess::db::GameStore* games =
         gameStoreOpt.has_value() ? &*gameStoreOpt : nullptr;
+    chess::server::DailyManager* daily =
+        dailyManagerOpt.has_value() ? &*dailyManagerOpt : nullptr;
 
     ClientVec clients;
     MatchVec matches;
@@ -1203,6 +1216,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // nobody asks for it.
         challenges.sweep(nowMs);
         invites.sweep(nowMs);
+        // Daily deadlines are wall-clock days, so the sweep reads the civil
+        // clock — a game flags even if the process was down when it lapsed.
+        if (daily != nullptr && daily->sweep(chess::db::nowSeconds()) > 0)
+            LOG_INFO("Daily deadline sweep finished games");
 
         auto botIt = clients.begin();
         while (botIt != clients.end()) {

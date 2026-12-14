@@ -647,10 +647,11 @@ TEST(PlayerStore, ClassRatingsForFillsDefaultsWithoutWriting)
     ASSERT_TRUE(alice && bob);
 
     const auto fresh = players.classRatingsFor(alice->id);
-    ASSERT_EQ(fresh.size(), 5u);
+    ASSERT_EQ(fresh.size(), 6u);
     EXPECT_EQ(fresh[0].ratingClass, "bullet");
     EXPECT_EQ(fresh[1].ratingClass, "blitz");
     EXPECT_EQ(fresh[4].ratingClass, "unlimited");
+    EXPECT_EQ(fresh[5].ratingClass, "daily");
     for (const auto& row : fresh) {
         EXPECT_EQ(row.playerId, alice->id);
         EXPECT_DOUBLE_EQ(row.rating, 1500.0);
@@ -661,11 +662,12 @@ TEST(PlayerStore, ClassRatingsForFillsDefaultsWithoutWriting)
     ASSERT_TRUE(players.applyRatedGame(alice->id, bob->id,
         chess::net::GameResult::WhiteWins, "1+0").has_value());
     const auto after = players.classRatingsFor(alice->id);
-    ASSERT_EQ(after.size(), 5u);
+    ASSERT_EQ(after.size(), 6u);
     EXPECT_NE(after[0].rating, 1500.0) << "bullet moved";
     EXPECT_EQ(after[0].wins, 1);
     EXPECT_DOUBLE_EQ(after[1].rating, 1500.0) << "blitz untouched";
     EXPECT_DOUBLE_EQ(after[4].rating, 1500.0) << "unlimited default";
+    EXPECT_DOUBLE_EQ(after[5].rating, 1500.0) << "daily default";
 
     // Sparse: only the two bullet rows were written.
     Statement count;

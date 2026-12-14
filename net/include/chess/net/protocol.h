@@ -31,7 +31,7 @@ constexpr int32_t MaxFriendEntries = 200;
 // A profile's fixed shape (19.3): five rating classes, at most five recent
 // games, at most 24 sparkline points per class. The server clamps to the
 // same figures.
-constexpr int32_t MaxProfileClasses = 5;
+constexpr int32_t MaxProfileClasses = 6;
 constexpr int32_t MaxProfileGames = 5;
 constexpr int32_t MaxProfileHistory = 24;
 

@@ -1113,10 +1113,10 @@ their own persistent store.
 **Exit version:** `v2.5.0` — create/join daily games, play them across logins
 and server restarts, flag on deadline, see "your move" on login; suite green.
 
-- [ ] **22.1 Persistent daily store (schema rev 8)**
-  - [ ] `daily_games(id, white_id/name, black_id/name, variant, start_fen, days_per_move, rated, status, result, reason, san_moves, created_at, last_move_at, next_deadline)`; every move writes in one transaction
-  - [ ] Server `DailyManager` loads open games on startup, validates moves through the same rules engine (SAN chain replay), applies results, and sweeps deadlines every pass
-  - [ ] Accounts only (a guest has no durable identity); rated iff both are accounts, TC class keyed `daily`
+- [x] **22.1 Persistent daily store (schema rev 8)**
+  - [x] `daily_games(id, white_id/name, black_id/name, variant, start_fen, days_per_move, rated, status, result, reason, san_moves, created_at, last_move_at, next_deadline)`; every move writes in one transaction
+  - [x] Server `DailyManager` loads open games on startup, validates moves through the same rules engine (SAN chain replay), applies results, and sweeps deadlines every pass
+  - [x] Accounts only (a guest has no durable identity); rated iff both are accounts, TC class keyed `daily`
   - Tests: DB round-trip, restart recovery (a second manager reads the same games), concurrent games, junk SAN refusal
 
 - [ ] **22.2 Days-per-move clocks**

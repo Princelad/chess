@@ -14,6 +14,7 @@
 
 #include "client.h"
 #include "log.h"
+#include "result_classify.h"
 #include "send.h"
 
 static constexpr std::size_t MaxChatLength = 500;
@@ -939,46 +940,7 @@ void Match::endGame(chess::net::GameResult result, chess::net::GameOverReason re
 std::pair<chess::net::GameResult, chess::net::GameOverReason>
 Match::classifyState(chess::GameState state) const
 {
-    switch (state) {
-        case chess::GameState::Checkmate: {
-            chess::Color loser = board_.sideToMove();
-            return {
-                loser == chess::Color::White ? chess::net::GameResult::BlackWins
-                                             : chess::net::GameResult::WhiteWins,
-                chess::net::GameOverReason::Checkmate
-            };
-        }
-        case chess::GameState::Stalemate:
-            return {chess::net::GameResult::Draw, chess::net::GameOverReason::Stalemate};
-        // Variant endings (20): the winning side is a rules fact of the
-        // position, not the side to move — antichess inverts both.
-        case chess::GameState::KingToCenter:
-        case chess::GameState::ThreeChecks:
-        case chess::GameState::AntichessWin: {
-            const auto winner = chess::variantWinner(board_);
-            if (!winner.has_value())
-                return {chess::net::GameResult::Abort, chess::net::GameOverReason::Abort};
-            const auto result = *winner == chess::Color::White
-                ? chess::net::GameResult::WhiteWins
-                : chess::net::GameResult::BlackWins;
-            const auto reason = state == chess::GameState::KingToCenter
-                ? chess::net::GameOverReason::KingToCenter
-                : state == chess::GameState::ThreeChecks
-                    ? chess::net::GameOverReason::ThreeChecks
-                    : chess::net::GameOverReason::AntichessWin;
-            return {result, reason};
-        }
-        case chess::GameState::Draw:
-            if (chess::fiftyMoveRule(board_))
-                return {chess::net::GameResult::Draw, chess::net::GameOverReason::FiftyMove};
-            if (chess::threefoldRepetition(board_))
-                return {chess::net::GameResult::Draw, chess::net::GameOverReason::Repetition};
-            if (chess::insufficientMaterial(board_))
-                return {chess::net::GameResult::Draw, chess::net::GameOverReason::InsufficientMaterial};
-            return {chess::net::GameResult::Draw, chess::net::GameOverReason::Abort};
-        default:
-            return {chess::net::GameResult::Abort, chess::net::GameOverReason::Abort};
-    }
+    return chess::server::classifyGameState(board_, state);
 }
 
 void Match::startBot(chess::Color color, int depth, std::string enginePath,
