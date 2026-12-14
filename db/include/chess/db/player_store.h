@@ -118,7 +118,7 @@ public:
     std::optional<ClassRating> classRatingFor(
         std::int64_t playerId, const std::string& timeControl);
 
-    // All five class rows for a profile (19.3), in kRatingClasses order:
+    // All class rows for a profile (19.3), in kRatingClasses order:
     // stored values where they exist, factory defaults otherwise. Read-only
     // — sparse accounts stay sparse.
     std::vector<ClassRating> classRatingsFor(std::int64_t playerId);

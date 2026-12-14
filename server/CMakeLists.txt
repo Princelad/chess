@@ -1,5 +1,6 @@
 add_library(chessserver STATIC
     src/clock.cpp
+    src/daily.cpp
     src/matchmaker.cpp
     src/match.cpp
     src/tournament.cpp
