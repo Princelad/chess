@@ -69,9 +69,10 @@ TEST_F(ProfileE2eTest, AccountProfileShowsDefaultsAndFriendship)
     EXPECT_DOUBLE_EQ(profile->rating, 1500.0);
     EXPECT_DOUBLE_EQ(profile->deviation, 350.0);
     EXPECT_EQ(profile->friendStatus, 0);
-    ASSERT_EQ(profile->classes.size(), 5u);
+    ASSERT_EQ(profile->classes.size(), 6u);
     EXPECT_EQ(profile->classes[0].ratingClass, "bullet");
     EXPECT_EQ(profile->classes[4].ratingClass, "unlimited");
+    EXPECT_EQ(profile->classes[5].ratingClass, "daily");
     EXPECT_DOUBLE_EQ(profile->classes[0].rating, 1500.0);
     EXPECT_TRUE(profile->recentGames.empty());
 
@@ -175,7 +176,7 @@ TEST_F(ProfileE2eTest, RatedGameFillsThatClassHistoryAndTheProfileDecodes)
     sendMsg(alice, chess::net::PlayerProfileRequestMsg{"Alice"});
     auto profile = await<chess::net::PlayerProfileMsg>(alice);
     ASSERT_TRUE(profile.has_value());
-    ASSERT_EQ(profile->classes.size(), 5u);
+    ASSERT_EQ(profile->classes.size(), 6u);
     EXPECT_EQ(profile->classes[0].ratingClass, "bullet");
     EXPECT_FALSE(profile->classes[0].history.empty());
     EXPECT_TRUE(profile->classes[2].history.empty());

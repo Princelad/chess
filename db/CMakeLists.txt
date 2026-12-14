@@ -1,5 +1,6 @@
 add_library(chessdb STATIC
     src/auth.cpp
+    src/daily_store.cpp
     src/database.cpp
     src/game_store.cpp
     src/glicko2.cpp

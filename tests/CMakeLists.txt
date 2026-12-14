@@ -37,6 +37,7 @@ if(BUILD_TESTING)
         db/player_store_test.cpp
         db/rating_class_test.cpp
         db/game_store_test.cpp
+        db/daily_store_test.cpp
         net/protocol_test.cpp
         server/clock_test.cpp
         server/matchmaker_test.cpp

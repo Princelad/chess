@@ -13,6 +13,18 @@ TEST(ClassifyTimeControl, EmptyOrGarbageIsUnlimited)
     EXPECT_STREQ(classifyTimeControl("+3"), "unlimited");
     EXPECT_STREQ(classifyTimeControl("5 + 3"), "unlimited");
     EXPECT_STREQ(classifyTimeControl("0+0"), "unlimited");
+    EXPECT_STREQ(classifyTimeControl("0d"), "unlimited");
+    EXPECT_STREQ(classifyTimeControl("d"), "unlimited");
+    EXPECT_STREQ(classifyTimeControl("1dd"), "unlimited");
+    EXPECT_STREQ(classifyTimeControl("1d+0"), "unlimited");
+}
+
+TEST(ClassifyTimeControl, DailyDaysPerMoveIsItsOwnClass)
+{
+    EXPECT_STREQ(classifyTimeControl("1d"), "daily");
+    EXPECT_STREQ(classifyTimeControl("3d"), "daily");
+    EXPECT_STREQ(classifyTimeControl("7d"), "daily");
+    EXPECT_STREQ(classifyTimeControl("14d"), "daily");
 }
 
 TEST(ClassifyTimeControl, BulletBelowThreeMinutes)
