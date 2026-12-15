@@ -341,4 +341,37 @@ TEST(MoveNavigator, DropAppendsWithoutAnOriginSquare)
     EXPECT_EQ(nav.materialAdvantage(Color::White), 0);
 }
 
+// Probe: the nav row's four buttons must drive the replay board. They used
+// to be labels only — clicks were consumed with no callback, on every screen.
+TEST(MoveNavigator, NavButtonsStepTheReplay)
+{
+    auto g = playSans(Board::fromStartPos(), { "e4", "e5", "Nf3", "Nc6" });
+    MoveNavigator nav;
+    const sf::FloatRect navRow({40.f, 402.f}, {300.f, 26.f});
+    nav.setLayout(sf::FloatRect({40.f, 162.f}, {300.f, 236.f}), navRow);
+    nav.setGame(g.initial, g.moves, g.sans);
+    nav.goEnd();
+    ASSERT_EQ(nav.currentPly(), 4);
+
+    const float w = (navRow.size.x - 3.f * 6.f) / 4.f;
+    const auto click = [&](int index) {
+        const sf::Vector2f at{navRow.position.x + static_cast<float>(index) * (w + 6.f) + 4.f,
+                              navRow.position.y + 10.f};
+        const sf::Vector2i pixel{static_cast<int>(at.x), static_cast<int>(at.y)};
+        EXPECT_TRUE(nav.handleEvent(
+            sf::Event::MouseButtonPressed{sf::Mouse::Button::Left, pixel}, at));
+        EXPECT_TRUE(nav.handleEvent(
+            sf::Event::MouseButtonReleased{sf::Mouse::Button::Left, pixel}, at));
+    };
+
+    click(1); // "<" one ply back
+    EXPECT_EQ(nav.currentPly(), 3);
+    click(0); // "|<" straight to the start
+    EXPECT_EQ(nav.currentPly(), 0);
+    click(2); // ">" one ply forward
+    EXPECT_EQ(nav.currentPly(), 1);
+    click(3); // ">|" straight to the live position
+    EXPECT_EQ(nav.currentPly(), 4);
+}
+
 } // namespace chess::client
