@@ -742,6 +742,37 @@ TEST(ParseTimeControl, OverflowingDigitsAreUnlimited)
     EXPECT_EQ(tc.incrementSeconds, 35791);
 }
 
+// 22.2: daily/correspondence pacing rides the same TC fields as "<days>d".
+TEST(ParseDailyTimeControl, ValidForms)
+{
+    EXPECT_EQ(parseDailyTimeControl("1d"), 1);
+    EXPECT_EQ(parseDailyTimeControl("3d"), 3);
+    EXPECT_EQ(parseDailyTimeControl("7d"), 7);
+    EXPECT_EQ(parseDailyTimeControl("14d"), 14);
+}
+
+TEST(ParseDailyTimeControl, MalformedIsNotADailyControl)
+{
+    // The wire range is 1..14 days; the parser also refuses anything that
+    // is not digits followed by exactly one 'd'.
+    for (const char* tc : {"", "d", "0d", "15d", "99d", "1dd", "1d+0",
+                           "1 d", " 1d", "3", "3D", "-1d"}) {
+        EXPECT_FALSE(parseDailyTimeControl(tc).has_value()) << tc;
+    }
+}
+
+TEST(ParseDailyTimeControl, DailyFormIsNeverALiveClock)
+{
+    // A daily control must never start a MatchClock: the live parser reads
+    // it as unlimited, so a live match cannot be spawned from one.
+    for (const char* tc : {"1d", "3d", "7d", "14d"}) {
+        const auto live = parseTimeControl(tc);
+        EXPECT_TRUE(live.unlimited) << tc;
+        EXPECT_EQ(live.baseSeconds, 0) << tc;
+        EXPECT_EQ(live.incrementSeconds, 0) << tc;
+    }
+}
+
 TEST(ProtocolRoundTrip, ServerGameOverDraw)
 {
     ServerMessage msg = GameOverMsg{GameResult::Draw, GameOverReason::Stalemate};

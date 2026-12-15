@@ -1,7 +1,8 @@
 # C++ Multiplayer Chess — Project Task List
 
 A step-by-step plan for building a network multiplayer chess game in C++ with an
-SFML GUI. No chess engine / AI — just complete rules + multiplayer.
+SFML GUI: complete rules, online multiplayer, and an optional UCI engine for
+local play, analysis and persona bots.
 
 **Stack decisions (pinned versions)**
 - Language: C++17 (dev machine: GCC 16.1.1)
@@ -17,6 +18,10 @@ SFML GUI. No chess engine / AI — just complete rules + multiplayer.
 - `[ ]` = not started, `[x]` = done, `[~]` = in progress
 - Each phase has a **Goal**, **Tasks**, **Intermediate steps** per task, and an **Exit version**
 - `▶` links point to the wiki page to consult while working
+
+> **Implementation audit (2026-12-15):** phases 0–21, 22.1 and 22.2 are built.
+> The remaining work and the partially shipped tasks are listed in the
+> [Implementation gap audit](#implementation-gap-audit-2026-12-15) at the end.
 
 ---
 
@@ -593,7 +598,7 @@ moves, game-end detection — with no I/O. Pure C++, tested independently.
   - [x] Navigator controls `|< < > >|` + ←/→/Home/End keys; jump to any ply
   - [x] Read-only replay of historical positions from move history
   - [x] Captured-piece row + material diff per player card
-  - [~] Residual: player-card/HUD composition has no widget-level tests (needs a screen harness)
+  - [x] Residual: player-card/HUD composition — closed by the 15.2 `PlayerCard` widget tests (`tests/client/widget_test.cpp`)
 
 - [x] **9.4 Board interaction: drag-and-drop + annotations + promotion options**
   - [x] Drag-and-drop piece movement (activation threshold; dropping off-board cancels)
@@ -1119,9 +1124,9 @@ and server restarts, flag on deadline, see "your move" on login; suite green.
   - [x] Accounts only (a guest has no durable identity); rated iff both are accounts, TC class keyed `daily`
   - Tests: DB round-trip, restart recovery (a second manager reads the same games), concurrent games, junk SAN refusal
 
-- [ ] **22.2 Days-per-move clocks**
-  - [ ] Wire TC form `"1d"`/`"3d"`/`"7d"`/`"14d"` parsed beside `parseTimeControl`; deadline = `last_move_at + N days`; expiry = loss on time, checked by the pass
-  - [ ] Weekend/holiday pause deliberately out of scope for `v2.5.0` (documented)
+- [x] **22.2 Days-per-move clocks**
+  - [x] Wire TC form `"1d"`/`"3d"`/`"7d"`/`"14d"` parsed beside `parseTimeControl`; deadline = `last_move_at + N days`; expiry = loss on time, checked by the pass
+  - [x] Weekend/holiday pause deliberately out of scope for `v2.5.0` (documented)
   - Tests: deadline math on UTC days, timeout result, no clock on live games
 
 - [ ] **22.3 Protocol**
@@ -1179,6 +1184,113 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 - [ ] **23.7 Consistency + release pass**
   - [ ] Tokens-only new chrome; README (platform/i18n/a11y) + AGENTS; version table + `kAppVersion = "2.6.0"`
   - Tests: full suite + zero-warning GCC/Clang
+
+---
+
+## Implementation gap audit (2026-12-15)
+
+Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
+Phases 0–21, 22.1 and 22.2 are implemented; the partials, drift and
+never-started items are listed below. Phases 22.3–23.7 are not started.
+
+### Still open
+
+- [ ] **13.4 Performance pass** — optional and deliberately skipped; no
+      profiling or movegen work was done.
+- [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
+      load/annotate/save need.
+- [ ] **22.3 Daily protocol** — no `DailyCreate/Join/List/Open/Move/Resign/
+      DrawOffer/DrawAnswer` messages exist in
+      `net/include/chess/net/messages.h`.
+- [ ] **22.4 Client daily screen** — no `DailyScreen` and no hub daily-games
+      card. Daily games can only be created/played through the server-side
+      `DailyManager` API today.
+- [ ] **22.5 Daily e2e + release pass** — no daily e2e; `kAppVersion` is
+      still `2.4.1`.
+- [ ] **23.1–23.7** — Windows engine bridge, macOS CI, accessibility,
+      internationalization, fair play/moderation, the performance revisit and
+      the release pass: none started.
+
+### Marked done, but only partially shipped
+
+- [~] **8.3 Bot-session queueing** — the cap exists
+      (`ServerConfig::maxBots = 4`, `server/src/server.h:19`; spawn loop
+      `server/src/server.cpp:2330,2398`) but there is no queue and no CLI
+      flag: once four bots are live the spawn is silently skipped and the
+      waiting human stays in the matchmaker queue.
+- [~] **12.4 Spectator list** — only the count ships
+      (`Hud::setWatcherCount`); there is no list of who is watching. The task
+      text already calls the list optional.
+- [~] **18.1 Challenge variant coverage** — `ChallengeScreen`'s variant
+      cycler offers only Standard and Chess960
+      (`client/src/screens/challenge_screen.cpp`, `VariantPresets`), so a
+      private "play a friend" game cannot be created in KOTH / Three-check /
+      Antichess / Crazyhouse even though the server accepts the tag. Queue,
+      invite, arena and Swiss do carry every variant.
+- [~] **20.3 Drag-to-drop pockets** — click-only; drag-from-pocket was
+      deliberately not shipped (the task text says so).
+- [~] **20.4 Spectator HUD variant label** — not shown (the task text says
+      deferred).
+- [~] **21.2 Server-side puzzle rating storage** — ratings are client-local
+      for everyone; schema rev 7 was never shipped (daily took rev 8). The
+      math is Elo K=32 (`client/src/puzzle_tactics.h`), not Glicko-2 as the
+      task text says.
+- [~] **21.2 Per-theme dashboard** — only the active theme's solved/attempts
+      percentage is shown (`PuzzleScreen::themeAccuracyLine`); there is no
+      all-themes breakdown. The authored theme set also lacks the task's
+      `pin` example (it has fork, backRank, endgame, ladder, …).
+- [~] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
+      `sf::Event::FileDropped` (the task text says so).
+- [~] **13.2 Docker image** — `Dockerfile` and `docker-compose.example.yml`
+      exist but the image was never built or run locally (no docker daemon);
+      the YAML was parse-checked only.
+- [~] **13.3 Windows / macOS** — documented as unsupported / not CI-covered
+      in README's platform table; no `CreateProcess` bridge.
+- [~] **12.1 FRC click-self castle** — a king already standing on g/c cannot
+      castle by clicking itself (documented known limitation).
+- [~] **5.3 `OPPONENT_JOINED`** — the message type is serializable but never
+      sent by the server and never handled by the client. `WelcomeMsg` carries
+      the opponent at pairing time, so the join flow works; the claimed
+      "surface OPPONENT_JOINED" does not. `OPPONENT_LEFT` is likewise unused
+      (the server sends `GameOverMsg`).
+- [~] **15.x input-parity tests** — no such tests exist. The 9.1 (App
+      navigation) and 9.4 (drag→send/promo glue) residuals stay open; 9.3's
+      residual is now closed by the 15.2 `PlayerCard` widget tests.
+
+### Stale statements / behavior drift
+
+- **3.2 HELLO handshake** — only a `ProtocolVersion` byte is written and
+  checked on every packet (`net/src/protocol.cpp:892`); there is no HELLO
+  message.
+- **8.2 / 6.4.2** — local play is now `PersonaSelectScreen` +
+  `LocalGameScreen` (not a generic strength preset reusing `GameScreen`), and
+  rematch is a real server rematch (11.7), not "return to connect screen".
+- **9.1** — the home screen is the play hub; the legacy menu has six entries,
+  none disabled, and Archive is reached through the hub/connect browse flows.
+- **9.3** — board screens step plies with `[`/`]` and use Left/Right for the
+  board cursor; only Analysis steps with arrows (AGENTS documents this).
+- **9.6** — Space is cancel/deselect; Enter selects and commits.
+- **9.7** — only enable/duration are configurable; easing is a hard-coded
+  smoothstep (`client/src/move_animator.h`).
+- **12.3** — arenas are opt-in joins with a per-member quota, not
+  "periodically pairs all queued players"; the normal matchmaker queue is
+  separate.
+- **14.3** — the shipped avatar pack is Twemoji CC BY 4.0, not CC0.
+- **11.5** — the ECO table is compiled into `client/src/eco.h`, not a bundled
+  asset.
+- **14.1** — `theme.h` defines 23 button-style factories, not 15.
+- **15.1** — there is no `SpectateScreen`; spectating is a `GameScreen` mode
+  (`spectator_`) that uses the same composer.
+- **16.4** — classification marks are a 2 px colored underline bar under the
+  SAN (`ui::chips::barH`), not abbreviation chips or cell tints.
+- **17.5** — the "token violation overlay build flag" is a `token-audit`
+  grep target (`tools/token_audit.sh`), not an in-app overlay.
+- **19.3** — there are six per-class rating rows, not five (daily; the wire
+  comment in `messages.h` also still says five).
+- **21.2** — rating math is Elo, not "Glicko-2-style"; schema rev 7 never
+  shipped.
+- **Project layout** — the tree at the top predates `db/`, `uci/`,
+  `client/src/widgets/`, `client/src/ui/`, `assets/avatars/` and `tests/e2e/`.
 
 ---
 
