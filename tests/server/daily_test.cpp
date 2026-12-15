@@ -71,6 +71,10 @@ TEST(DailyManager, CreateValidatesAccountsTermsAndFen)
     EXPECT_FALSE(manager.create(req, 0).has_value());
 
     req = request(f.alice.id, f.bob.id);
+    req.daysPerMove = 15; // past the wire's 1..14 range
+    EXPECT_FALSE(manager.create(req, 0).has_value());
+
+    req = request(f.alice.id, f.bob.id);
     req.startFen = "not a fen";
     EXPECT_FALSE(manager.create(req, 0).has_value());
 
@@ -211,6 +215,33 @@ TEST(DailyManager, SweepFlagsTheSideToMove)
     ASSERT_TRUE(blackDaily.has_value());
     EXPECT_EQ(whiteDaily->wins, 1);
     EXPECT_EQ(blackDaily->losses, 1);
+}
+
+TEST(DailyManager, MultiDayDeadlineAndSweepUseWholeDays)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+    auto req = request(f.alice.id, f.bob.id);
+    req.daysPerMove = 3; // the "3d" wire pacing
+    const auto id = manager.create(req, 1000);
+    ASSERT_TRUE(id.has_value());
+    EXPECT_EQ(f.store.byId(*id)->nextDeadline, 1000 + 3 * 86400);
+
+    ASSERT_EQ(manager.playMove(*id, f.alice.id, "e4", 5000),
+              DailyMoveResult::Ok);
+    const auto deadline = 5000 + 3 * 86400;
+    EXPECT_EQ(f.store.byId(*id)->nextDeadline, deadline);
+
+    // The pass flags exactly at the deadline, never a second before.
+    EXPECT_EQ(manager.sweep(deadline - 1), 0);
+    EXPECT_EQ(manager.sweep(deadline), 1);
+    const auto row = f.store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_TRUE(row->finished);
+    EXPECT_EQ(row->result, int(chess::net::GameResult::WhiteWins));
+    EXPECT_EQ(row->reason, int(chess::net::GameOverReason::Timeout));
+    EXPECT_EQ(row->nextDeadline, 0);
 }
 
 TEST(DailyManager, ConcurrentGamesKeepSeparateBoards)

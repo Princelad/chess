@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -49,6 +50,13 @@ struct TimeControl {
 // malformed — empty, no '+', non-digit parts — is the unlimited game,
 // never trust the payload.
 TimeControl parseTimeControl(std::string_view tc);
+
+// Parses the daily/correspondence pacing form "<days>d" (22.2): 1..14 days
+// per move, the lichess-style range. Lives BESIDE parseTimeControl on
+// purpose: a daily string is not a live clock, so parseTimeControl keeps
+// reading it as unlimited and a live match can never start one. Anything
+// else (a "5+3" control, junk, 0 or >14 days) is not a daily control.
+std::optional<int> parseDailyTimeControl(std::string_view tc);
 
 // Game-variant tag carried by JoinMsg/WelcomeMsg (12.1). Exactly
 // "chess960" selects the Chess960 Start Position game; anything else —

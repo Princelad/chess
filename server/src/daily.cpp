@@ -87,8 +87,11 @@ std::optional<std::int64_t> DailyManager::create(
         return fail("Daily games need two accounts");
     if (request.whiteName.empty() || request.blackName.empty())
         return fail("Both players need a name");
-    if (request.daysPerMove <= 0)
-        return fail("Days per move must be positive");
+    // The persisted "<days>d" form is the wire vocabulary (22.2): a pacing
+    // the parser refuses would leave a row with a time control that reads
+    // as unlimited.
+    if (!chess::net::parseDailyTimeControl(timeControlFor(request.daysPerMove)))
+        return fail("Days per move must be 1-14");
     if (!request.startFen.empty()
         && !chess::fromFen(request.startFen).has_value())
         return fail("Invalid start position");

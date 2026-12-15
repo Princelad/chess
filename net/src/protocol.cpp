@@ -877,6 +877,26 @@ TimeControl parseTimeControl(std::string_view tc)
     return out;
 }
 
+std::optional<int> parseDailyTimeControl(std::string_view tc)
+{
+    // "<days>d" (22.2). The wire range is 1..14 days; the two-digit cap
+    // also makes the accumulation overflow-proof, so a hostile payload
+    // can never reach the int arithmetic. Weekends/holidays are NOT
+    // paused — a deadline is plain wall-clock seconds (deliberate scope
+    // cut for v2.5.0).
+    if (tc.size() < 2 || tc.back() != 'd' || tc.size() > 3)
+        return std::nullopt;
+    int days = 0;
+    for (const char c : tc.substr(0, tc.size() - 1)) {
+        if (c < '0' || c > '9')
+            return std::nullopt;
+        days = days * 10 + (c - '0');
+    }
+    if (days < 1 || days > 14)
+        return std::nullopt;
+    return days;
+}
+
 std::string sanitizeVariant(std::string_view variant)
 {
     // Exact match only — an alias, casing variation, or unknown future tag
