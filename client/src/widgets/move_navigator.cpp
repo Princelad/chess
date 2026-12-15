@@ -10,6 +10,19 @@
 
 namespace chess::client {
 
+// 9.3 regression: the four nav buttons used to be labels only — their clicks
+// were consumed with no callback, so the mouse stepper did nothing on every
+// screen while the arrow keys and cell clicks worked.
+MoveNavigator::MoveNavigator()
+{
+    const char* labels[4] = { "|<", "<", ">", ">|" };
+    for (int i = 0; i < 4; ++i) navButtons_[i].setLabel(labels[i]);
+    navButtons_[0].setOnClick([this] { goStart(); });
+    navButtons_[1].setOnClick([this] { goBack(); });
+    navButtons_[2].setOnClick([this] { goForward(); });
+    navButtons_[3].setOnClick([this] { goEnd(); });
+}
+
 namespace {
 constexpr float GridPadLeft = 6.f;
 constexpr float NumColW = 42.f;

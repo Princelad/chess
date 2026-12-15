@@ -31,7 +31,7 @@ struct CapturedMaterial {
 // board at the currently selected ply. Also tracks captured material.
 class MoveNavigator {
 public:
-    MoveNavigator() = default;
+    MoveNavigator();
 
     void setGame(Board initialBoard, std::vector<chess::Move> moves,
                  std::vector<std::string> sans);
@@ -109,12 +109,7 @@ private:
 
     sf::FloatRect gridRect_;
     sf::FloatRect navRect_;
-    std::array<Button, 4> navButtons_ = [] {
-        std::array<Button, 4> btns;
-        const char* labels[4] = { "|<", "<", ">", ">|" };
-        for (int i = 0; i < 4; ++i) btns[i].setLabel(labels[i]);
-        return btns;
-    }();
+    std::array<Button, 4> navButtons_;
     int hoveredCellPly_ = -1;
     std::vector<signed char> classLayer_; // 16.4: per-ply chip classes
 };
