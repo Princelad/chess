@@ -133,5 +133,103 @@ TEST(DailyStore, CreateRejectsUnknownPlayerId)
     EXPECT_FALSE(store.recordMove(42, move));
 }
 
+TEST(DailyStore, OpenSeatJoinStartsTheGame)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto white = players.registerPlayer("Alice", "pw");
+    const auto black = players.registerPlayer("Bob", "pw");
+    ASSERT_TRUE(white && black);
+
+    DailyStore store(db);
+    DailyGame game = makeDaily(white->id, 0);
+    game.blackId = std::nullopt;
+    game.blackName.clear();
+    game.rated = false;
+    game.nextDeadline = 0;
+    const auto id = store.create(game);
+    ASSERT_TRUE(id.has_value());
+
+    auto row = store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_FALSE(row->blackId.has_value());
+    EXPECT_TRUE(row->blackName.empty());
+    EXPECT_EQ(row->nextDeadline, 0);
+    EXPECT_FALSE(row->rated);
+
+    EXPECT_TRUE(store.join(*id, black->id, "Bob", true, 5000));
+    row = store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_EQ(row->blackId, black->id);
+    EXPECT_EQ(row->blackName, "Bob");
+    EXPECT_TRUE(row->rated);
+    EXPECT_EQ(row->nextDeadline, 5000);
+    // The seat is taken now: a second join must not overwrite it.
+    EXPECT_FALSE(store.join(*id, white->id, "Alice", true, 9000));
+}
+
+TEST(DailyStore, ListForPlayerFiltersBySeat)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto alice = players.registerPlayer("Alice", "pw");
+    const auto bob = players.registerPlayer("Bob", "pw");
+    const auto carol = players.registerPlayer("Carol", "pw");
+    ASSERT_TRUE(alice && bob && carol);
+
+    DailyStore store(db);
+    std::vector<std::int64_t> ids;
+    ids.push_back(*store.create(makeDaily(alice->id, bob->id)));
+    ids.push_back(*store.create(makeDaily(alice->id, carol->id)));
+    ids.push_back(*store.create(makeDaily(bob->id, carol->id)));
+
+    const auto aliceRows = store.listForPlayer(alice->id);
+    ASSERT_EQ(aliceRows.size(), 2u);
+    EXPECT_EQ(aliceRows[0].id, ids[1]); // newest first
+    EXPECT_EQ(aliceRows[1].id, ids[0]);
+    EXPECT_EQ(store.listForPlayer(bob->id).size(), 2u);
+    EXPECT_EQ(store.listForPlayer(carol->id).size(), 2u);
+    EXPECT_TRUE(store.listForPlayer(9999).empty());
+}
+
+TEST(DailyStore, DrawOfferPersistsAndClearsOnMove)
+{
+    Database db;
+    ASSERT_TRUE(db.open(":memory:"));
+    PlayerStore players(db);
+    const auto white = players.registerPlayer("Alice", "pw");
+    const auto black = players.registerPlayer("Bob", "pw");
+    ASSERT_TRUE(white && black);
+
+    DailyStore store(db);
+    const auto id = store.create(makeDaily(white->id, black->id));
+    ASSERT_TRUE(id.has_value());
+    EXPECT_EQ(store.byId(*id)->drawOfferBy, 0);
+
+    ASSERT_TRUE(store.setDrawOffer(*id, 1, 7000));
+    auto row = store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_EQ(row->drawOfferBy, 1);
+    EXPECT_EQ(row->drawOfferAt, 7000);
+
+    DailyMoveWrite move;
+    move.san = "e4";
+    move.lastMoveAt = 8000;
+    move.nextDeadline = 9000;
+    ASSERT_TRUE(store.recordMove(*id, move));
+    row = store.byId(*id);
+    EXPECT_EQ(row->drawOfferBy, 0);
+    EXPECT_EQ(row->drawOfferAt, 0);
+
+    ASSERT_TRUE(store.setDrawOffer(*id, 2, 10000));
+    ASSERT_TRUE(store.finish(*id, int(chess::net::GameResult::Draw),
+                             int(chess::net::GameOverReason::AgreedDraw)));
+    row = store.byId(*id);
+    EXPECT_EQ(row->drawOfferBy, 0);
+    EXPECT_FALSE(store.setDrawOffer(*id, 1, 11000));
+}
+
 } // namespace
 } // namespace chess::db

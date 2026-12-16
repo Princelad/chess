@@ -14,9 +14,10 @@ namespace {
 // rows keyed by classifyTimeControl; revision 2 (phase 10.2) brought accounts
 // + completed games and last_rated_at for idle-period deviation growth.
 // Revision 7 was reserved for the deferred server-side puzzle rating (21.2)
-// and never shipped. Bump SchemaVersion and extend the migration chain when
-// the layout changes.
-constexpr int SchemaVersion = 8;
+// and never shipped. Revision 9 (22.3) adds the pending draw offer to daily
+// games. Bump SchemaVersion and extend the migration chain when the layout
+// changes.
+constexpr int SchemaVersion = 9;
 
 const char* SchemaSql =
     "CREATE TABLE IF NOT EXISTS players (\n"
@@ -125,7 +126,9 @@ const char* SchemaSql =
     "    san_moves TEXT NOT NULL DEFAULT '',\n"
     "    created_at INTEGER NOT NULL,\n"
     "    last_move_at INTEGER NOT NULL,\n"
-    "    next_deadline INTEGER NOT NULL DEFAULT 0\n"
+    "    next_deadline INTEGER NOT NULL DEFAULT 0,\n"
+    "    draw_offer_by INTEGER NOT NULL DEFAULT 0,\n"
+    "    draw_offer_at INTEGER NOT NULL DEFAULT 0\n"
     ");\n"
     "CREATE INDEX IF NOT EXISTS idx_daily_games_open\n"
     "    ON daily_games (status, next_deadline);\n";
@@ -363,6 +366,24 @@ bool Database::open(const std::string& path)
             if (!hasVariant)
                 ok = exec("ALTER TABLE games ADD COLUMN "
                           "variant TEXT NOT NULL DEFAULT ''");
+        }
+        if (ok && version < 9) {
+            // Revision 9 (22.3) persists the pending daily draw offer (seat
+            // and timestamp). Guarded like revision 5: a restored stamp over
+            // a newer layout must never hit "duplicate column".
+            Statement info;
+            bool hasOffer = false;
+            if (info.prepare(handle_, "SELECT COUNT(*) FROM "
+                              "pragma_table_info('daily_games') WHERE name = "
+                              "'draw_offer_by'")
+                && info.step() == Statement::Step::Ready)
+                hasOffer = info.columnInt(0) > 0;
+            if (!hasOffer) {
+                ok = exec("ALTER TABLE daily_games ADD COLUMN "
+                          "draw_offer_by INTEGER NOT NULL DEFAULT 0")
+                    && exec("ALTER TABLE daily_games ADD COLUMN "
+                            "draw_offer_at INTEGER NOT NULL DEFAULT 0");
+            }
         }
         if (ok)
             ok = writeUserVersion(SchemaVersion);

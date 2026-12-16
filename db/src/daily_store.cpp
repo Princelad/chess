@@ -7,7 +7,8 @@ namespace {
 constexpr const char* SelectColumns =
     "SELECT id, white_id, black_id, white_name, black_name, variant, "
     "start_fen, days_per_move, rated, status, result, reason, san_moves, "
-    "created_at, last_move_at, next_deadline FROM daily_games";
+    "created_at, last_move_at, next_deadline, draw_offer_by, draw_offer_at "
+    "FROM daily_games";
 
 } // namespace
 
@@ -94,6 +95,110 @@ std::vector<DailyGame> DailyStore::openGames()
     return games;
 }
 
+std::vector<DailyGame> DailyStore::listForPlayer(std::int64_t playerId)
+{
+    errorMessage_.clear();
+    std::vector<DailyGame> games;
+    Statement stmt;
+    if (!stmt.prepare(db_.handle(),
+            std::string(SelectColumns)
+                + " WHERE white_id = ?1 OR black_id = ?1 ORDER BY id DESC "
+                  "LIMIT 100")
+        || !stmt.bind(1, playerId)) {
+        errorMessage_ = stmt.errorMessage();
+        return games;
+    }
+    while (stmt.step() == Statement::Step::Ready) {
+        DailyGame game;
+        scanRow(stmt, game);
+        games.push_back(std::move(game));
+    }
+    if (!stmt.errorMessage().empty())
+        errorMessage_ = stmt.errorMessage();
+    return games;
+}
+
+bool DailyStore::join(std::int64_t id, std::int64_t blackId,
+                      const std::string& blackName, bool rated,
+                      std::int64_t nextDeadline)
+{
+    errorMessage_.clear();
+    Statement stmt;
+    if (!stmt.prepare(db_.handle(),
+            "UPDATE daily_games SET black_id = ?1, black_name = ?2, "
+            "rated = ?3, next_deadline = ?4 "
+            "WHERE id = ?5 AND status = 'open' AND black_id IS NULL")
+        || !stmt.bind(1, blackId)
+        || !stmt.bind(2, blackName)
+        || !stmt.bind(3, std::int64_t(rated ? 1 : 0))
+        || !stmt.bind(4, nextDeadline)
+        || !stmt.bind(5, id)) {
+        errorMessage_ = stmt.errorMessage();
+        return false;
+    }
+    if (stmt.step() != Statement::Step::Done) {
+        errorMessage_ = stmt.errorMessage();
+        if (errorMessage_.empty())
+            errorMessage_ = "daily game join failed";
+        return false;
+    }
+    if (sqlite3_changes(db_.handle()) == 0) {
+        errorMessage_ = "daily game has no open seat";
+        return false;
+    }
+    return true;
+}
+
+bool DailyStore::setDrawOffer(std::int64_t id, int seat, std::int64_t at)
+{
+    errorMessage_.clear();
+    Statement stmt;
+    if (!stmt.prepare(db_.handle(),
+            "UPDATE daily_games SET draw_offer_by = ?1, draw_offer_at = ?2 "
+            "WHERE id = ?3 AND status = 'open'")
+        || !stmt.bind(1, std::int64_t(seat))
+        || !stmt.bind(2, at)
+        || !stmt.bind(3, id)) {
+        errorMessage_ = stmt.errorMessage();
+        return false;
+    }
+    if (stmt.step() != Statement::Step::Done) {
+        errorMessage_ = stmt.errorMessage();
+        if (errorMessage_.empty())
+            errorMessage_ = "daily draw offer failed";
+        return false;
+    }
+    if (sqlite3_changes(db_.handle()) == 0) {
+        errorMessage_ = "daily game is not open";
+        return false;
+    }
+    return true;
+}
+
+bool DailyStore::clearDrawOffer(std::int64_t id)
+{
+    errorMessage_.clear();
+    Statement stmt;
+    if (!stmt.prepare(db_.handle(),
+            "UPDATE daily_games SET draw_offer_by = 0, draw_offer_at = 0 "
+            "WHERE id = ? AND status = 'open'")
+        || !stmt.bind(1, id)) {
+        errorMessage_ = stmt.errorMessage();
+        return false;
+    }
+    if (stmt.step() != Statement::Step::Done) {
+        errorMessage_ = stmt.errorMessage();
+        if (errorMessage_.empty())
+            errorMessage_ = "daily draw clear failed";
+        return false;
+    }
+    if (sqlite3_changes(db_.handle()) == 0) {
+        errorMessage_ = "daily game is not open";
+        return false;
+    }
+    return true;
+}
+
 bool DailyStore::recordMove(std::int64_t id, const DailyMoveWrite& write)
 {
     errorMessage_.clear();
@@ -105,6 +210,7 @@ bool DailyStore::recordMove(std::int64_t id, const DailyMoveWrite& write)
             "san_moves = CASE WHEN san_moves = '' THEN ?1 "
             "ELSE san_moves || ' ' || ?1 END, "
             "last_move_at = ?2, next_deadline = ?3, "
+            "draw_offer_by = 0, draw_offer_at = 0, "
             "status = CASE WHEN ?4 THEN 'finished' ELSE status END, "
             "result = CASE WHEN ?4 THEN ?5 ELSE result END, "
             "reason = CASE WHEN ?4 THEN ?6 ELSE reason END "
@@ -138,7 +244,8 @@ bool DailyStore::finish(std::int64_t id, int result, int reason)
     Statement stmt;
     if (!stmt.prepare(db_.handle(),
             "UPDATE daily_games SET status = 'finished', result = ?, "
-            "reason = ?, next_deadline = 0 WHERE id = ? AND status = 'open'")
+            "reason = ?, next_deadline = 0, draw_offer_by = 0, "
+            "draw_offer_at = 0 WHERE id = ? AND status = 'open'")
         || !stmt.bind(1, std::int64_t(result))
         || !stmt.bind(2, std::int64_t(reason))
         || !stmt.bind(3, id)) {
@@ -178,6 +285,8 @@ void DailyStore::scanRow(const Statement& stmt, DailyGame& game)
     game.createdAt = stmt.columnInt64(13);
     game.lastMoveAt = stmt.columnInt64(14);
     game.nextDeadline = stmt.columnInt64(15);
+    game.drawOfferBy = stmt.columnInt(16);
+    game.drawOfferAt = stmt.columnInt64(17);
 }
 
 } // namespace chess::db
