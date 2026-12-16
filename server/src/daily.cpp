@@ -83,9 +83,12 @@ std::optional<std::int64_t> DailyManager::create(
             *error = why;
         return std::nullopt;
     };
-    if (request.whiteId <= 0 || request.blackId <= 0)
-        return fail("Daily games need two accounts");
-    if (request.whiteName.empty() || request.blackName.empty())
+    if (request.whiteId <= 0)
+        return fail("Daily games need an account");
+    if (request.whiteName.empty())
+        return fail("The creator needs a name");
+    const bool hasBlack = request.blackId > 0;
+    if (hasBlack && request.blackName.empty())
         return fail("Both players need a name");
     // The persisted "<days>d" form is the wire vocabulary (22.2): a pacing
     // the parser refuses would leave a row with a time control that reads
@@ -101,16 +104,19 @@ std::optional<std::int64_t> DailyManager::create(
 
     chess::db::DailyGame row;
     row.whiteId = request.whiteId;
-    row.blackId = request.blackId;
+    if (hasBlack)
+        row.blackId = request.blackId;
     row.whiteName = request.whiteName;
-    row.blackName = request.blackName;
+    row.blackName = hasBlack ? request.blackName : std::string();
     row.variant = std::string(chess::variantTag(variant));
     row.startFen = request.startFen;
     row.daysPerMove = request.daysPerMove;
-    row.rated = chess::variantIsRated(variant);
+    row.rated = hasBlack && chess::variantIsRated(variant);
     row.createdAt = now;
     row.lastMoveAt = now;
-    row.nextDeadline = now + std::int64_t(request.daysPerMove) * SecondsPerDay;
+    row.nextDeadline = hasBlack
+        ? now + std::int64_t(request.daysPerMove) * SecondsPerDay
+        : 0;
 
     const auto id = store_.create(row);
     if (!id.has_value()) {
@@ -135,6 +141,11 @@ DailyMoveResult DailyManager::playMove(std::int64_t id, std::int64_t playerId,
         return DailyMoveResult::NotFound;
     }
     Live& live = it->second;
+    if (!live.row.blackId.has_value()) {
+        if (error != nullptr)
+            *error = "Waiting for an opponent";
+        return DailyMoveResult::WaitingForOpponent;
+    }
     const bool whiteToMove = live.board.sideToMove() == chess::Color::White;
     const std::int64_t moverId =
         whiteToMove ? live.row.whiteId.value_or(0)
@@ -172,6 +183,8 @@ DailyMoveResult DailyManager::playMove(std::int64_t id, std::int64_t playerId,
             : live.row.sanMoves + " " + canonical;
         live.row.lastMoveAt = now;
         live.row.nextDeadline = write.nextDeadline;
+        live.row.drawOfferBy = 0;
+        live.row.drawOfferAt = 0;
         return DailyMoveResult::Ok;
     }
 
@@ -187,6 +200,272 @@ DailyMoveResult DailyManager::playMove(std::int64_t id, std::int64_t playerId,
     }
     finishGame(it, result, reason);
     return DailyMoveResult::Ok;
+}
+
+DailyJoinResult DailyManager::join(std::int64_t id, std::int64_t playerId,
+                                   const std::string& playerName,
+                                   std::int64_t now, std::string* error)
+{
+    auto it = live_.find(id);
+    if (it == live_.end()) {
+        if (error != nullptr)
+            *error = "No such daily game";
+        return DailyJoinResult::NotFound;
+    }
+    Live& live = it->second;
+    if (live.row.blackId.has_value()) {
+        if (error != nullptr)
+            *error = "That game already has two players";
+        return DailyJoinResult::SeatTaken;
+    }
+    if (live.row.whiteId.value_or(0) == playerId) {
+        if (error != nullptr)
+            *error = "That is your own game";
+        return DailyJoinResult::OwnGame;
+    }
+    const std::int64_t deadline =
+        now + std::int64_t(live.row.daysPerMove) * SecondsPerDay;
+    const bool rated = chess::variantIsRated(
+        chess::variantFromTag(live.row.variant)
+            .value_or(chess::Variant::Standard));
+    if (!store_.join(id, playerId, playerName, rated, deadline)) {
+        if (error != nullptr)
+            *error = store_.errorMessage();
+        return DailyJoinResult::Error;
+    }
+    live.row.blackId = playerId;
+    live.row.blackName = playerName;
+    live.row.rated = rated;
+    live.row.nextDeadline = deadline;
+    return DailyJoinResult::Ok;
+}
+
+DailyActionResult DailyManager::resign(std::int64_t id, std::int64_t playerId,
+                                       std::int64_t, std::string* error)
+{
+    auto it = live_.find(id);
+    if (it == live_.end()) {
+        if (error != nullptr)
+            *error = "No such daily game";
+        return DailyActionResult::NotFound;
+    }
+    Live& live = it->second;
+    const bool isWhite = live.row.whiteId.value_or(0) == playerId;
+    const bool isBlack = live.row.blackId.value_or(0) == playerId;
+    if (!isWhite && !isBlack) {
+        if (error != nullptr)
+            *error = "You are not playing this game";
+        return DailyActionResult::NotSeat;
+    }
+
+    // A waiting game's owner resigns = cancel the open seat.
+    if (!live.row.blackId.has_value()) {
+        if (!store_.finish(id, int(chess::net::GameResult::Abort),
+                           int(chess::net::GameOverReason::Abort))) {
+            if (error != nullptr)
+                *error = store_.errorMessage();
+            return DailyActionResult::Error;
+        }
+        finishGame(it, chess::net::GameResult::Abort,
+                   chess::net::GameOverReason::Abort);
+        return DailyActionResult::Ok;
+    }
+
+    const auto result = isWhite ? chess::net::GameResult::BlackWins
+                                : chess::net::GameResult::WhiteWins;
+    if (!store_.finish(id, int(result),
+                       int(chess::net::GameOverReason::Resignation))) {
+        if (error != nullptr)
+            *error = store_.errorMessage();
+        return DailyActionResult::Error;
+    }
+    finishGame(it, result, chess::net::GameOverReason::Resignation);
+    return DailyActionResult::Ok;
+}
+
+DailyActionResult DailyManager::offerDraw(std::int64_t id,
+                                          std::int64_t playerId,
+                                          std::int64_t now, std::string* error)
+{
+    auto it = live_.find(id);
+    if (it == live_.end()) {
+        if (error != nullptr)
+            *error = "No such daily game";
+        return DailyActionResult::NotFound;
+    }
+    Live& live = it->second;
+    const bool isWhite = live.row.whiteId.value_or(0) == playerId;
+    const bool isBlack = live.row.blackId.value_or(0) == playerId;
+    if (!isWhite && !isBlack) {
+        if (error != nullptr)
+            *error = "You are not playing this game";
+        return DailyActionResult::NotSeat;
+    }
+    if (!live.row.blackId.has_value()) {
+        if (error != nullptr)
+            *error = "Waiting for an opponent";
+        return DailyActionResult::NoOpponent;
+    }
+
+    clearStaleOffer(live, now);
+    const int seat = isWhite ? 1 : 2;
+    if (live.row.drawOfferBy != 0) {
+        if (error != nullptr)
+            *error = live.row.drawOfferBy == seat
+                ? "You already offered a draw" : "A draw offer is pending";
+        return DailyActionResult::AlreadyOffered;
+    }
+    if (!store_.setDrawOffer(id, seat, now)) {
+        if (error != nullptr)
+            *error = store_.errorMessage();
+        return DailyActionResult::Error;
+    }
+    live.row.drawOfferBy = seat;
+    live.row.drawOfferAt = now;
+    return DailyActionResult::Ok;
+}
+
+DailyActionResult DailyManager::answerDraw(std::int64_t id,
+                                           std::int64_t playerId,
+                                           bool accept, std::int64_t now,
+                                           std::string* error)
+{
+    auto it = live_.find(id);
+    if (it == live_.end()) {
+        if (error != nullptr)
+            *error = "No such daily game";
+        return DailyActionResult::NotFound;
+    }
+    Live& live = it->second;
+    const bool isWhite = live.row.whiteId.value_or(0) == playerId;
+    const bool isBlack = live.row.blackId.value_or(0) == playerId;
+    if (!isWhite && !isBlack) {
+        if (error != nullptr)
+            *error = "You are not playing this game";
+        return DailyActionResult::NotSeat;
+    }
+    if (live.row.drawOfferBy == 0) {
+        if (error != nullptr)
+            *error = "No draw offer pending";
+        return DailyActionResult::NoOffer;
+    }
+    if (live.row.drawOfferBy == (isWhite ? 1 : 2)) {
+        if (error != nullptr)
+            *error = "That is your own draw offer";
+        return DailyActionResult::OwnOffer;
+    }
+    if (now - live.row.drawOfferAt >= DrawOfferTtlSeconds) {
+        clearStaleOffer(live, now);
+        if (error != nullptr)
+            *error = "The draw offer expired";
+        return DailyActionResult::Expired;
+    }
+
+    if (!accept) {
+        if (!store_.clearDrawOffer(id)) {
+            if (error != nullptr)
+                *error = store_.errorMessage();
+            return DailyActionResult::Error;
+        }
+        live.row.drawOfferBy = 0;
+        live.row.drawOfferAt = 0;
+        return DailyActionResult::Ok;
+    }
+
+    if (!store_.finish(id, int(chess::net::GameResult::Draw),
+                       int(chess::net::GameOverReason::AgreedDraw))) {
+        if (error != nullptr)
+            *error = store_.errorMessage();
+        return DailyActionResult::Error;
+    }
+    finishGame(it, chess::net::GameResult::Draw,
+               chess::net::GameOverReason::AgreedDraw);
+    return DailyActionResult::Ok;
+}
+
+std::optional<DailyGameView> DailyManager::stateOf(std::int64_t id,
+                                                   std::int64_t playerId,
+                                                   std::int64_t now)
+{
+    auto it = live_.find(id);
+    if (it != live_.end()) {
+        Live& live = it->second;
+        clearStaleOffer(live, now);
+        const bool isWhite = live.row.whiteId.value_or(0) == playerId;
+        const bool isBlack = live.row.blackId.value_or(0) == playerId;
+        if (!isWhite && !isBlack)
+            return std::nullopt;
+        DailyGameView view;
+        view.row = live.row;
+        view.yourColor = isWhite ? chess::Color::White : chess::Color::Black;
+        view.yourTurn = live.row.blackId.has_value()
+            && (live.board.sideToMove() == view.yourColor);
+        return view;
+    }
+    auto row = store_.byId(id);
+    if (!row.has_value())
+        return std::nullopt;
+    const bool isWhite = row->whiteId.value_or(0) == playerId;
+    const bool isBlack = row->blackId.value_or(0) == playerId;
+    if (!isWhite && !isBlack)
+        return std::nullopt;
+    DailyGameView view;
+    view.row = *row;
+    view.yourColor = isWhite ? chess::Color::White : chess::Color::Black;
+    return view;
+}
+
+std::vector<DailyGameView> DailyManager::listFor(std::int64_t playerId,
+                                                 std::int64_t now)
+{
+    std::vector<DailyGameView> views;
+    for (auto& row : store_.listForPlayer(playerId)) {
+        auto it = live_.find(row.id);
+        if (it != live_.end())
+            clearStaleOffer(it->second, now);
+        const bool isWhite = row.whiteId.value_or(0) == playerId;
+        const bool isBlack = row.blackId.value_or(0) == playerId;
+        if (!isWhite && !isBlack)
+            continue;
+        DailyGameView view;
+        view.row = it != live_.end() ? it->second.row : row;
+        view.yourColor = isWhite ? chess::Color::White : chess::Color::Black;
+        view.yourTurn = it != live_.end() && row.blackId.has_value()
+            && (it->second.board.sideToMove() == view.yourColor);
+        views.push_back(std::move(view));
+    }
+    return views;
+}
+
+int DailyManager::yourMoveCount(std::int64_t playerId) const
+{
+    int count = 0;
+    for (const auto& [id, live] : live_) {
+        (void)id;
+        if (!live.row.blackId.has_value())
+            continue;
+        const bool isWhite = live.row.whiteId.value_or(0) == playerId;
+        const bool isBlack = live.row.blackId.value_or(0) == playerId;
+        if (!isWhite && !isBlack)
+            continue;
+        const auto turn = live.board.sideToMove();
+        if ((isWhite && turn == chess::Color::White)
+            || (isBlack && turn == chess::Color::Black))
+            ++count;
+    }
+    return count;
+}
+
+void DailyManager::clearStaleOffer(Live& live, std::int64_t now)
+{
+    if (live.row.drawOfferBy == 0)
+        return;
+    if (now - live.row.drawOfferAt < DrawOfferTtlSeconds)
+        return;
+    if (!store_.clearDrawOffer(live.row.id))
+        return;
+    live.row.drawOfferBy = 0;
+    live.row.drawOfferAt = 0;
 }
 
 int DailyManager::sweep(std::int64_t now)

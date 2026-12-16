@@ -296,5 +296,173 @@ TEST(DailyManager, CorruptStoredChainIsAbortedOnLoad)
     EXPECT_EQ(stored->result, int(chess::net::GameResult::Abort));
 }
 
+DailyCreateRequest openRequest(std::int64_t whiteId)
+{
+    DailyCreateRequest req = request(whiteId, 0);
+    req.blackName.clear();
+    return req;
+}
+
+TEST(DailyManager, OpenSeatCreateAndJoinStartsClock)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+
+    const auto id = manager.create(openRequest(f.alice.id), 100);
+    ASSERT_TRUE(id.has_value());
+    auto row = f.store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_FALSE(row->blackId.has_value());
+    EXPECT_FALSE(row->rated);
+    EXPECT_EQ(row->nextDeadline, 0);
+
+    // Nobody may move before the Black seat is claimed.
+    EXPECT_EQ(manager.playMove(*id, f.alice.id, "e4", 150),
+              DailyMoveResult::WaitingForOpponent);
+
+    EXPECT_EQ(manager.join(*id, f.alice.id, "Alice", 200),
+              DailyJoinResult::OwnGame);
+    EXPECT_EQ(manager.join(999, f.bob.id, "Bob", 200),
+              DailyJoinResult::NotFound);
+    EXPECT_EQ(manager.join(*id, f.bob.id, "Bob", 200), DailyJoinResult::Ok);
+    EXPECT_EQ(manager.join(*id, f.alice.id, "Carol", 250),
+              DailyJoinResult::SeatTaken);
+
+    row = f.store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_EQ(row->blackId, f.bob.id);
+    EXPECT_EQ(row->blackName, "Bob");
+    EXPECT_TRUE(row->rated);
+    EXPECT_EQ(row->nextDeadline, 200 + 86400);
+
+    auto view = manager.stateOf(*id, f.bob.id, 300);
+    ASSERT_TRUE(view.has_value());
+    EXPECT_EQ(view->yourColor, chess::Color::Black);
+    EXPECT_FALSE(view->yourTurn);
+    view = manager.stateOf(*id, f.alice.id, 300);
+    ASSERT_TRUE(view.has_value());
+    EXPECT_TRUE(view->yourTurn);
+
+    EXPECT_EQ(manager.playMove(*id, f.alice.id, "e4", 300),
+              DailyMoveResult::Ok);
+}
+
+TEST(DailyManager, ResignFinishesAndRates)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+
+    // A waiting game's owner resigns = the game is cancelled.
+    const auto waiting = manager.create(openRequest(f.alice.id), 0);
+    ASSERT_TRUE(waiting.has_value());
+    EXPECT_EQ(manager.resign(*waiting, f.alice.id, 10), DailyActionResult::Ok);
+    const auto cancelled = f.store.byId(*waiting);
+    ASSERT_TRUE(cancelled.has_value());
+    EXPECT_TRUE(cancelled->finished);
+    EXPECT_EQ(cancelled->result, int(chess::net::GameResult::Abort));
+
+    const auto id = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(id.has_value());
+    EXPECT_EQ(manager.resign(*id, 9999, 10),
+              DailyActionResult::NotSeat);
+    EXPECT_EQ(manager.resign(*id, f.bob.id, 20), DailyActionResult::Ok);
+
+    const auto row = f.store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_TRUE(row->finished);
+    EXPECT_EQ(row->result, int(chess::net::GameResult::WhiteWins));
+    EXPECT_EQ(row->reason, int(chess::net::GameOverReason::Resignation));
+    EXPECT_EQ(manager.resign(*id, f.bob.id, 30), DailyActionResult::NotFound);
+    EXPECT_EQ(f.players.classRatingFor(f.alice.id, "1d")->wins, 1);
+}
+
+TEST(DailyManager, DrawOfferExpiresAfter24h)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+    const auto id = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(id.has_value());
+
+    EXPECT_EQ(manager.offerDraw(*id, f.bob.id, 100), DailyActionResult::Ok);
+    EXPECT_EQ(manager.offerDraw(*id, f.bob.id, 101),
+              DailyActionResult::AlreadyOffered);
+    // The offerer cannot answer their own offer.
+    EXPECT_EQ(manager.answerDraw(*id, f.bob.id, true, 102),
+              DailyActionResult::OwnOffer);
+    EXPECT_EQ(f.store.byId(*id)->drawOfferBy, 2);
+
+    // Answered in time: decline clears it.
+    EXPECT_EQ(manager.answerDraw(*id, f.alice.id, false, 103),
+              DailyActionResult::Ok);
+    EXPECT_EQ(f.store.byId(*id)->drawOfferBy, 0);
+    EXPECT_EQ(manager.answerDraw(*id, f.alice.id, false, 104),
+              DailyActionResult::NoOffer);
+
+    // A fresh offer survives 24 h only; the expired answer clears it.
+    constexpr std::int64_t ttl = 86400;
+    EXPECT_EQ(manager.offerDraw(*id, f.alice.id, 1000), DailyActionResult::Ok);
+    EXPECT_EQ(manager.answerDraw(*id, f.bob.id, true, 1000 + ttl),
+              DailyActionResult::Expired);
+    EXPECT_EQ(f.store.byId(*id)->drawOfferBy, 0);
+    auto view = manager.stateOf(*id, f.bob.id, 1000 + ttl);
+    ASSERT_TRUE(view.has_value());
+    EXPECT_EQ(view->row.drawOfferBy, 0);
+}
+
+TEST(DailyManager, DrawAcceptFinishesAndClearsOnMove)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+    const auto id = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(id.has_value());
+
+    ASSERT_EQ(manager.playMove(*id, f.alice.id, "e4", 10), DailyMoveResult::Ok);
+    ASSERT_EQ(manager.offerDraw(*id, f.alice.id, 20), DailyActionResult::Ok);
+    ASSERT_EQ(manager.playMove(*id, f.bob.id, "e5", 30), DailyMoveResult::Ok);
+    EXPECT_EQ(f.store.byId(*id)->drawOfferBy, 0);
+
+    ASSERT_EQ(manager.offerDraw(*id, f.bob.id, 40), DailyActionResult::Ok);
+    ASSERT_EQ(manager.answerDraw(*id, f.alice.id, true, 50),
+              DailyActionResult::Ok);
+    const auto row = f.store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_TRUE(row->finished);
+    EXPECT_EQ(row->result, int(chess::net::GameResult::Draw));
+    EXPECT_EQ(row->reason, int(chess::net::GameOverReason::AgreedDraw));
+    EXPECT_EQ(row->drawOfferBy, 0);
+    EXPECT_EQ(f.players.classRatingFor(f.alice.id, "1d")->draws, 1);
+    EXPECT_EQ(f.players.classRatingFor(f.bob.id, "1d")->draws, 1);
+}
+
+TEST(DailyManager, YourMoveCountCountsOnlyYourTurn)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+
+    const auto waiting = manager.create(openRequest(f.alice.id), 0);
+    ASSERT_TRUE(waiting.has_value());
+    const auto id = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(id.has_value());
+
+    EXPECT_EQ(manager.yourMoveCount(f.alice.id), 1); // waiting games never count
+    EXPECT_EQ(manager.yourMoveCount(f.bob.id), 0);
+
+    ASSERT_EQ(manager.playMove(*id, f.alice.id, "d4", 10), DailyMoveResult::Ok);
+    EXPECT_EQ(manager.yourMoveCount(f.alice.id), 0);
+    EXPECT_EQ(manager.yourMoveCount(f.bob.id), 1);
+
+    const auto list = manager.listFor(f.alice.id, 20);
+    ASSERT_EQ(list.size(), 2u);
+    EXPECT_EQ(list[0].row.id, *id); // newest first
+    EXPECT_EQ(list[0].yourColor, chess::Color::White);
+    EXPECT_EQ(list[1].row.id, *waiting);
+    EXPECT_TRUE(manager.listFor(9999, 20).empty());
+}
+
 } // namespace
 } // namespace chess::server
