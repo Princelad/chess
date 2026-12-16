@@ -51,6 +51,14 @@ enum class ClientMsgType : uint8_t {
     InviteDecline,
     LobbyChat,
     ExplorerRequest,
+    DailyCreate,
+    DailyJoin,
+    DailyList,
+    DailyOpen,
+    DailyMove,
+    DailyResign,
+    DailyDrawOffer,
+    DailyDrawAnswer,
 };
 
 enum class ServerMsgType : uint8_t {
@@ -87,6 +95,9 @@ enum class ServerMsgType : uint8_t {
     InviteDeclined,
     LobbyChat,
     ExplorerReply,
+    DailyList,
+    DailyState,
+    DailyNotice,
 };
 
 // Refuses absurd archive counts on deserialize: a corrupt or hostile packet
@@ -132,6 +143,13 @@ constexpr int32_t MaxFriendNameLength = 64;
 
 // Profile (19.3) wire guards: the name and class tags reuse the friend caps.
 constexpr int32_t MaxProfileClassLength = 16;
+
+// Daily games (22.3) wire guards: names reuse the join cap, the variant the
+// short tag form, the start position the explorer FEN cap.
+constexpr int32_t MaxDailyNameLength = 64;
+constexpr int32_t MaxDailyVariantLength = 16;
+constexpr int32_t MaxDailyFenLength = 100;
+constexpr int32_t MaxDailyDaysPerMove = 14;
 
 // Booleans travel as uint8_t 0/1 (never read a non-0/1 byte back).
 bool writeFlag(sf::Packet& packet, bool value)
@@ -408,6 +426,105 @@ bool writeClient(sf::Packet& packet, const ExplorerRequestMsg& msg)
     return static_cast<bool>(packet);
 }
 
+bool writeClient(sf::Packet& packet, const DailyCreateMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyCreate)
+           << msg.variant << static_cast<int32_t>(msg.daysPerMove);
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const DailyJoinMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyJoin) << msg.id;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, DailyListRequestMsg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyList);
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const DailyOpenMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyOpen) << msg.id;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const DailyMoveMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyMove)
+           << msg.id << msg.san;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const DailyResignMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyResign) << msg.id;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const DailyDrawOfferMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyDrawOffer) << msg.id;
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const DailyDrawAnswerMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::DailyDrawAnswer) << msg.id;
+    writeFlag(packet, msg.accept);
+    return static_cast<bool>(packet);
+}
+
+// Defined below beside the GameOver readers; declared here because the daily
+// row reader validates a finished game's stored result/reason.
+bool validResult(int v);
+bool validReason(int v);
+
+bool writeDailyRow(sf::Packet& packet, const DailyGameRowMsg& row)
+{
+    packet << row.id << row.whiteName << row.blackName << row.variant
+           << static_cast<int32_t>(row.daysPerMove)
+           << static_cast<int32_t>(row.yourColor);
+    writeFlag(packet, row.finished);
+    packet << static_cast<int32_t>(row.result)
+           << static_cast<int32_t>(row.reason);
+    writeFlag(packet, row.yourTurn);
+    packet << static_cast<int32_t>(row.drawOfferBy)
+           << row.nextDeadline << row.lastMoveAt;
+    return static_cast<bool>(packet);
+}
+
+bool readDailyRow(sf::Packet& packet, DailyGameRowMsg& row)
+{
+    int32_t days = 0, color = 0, result = 0, reason = 0, offerBy = 0;
+    packet >> row.id >> row.whiteName >> row.blackName >> row.variant
+           >> days >> color;
+    if (!readFlag(packet, row.finished)) return false;
+    packet >> result >> reason;
+    if (!readFlag(packet, row.yourTurn)) return false;
+    packet >> offerBy >> row.nextDeadline >> row.lastMoveAt;
+    if (!static_cast<bool>(packet)) return false;
+    if (row.id <= 0
+        || row.whiteName.empty() || row.whiteName.size() > MaxDailyNameLength
+        || row.blackName.size() > MaxDailyNameLength
+        || row.variant.size() > MaxDailyVariantLength
+        || days < 1 || days > MaxDailyDaysPerMove
+        || color < 0 || color > 1
+        || (row.finished
+            && (!validResult(result) || !validReason(reason)))
+        || offerBy < 0 || offerBy > 2
+        || row.nextDeadline < 0 || row.lastMoveAt < 0)
+        return false;
+    row.daysPerMove = days;
+    row.yourColor = color;
+    row.result = result;
+    row.reason = reason;
+    row.drawOfferBy = offerBy;
+    return true;
+}
+
 bool writeServer(sf::Packet& packet, const WelcomeMsg& msg)
 {
     packet << static_cast<uint8_t>(ServerMsgType::Welcome)
@@ -482,6 +599,7 @@ bool writeServer(sf::Packet& packet, const ProfileMsg& msg)
     packet << static_cast<uint8_t>(ServerMsgType::Profile)
            << msg.name << msg.rating << msg.deviation;
     writeFlag(packet, msg.isGuest);
+    packet << static_cast<int32_t>(msg.dailyYourMove);
     return static_cast<bool>(packet);
 }
 
@@ -711,6 +829,34 @@ bool writeServer(sf::Packet& packet, const ExplorerReplyMsg& msg)
                << static_cast<int32_t>(row.draws)
                << static_cast<int32_t>(row.blackWins)
                << row.avgRating;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const DailyListMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::DailyList)
+           << static_cast<int32_t>(msg.games.size());
+    for (const auto& row : msg.games)
+        if (!writeDailyRow(packet, row))
+            return false;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const DailyStateMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::DailyState);
+    if (!writeDailyRow(packet, msg.row))
+        return false;
+    packet << msg.startFen << msg.sanMoves;
+    writeFlag(packet, msg.rated);
+    packet << msg.createdAt;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const DailyNoticeMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::DailyNotice)
+           << msg.id << static_cast<int32_t>(msg.kind);
     return static_cast<bool>(packet);
 }
 
@@ -1171,6 +1317,58 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
                 return std::nullopt;
             return msg;
         }
+        case ClientMsgType::DailyCreate: {
+            DailyCreateMsg msg;
+            int32_t days = 0;
+            packet >> msg.variant >> days;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (msg.variant.size() > MaxDailyVariantLength
+                || days < 1 || days > MaxDailyDaysPerMove)
+                return std::nullopt;
+            msg.daysPerMove = days;
+            return msg;
+        }
+        case ClientMsgType::DailyJoin: {
+            DailyJoinMsg msg;
+            packet >> msg.id;
+            if (!static_cast<bool>(packet) || msg.id <= 0) return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::DailyList:
+            return DailyListRequestMsg{};
+        case ClientMsgType::DailyOpen: {
+            DailyOpenMsg msg;
+            packet >> msg.id;
+            if (!static_cast<bool>(packet) || msg.id <= 0) return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::DailyMove: {
+            DailyMoveMsg msg;
+            packet >> msg.id >> msg.san;
+            if (!static_cast<bool>(packet) || msg.id <= 0) return std::nullopt;
+            if (msg.san.empty() || msg.san.size() > MaxDailySanLength)
+                return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::DailyResign: {
+            DailyResignMsg msg;
+            packet >> msg.id;
+            if (!static_cast<bool>(packet) || msg.id <= 0) return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::DailyDrawOffer: {
+            DailyDrawOfferMsg msg;
+            packet >> msg.id;
+            if (!static_cast<bool>(packet) || msg.id <= 0) return std::nullopt;
+            return msg;
+        }
+        case ClientMsgType::DailyDrawAnswer: {
+            DailyDrawAnswerMsg msg;
+            packet >> msg.id;
+            if (!static_cast<bool>(packet) || msg.id <= 0) return std::nullopt;
+            if (!readFlag(packet, msg.accept)) return std::nullopt;
+            return msg;
+        }
         default:
             return std::nullopt;
     }
@@ -1265,6 +1463,10 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             if (!static_cast<bool>(packet)) return std::nullopt;
             if (msg.rating < 0 || msg.deviation < 0) return std::nullopt;
             if (!readFlag(packet, msg.isGuest)) return std::nullopt;
+            int32_t daily = 0;
+            packet >> daily;
+            if (!static_cast<bool>(packet) || daily < 0) return std::nullopt;
+            msg.dailyYourMove = daily;
             return msg;
         }
         case ServerMsgType::ArchiveList: {
@@ -1594,6 +1796,46 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             }
             return msg;
         }
+        case ServerMsgType::DailyList: {
+            DailyListMsg msg;
+            int32_t count = 0;
+            packet >> count;
+            if (!static_cast<bool>(packet) || count < 0 || count > MaxDailyGames)
+                return std::nullopt;
+            msg.games.reserve(static_cast<std::size_t>(count));
+            for (int32_t i = 0; i < count; ++i) {
+                DailyGameRowMsg row;
+                if (!readDailyRow(packet, row))
+                    return std::nullopt;
+                msg.games.push_back(std::move(row));
+            }
+            return msg;
+        }
+        case ServerMsgType::DailyState: {
+            DailyStateMsg msg;
+            if (!readDailyRow(packet, msg.row))
+                return std::nullopt;
+            packet >> msg.startFen >> msg.sanMoves;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (msg.startFen.size() > MaxDailyFenLength
+                || msg.sanMoves.size() > MaxDailySanLength)
+                return std::nullopt;
+            if (!readFlag(packet, msg.rated)) return std::nullopt;
+            packet >> msg.createdAt;
+            if (!static_cast<bool>(packet) || msg.createdAt < 0)
+                return std::nullopt;
+            return msg;
+        }
+        case ServerMsgType::DailyNotice: {
+            DailyNoticeMsg msg;
+            int32_t kind = 0;
+            packet >> msg.id >> kind;
+            if (!static_cast<bool>(packet) || msg.id <= 0)
+                return std::nullopt;
+            if (kind < 0 || kind > 4) return std::nullopt;
+            msg.kind = kind;
+            return msg;
+        }
         case ServerMsgType::PlayerProfile: {
             PlayerProfileMsg msg;
             packet >> msg.name;
@@ -1771,6 +2013,25 @@ std::string debugString(const ClientMessage& msg)
         else if constexpr (std::is_same_v<T, ExplorerRequestMsg>)
             return "ExplorerRequest{fen=\"" + escape(m.fen) + "\", limit="
                 + std::to_string(m.limit) + "}";
+        else if constexpr (std::is_same_v<T, DailyCreateMsg>)
+            return "DailyCreate{variant=\"" + escape(m.variant)
+                + "\", days=" + std::to_string(m.daysPerMove) + "}";
+        else if constexpr (std::is_same_v<T, DailyJoinMsg>)
+            return "DailyJoin{id=" + std::to_string(m.id) + "}";
+        else if constexpr (std::is_same_v<T, DailyListRequestMsg>)
+            return "DailyListRequest{}";
+        else if constexpr (std::is_same_v<T, DailyOpenMsg>)
+            return "DailyOpen{id=" + std::to_string(m.id) + "}";
+        else if constexpr (std::is_same_v<T, DailyMoveMsg>)
+            return "DailyMove{id=" + std::to_string(m.id) + ", san=\""
+                + escape(m.san) + "\"}";
+        else if constexpr (std::is_same_v<T, DailyResignMsg>)
+            return "DailyResign{id=" + std::to_string(m.id) + "}";
+        else if constexpr (std::is_same_v<T, DailyDrawOfferMsg>)
+            return "DailyDrawOffer{id=" + std::to_string(m.id) + "}";
+        else if constexpr (std::is_same_v<T, DailyDrawAnswerMsg>)
+            return std::string("DailyDrawAnswer{id=")
+                + std::to_string(m.id) + (m.accept ? ", accept}" : ", decline}");
     }, msg);
 }
 
@@ -1880,6 +2141,18 @@ std::string debugString(const ServerMessage& msg)
         else if constexpr (std::is_same_v<T, ExplorerReplyMsg>)
             return "ExplorerReply{fen=\"" + escape(m.fen) + "\", rows="
                 + std::to_string(m.rows.size()) + "}";
+        else if constexpr (std::is_same_v<T, DailyListMsg>)
+            return "DailyList{games=" + std::to_string(m.games.size()) + "}";
+        else if constexpr (std::is_same_v<T, DailyStateMsg>)
+            return "DailyState{id=" + std::to_string(m.row.id) + ", White=\""
+                + escape(m.row.whiteName) + "\", Black=\""
+                + escape(m.row.blackName) + "\", plies="
+                + std::to_string(m.sanMoves.empty()
+                    ? 0 : std::count(m.sanMoves.begin(), m.sanMoves.end(), ' ') + 1)
+                + "}";
+        else if constexpr (std::is_same_v<T, DailyNoticeMsg>)
+            return "DailyNotice{id=" + std::to_string(m.id) + ", kind="
+                + std::to_string(m.kind) + "}";
     }, msg);
 }
 

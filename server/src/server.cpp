@@ -359,10 +359,76 @@ namespace chess::server {
 
 // ── Auth (phase 10.2) ───────────────────────────────────────────────────────
 
-static void sendProfileTo(Client& client, const chess::db::Player& player)
+static void sendProfileTo(Client& client, const chess::db::Player& player,
+                          chess::server::DailyManager* daily = nullptr)
 {
-    sendTo(client, chess::net::ProfileMsg{
-        player.name, player.rating, player.ratingDeviation, false});
+    chess::net::ProfileMsg msg{
+        player.name, player.rating, player.ratingDeviation, false};
+    if (daily != nullptr && client.playerId.has_value())
+        msg.dailyYourMove = daily->yourMoveCount(*client.playerId);
+    sendTo(client, msg);
+}
+
+// ── Daily games (22.3) ──────────────────────────────────────────────────────
+
+static chess::net::DailyGameRowMsg dailyRowOf(const DailyGameView& view)
+{
+    chess::net::DailyGameRowMsg row;
+    row.id = view.row.id;
+    row.whiteName = view.row.whiteName;
+    row.blackName = view.row.blackName;
+    row.variant = view.row.variant;
+    row.daysPerMove = view.row.daysPerMove;
+    row.yourColor = static_cast<int>(view.yourColor);
+    row.finished = view.row.finished;
+    row.result = view.row.result;
+    row.reason = view.row.reason;
+    row.yourTurn = view.yourTurn;
+    row.drawOfferBy = view.row.drawOfferBy;
+    row.nextDeadline = view.row.nextDeadline;
+    row.lastMoveAt = view.row.lastMoveAt;
+    return row;
+}
+
+static chess::net::DailyStateMsg dailyStateOf(const DailyGameView& view)
+{
+    chess::net::DailyStateMsg msg;
+    msg.row = dailyRowOf(view);
+    msg.startFen = view.row.startFen;
+    msg.sanMoves = view.row.sanMoves;
+    msg.rated = view.row.rated;
+    msg.createdAt = view.row.createdAt;
+    return msg;
+}
+
+// Accounts only; a missing daily store answers like a missing archive.
+static bool dailyGuard(Client& client, chess::server::DailyManager* daily)
+{
+    if (!client.playerId.has_value()) {
+        sendTo(client, chess::net::ErrorMsg{"Daily games need an account"});
+        return false;
+    }
+    if (daily == nullptr) {
+        sendTo(client, chess::net::ErrorMsg{"This server has no daily games"});
+        return false;
+    }
+    return true;
+}
+
+// Tells the other seat about a change (kind 0 joined, 1 moved, 2 finished,
+// 3 draw offered, 4 draw declined) when that account is online.
+static void notifyDaily(ClientVec& clients, const chess::db::DailyGame& row,
+                        std::int64_t actorId, int kind)
+{
+    std::int64_t other = 0;
+    if (row.whiteId.has_value() && *row.whiteId == actorId)
+        other = row.blackId.value_or(0);
+    else
+        other = row.whiteId.value_or(0);
+    if (other <= 0)
+        return;
+    if (Client* target = onlineAccountClient(clients, other))
+        sendTo(*target, chess::net::DailyNoticeMsg{row.id, kind});
 }
 
 // ── Token resume (11.2) ─────────────────────────────────────────────────────
@@ -397,13 +463,14 @@ static void sendResumeState(Client& rejoiner, const Match& match,
 // Refreshes the rejoiner's account profile from storage: rated results may
 // have landed while the seat was away, and the client caches the old figure.
 static void sendFreshProfile(Client& rejoiner, const Match& match,
-                             chess::Color seatColor, chess::db::PlayerStore* players)
+                             chess::Color seatColor, chess::db::PlayerStore* players,
+                             chess::server::DailyManager* daily)
 {
     const auto seat = match.seat(seatColor);
     if (players == nullptr || !seat.playerId.has_value()) return;
     auto row = players->byId(*seat.playerId);
     if (row.has_value())
-        sendProfileTo(rejoiner, *row);
+        sendProfileTo(rejoiner, *row, daily);
 }
 
 // The SpectateStateMsg for one match (12.4) — Match owns the snapshot so
@@ -466,7 +533,8 @@ static void handleSpectate(Client& client, const chess::net::SpectateMsg& msg,
 
 // Routes ResumeMsg{token} into the match that owns that seat token.
 static void handleResume(Client& newcomer, const chess::net::ResumeMsg& msg,
-                         MatchVec& matches, chess::db::PlayerStore* players)
+                         MatchVec& matches, chess::db::PlayerStore* players,
+                         chess::server::DailyManager* daily)
 {
     for (auto& match : matches) {
         chess::Color rebound = chess::Color::White;
@@ -486,7 +554,7 @@ static void handleResume(Client& newcomer, const chess::net::ResumeMsg& msg,
         const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
         sendResumeState(newcomer, *match, rebound, nowMs);
-        sendFreshProfile(newcomer, *match, rebound, players);
+        sendFreshProfile(newcomer, *match, rebound, players, daily);
 
         if (outcome == Match::ResumeOutcome::ReboundOver) {
             // The game ended while the seat was away: replay the outcome so
@@ -505,7 +573,8 @@ static void handleResume(Client& newcomer, const chess::net::ResumeMsg& msg,
 }
 
 static void handleLogin(Client& client, const chess::net::LoginMsg& login,
-                        chess::db::PlayerStore* players)
+                        chess::db::PlayerStore* players,
+                        chess::server::DailyManager* daily)
 {
     if (players == nullptr) {
         sendTo(client, chess::net::ErrorMsg{"This server has no account support"});
@@ -574,7 +643,7 @@ static void handleLogin(Client& client, const chess::net::LoginMsg& login,
         auto fresh = players->applyIdleGrowth(existing->id, chess::db::nowSeconds());
         if (fresh.has_value())
             existing = *fresh;
-        sendProfileTo(client, *existing);
+        sendProfileTo(client, *existing, daily);
         LOG_INFO("Client logged in: " + existing->name);
         return;
     }
@@ -593,7 +662,7 @@ static void handleLogin(Client& client, const chess::net::LoginMsg& login,
     }
     client.playerId = created->id;
     client.name = created->name;
-    sendProfileTo(client, *created);
+    sendProfileTo(client, *created, daily);
     LOG_INFO("Client registered: " + created->name);
 }
 
@@ -997,8 +1066,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             + std::to_string(static_cast<int>(update->black.rating)));
         // Profiles reach whoever is still here; departed seats see the fresh
         // row the next time they log in.
-        if (match.white()) sendProfileTo(*match.white(), update->white);
-        if (match.black()) sendProfileTo(*match.black(), update->black);
+        if (match.white()) sendProfileTo(*match.white(), update->white, daily);
+        if (match.black()) sendProfileTo(*match.black(), update->black, daily);
     };
 
     sf::SocketSelector selector;
@@ -1552,6 +1621,166 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                         row.avgRating});
                                 sendTo(client, reply);
                             }
+                        }
+                        else if (auto* dailyCreate = std::get_if<
+                                     chess::net::DailyCreateMsg>(&*msg)) {
+                            // Daily games (22.3) are top-level: answered from
+                            // any connection state, accounts only. IIFE as
+                            // everywhere in this loop (audit 1.2).
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            const auto now = chess::db::nowSeconds();
+                            DailyCreateRequest req;
+                            req.whiteId = *client.playerId;
+                            req.whiteName = client.name;
+                            req.variant =
+                                chess::net::sanitizeVariant(dailyCreate->variant);
+                            req.daysPerMove = dailyCreate->daysPerMove;
+                            if (req.variant == chess::net::Chess960Variant) {
+                                if (auto fen =
+                                        chess960StartFen(chess960RandomId()))
+                                    req.startFen = *fen;
+                            }
+                            std::string error;
+                            const auto id = daily->create(req, now, &error);
+                            if (!id.has_value()) {
+                                sendTo(client, chess::net::ErrorMsg{error});
+                                return;
+                            }
+                            if (auto view =
+                                    daily->stateOf(*id, *client.playerId, now))
+                                sendTo(client, dailyStateOf(*view));
+                            }();
+                        }
+                        else if (auto* dailyJoin = std::get_if<
+                                     chess::net::DailyJoinMsg>(&*msg)) {
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            const auto now = chess::db::nowSeconds();
+                            std::string error;
+                            if (daily->join(dailyJoin->id, *client.playerId,
+                                            client.name, now, &error)
+                                != DailyJoinResult::Ok) {
+                                sendTo(client, chess::net::ErrorMsg{error});
+                                return;
+                            }
+                            if (auto view = daily->stateOf(
+                                    dailyJoin->id, *client.playerId, now)) {
+                                sendTo(client, dailyStateOf(*view));
+                                notifyDaily(clients, view->row,
+                                            *client.playerId, 0);
+                            }
+                            }();
+                        }
+                        else if (std::get_if<
+                                     chess::net::DailyListRequestMsg>(&*msg)) {
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            chess::net::DailyListMsg list;
+                            for (const auto& view : daily->listFor(
+                                     *client.playerId, chess::db::nowSeconds()))
+                                list.games.push_back(dailyRowOf(view));
+                            sendTo(client, list);
+                            }();
+                        }
+                        else if (auto* dailyOpen = std::get_if<
+                                     chess::net::DailyOpenMsg>(&*msg)) {
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            auto view = daily->stateOf(
+                                dailyOpen->id, *client.playerId,
+                                chess::db::nowSeconds());
+                            if (!view.has_value()) {
+                                sendTo(client, chess::net::ErrorMsg{
+                                    "No such daily game"});
+                                return;
+                            }
+                            sendTo(client, dailyStateOf(*view));
+                            }();
+                        }
+                        else if (auto* dailyMove = std::get_if<
+                                     chess::net::DailyMoveMsg>(&*msg)) {
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            const auto now = chess::db::nowSeconds();
+                            std::string error;
+                            if (daily->playMove(dailyMove->id, *client.playerId,
+                                                dailyMove->san, now, &error)
+                                != DailyMoveResult::Ok) {
+                                sendTo(client, chess::net::ErrorMsg{error});
+                                return;
+                            }
+                            if (auto view = daily->stateOf(
+                                    dailyMove->id, *client.playerId, now)) {
+                                sendTo(client, dailyStateOf(*view));
+                                notifyDaily(clients, view->row,
+                                            *client.playerId,
+                                            view->row.finished ? 2 : 1);
+                            }
+                            }();
+                        }
+                        else if (auto* dailyResign = std::get_if<
+                                     chess::net::DailyResignMsg>(&*msg)) {
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            const auto now = chess::db::nowSeconds();
+                            std::string error;
+                            if (daily->resign(dailyResign->id, *client.playerId,
+                                              now, &error)
+                                != DailyActionResult::Ok) {
+                                sendTo(client, chess::net::ErrorMsg{error});
+                                return;
+                            }
+                            if (auto view = daily->stateOf(
+                                    dailyResign->id, *client.playerId, now)) {
+                                sendTo(client, dailyStateOf(*view));
+                                notifyDaily(clients, view->row,
+                                            *client.playerId, 2);
+                            }
+                            }();
+                        }
+                        else if (auto* dailyOffer = std::get_if<
+                                     chess::net::DailyDrawOfferMsg>(&*msg)) {
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            const auto now = chess::db::nowSeconds();
+                            std::string error;
+                            if (daily->offerDraw(dailyOffer->id,
+                                                 *client.playerId, now, &error)
+                                != DailyActionResult::Ok) {
+                                sendTo(client, chess::net::ErrorMsg{error});
+                                return;
+                            }
+                            if (auto view = daily->stateOf(
+                                    dailyOffer->id, *client.playerId, now)) {
+                                sendTo(client, dailyStateOf(*view));
+                                notifyDaily(clients, view->row,
+                                            *client.playerId, 3);
+                            }
+                            }();
+                        }
+                        else if (auto* dailyAnswer = std::get_if<
+                                     chess::net::DailyDrawAnswerMsg>(&*msg)) {
+                            [&] {
+                            if (!dailyGuard(client, daily)) return;
+                            const auto now = chess::db::nowSeconds();
+                            std::string error;
+                            if (daily->answerDraw(dailyAnswer->id,
+                                                  *client.playerId,
+                                                  dailyAnswer->accept, now,
+                                                  &error)
+                                != DailyActionResult::Ok) {
+                                sendTo(client, chess::net::ErrorMsg{error});
+                                return;
+                            }
+                            if (auto view = daily->stateOf(
+                                    dailyAnswer->id, *client.playerId, now)) {
+                                sendTo(client, dailyStateOf(*view));
+                                notifyDaily(clients, view->row,
+                                            *client.playerId,
+                                            dailyAnswer->accept ? 2 : 4);
+                            }
+                            }();
                         }
                         else if (auto* profileReq = std::get_if<
                                      chess::net::PlayerProfileRequestMsg>(&*msg)) {
@@ -2273,7 +2502,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 // strand the event (row stuck inGame).
                                 leaveMembership(client);
                                 const auto priorAccount = client.playerId;
-                                handleLogin(client, *login, players);
+                                handleLogin(client, *login, players, daily);
                                 // 19.2: a fresh login announces the account
                                 // as online to its accepted friends.
                                 if (client.playerId.has_value()
@@ -2343,7 +2572,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 // generic "Join first" fallback below.
                                 handleResume(client,
                                     std::get<chess::net::ResumeMsg>(*msg),
-                                    matches, players);                            } else if (std::get_if<chess::net::RematchRequestMsg>(
+                                    matches, players, daily);                            } else if (std::get_if<chess::net::RematchRequestMsg>(
                                            &*msg)) {
                                 // Rematch (11.7) after the retention sweep
                                 // reset the game-over seat: "Join first"

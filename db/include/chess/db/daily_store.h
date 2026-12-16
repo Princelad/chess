@@ -28,8 +28,13 @@ struct DailyGame {
     std::string sanMoves;
     std::int64_t createdAt = 0;
     std::int64_t lastMoveAt = 0;
-    // Wall-clock seconds when the side to move flags; 0 on a finished game.
+    // Wall-clock seconds when the side to move flags; 0 on a finished game or
+    // a game still waiting for its Black seat.
     std::int64_t nextDeadline = 0;
+    // Pending draw offer (22.3): 0 none, 1 White offered, 2 Black offered;
+    // drawOfferAt is when it was made (expires after 24 h).
+    int drawOfferBy = 0;
+    std::int64_t drawOfferAt = 0;
 };
 
 // One accepted move. When finished is set, the game's result and reason are
@@ -53,6 +58,17 @@ public:
     std::optional<DailyGame> byId(std::int64_t id);
     // Every open game, oldest first (manager restart recovery order).
     std::vector<DailyGame> openGames();
+    // Every game this account seats, newest first (open and finished).
+    std::vector<DailyGame> listForPlayer(std::int64_t playerId);
+    // Claims the open Black seat; false when the row is missing, no longer
+    // open, or already has a Black player.
+    bool join(std::int64_t id, std::int64_t blackId,
+              const std::string& blackName, bool rated,
+              std::int64_t nextDeadline);
+    // Persists a pending draw offer; false when the row is not open.
+    bool setDrawOffer(std::int64_t id, int seat, std::int64_t at);
+    // Clears a pending offer; false when the row is not open.
+    bool clearDrawOffer(std::int64_t id);
     // Appends one accepted SAN; returns false when the row is missing or no
     // longer open.
     bool recordMove(std::int64_t id, const DailyMoveWrite& write);

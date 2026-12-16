@@ -312,6 +312,47 @@ struct ExplorerRequestMsg {
     int limit = 10;
 };
 
+// ── Daily / correspondence (22.3) ──────────────────────────────────────────
+
+// Start a daily game as White with the Black seat open; another account
+// claims it with DailyJoinMsg. daysPerMove 1..14 (the "Nd" wire form).
+struct DailyCreateMsg {
+    std::string variant;  // sanitizeVariant form; empty = standard
+    int daysPerMove = 1;
+};
+
+// Claim the open Black seat of a waiting daily game.
+struct DailyJoinMsg {
+    std::int64_t id = 0;
+};
+
+// Every daily game this account seats, newest first.
+struct DailyListRequestMsg {};
+
+// Fetch one daily game (the full SAN chain + seats + deadlines).
+struct DailyOpenMsg {
+    std::int64_t id = 0;
+};
+
+struct DailyMoveMsg {
+    std::int64_t id = 0;
+    std::string san;
+};
+
+struct DailyResignMsg {
+    std::int64_t id = 0;
+};
+
+// Offer a draw; persisted for 24 h and answered on the opponent's next open.
+struct DailyDrawOfferMsg {
+    std::int64_t id = 0;
+};
+
+struct DailyDrawAnswerMsg {
+    std::int64_t id = 0;
+    bool accept = false;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -352,7 +393,15 @@ using ClientMessage = std::variant<
     InviteAcceptMsg,
     InviteDeclineMsg,
     LobbyChatMsg,
-    ExplorerRequestMsg
+    ExplorerRequestMsg,
+    DailyCreateMsg,
+    DailyJoinMsg,
+    DailyListRequestMsg,
+    DailyOpenMsg,
+    DailyMoveMsg,
+    DailyResignMsg,
+    DailyDrawOfferMsg,
+    DailyDrawAnswerMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────
@@ -427,6 +476,9 @@ struct ProfileMsg {
     double rating = 1500.0;
     double deviation = 350.0;
     bool isGuest = true;
+    // Open daily games where it is this account's move (22.3); trailing
+    // append-only field, stamped at login.
+    std::int32_t dailyYourMove = 0;
 };// One row of the game archive: enough for a list, not the moves themselves.
 struct ArchiveEntryMsg {
     std::int64_t id = 0;
@@ -727,6 +779,48 @@ struct ExplorerReplyMsg {
     std::vector<ExplorerRowMsg> rows;
 };
 
+// ── Daily / correspondence (22.3) ──────────────────────────────────────────
+
+// One daily game summary. `yourColor` is the requesting account's seat
+// (0 white, 1 black); `blackName` empty = waiting for an opponent and
+// `yourTurn` false until both seats exist.
+struct DailyGameRowMsg {
+    std::int64_t id = 0;
+    std::string whiteName;
+    std::string blackName;
+    std::string variant;
+    int daysPerMove = 1;
+    int yourColor = 0;
+    bool finished = false;
+    int result = 0;
+    int reason = 0;
+    bool yourTurn = false;
+    int drawOfferBy = 0; // 0 none, 1 white, 2 black
+    std::int64_t nextDeadline = 0;
+    std::int64_t lastMoveAt = 0;
+};
+
+struct DailyListMsg {
+    std::vector<DailyGameRowMsg> games;
+};
+
+// One daily game with everything replay needs: the SAN chain, both seats,
+// the start position and the pending draw offer.
+struct DailyStateMsg {
+    DailyGameRowMsg row;
+    std::string startFen;
+    std::string sanMoves;
+    bool rated = false;
+    std::int64_t createdAt = 0;
+};
+
+// A change in a daily game the recipient seats: kind 0 joined, 1 moved,
+// 2 finished, 3 draw offered, 4 draw declined.
+struct DailyNoticeMsg {
+    std::int64_t id = 0;
+    int kind = 0;
+};
+
 using ServerMessage = std::variant<
     WelcomeMsg,
     OpponentJoinedMsg,
@@ -760,7 +854,10 @@ using ServerMessage = std::variant<
     ServerInviteMsg,
     InviteDeclinedMsg,
     LobbyChatBroadcastMsg,
-    ExplorerReplyMsg
+    ExplorerReplyMsg,
+    DailyListMsg,
+    DailyStateMsg,
+    DailyNoticeMsg
 >;
 
 } // namespace net

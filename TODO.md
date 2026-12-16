@@ -1129,10 +1129,12 @@ and server restarts, flag on deadline, see "your move" on login; suite green.
   - [x] Weekend/holiday pause deliberately out of scope for `v2.5.0` (documented)
   - Tests: deadline math on UTC days, timeout result, no clock on live games
 
-- [ ] **22.3 Protocol**
-  - [ ] Append-only clients: `DailyCreate` / `DailyJoin` / `DailyList` / `DailyOpen` / `DailyMove` / `DailyResign` / `DailyDrawOffer` / `DailyDrawAnswer`; server `DailyListMsg`, `DailyStateMsg` (full SAN chain + deadlines + seats), `DailyNoticeMsg`
-  - [ ] Login reply grows a trailing "your move in N daily games" figure; draw offers persist with a 24 h expiry and are answered on next open
-  - Tests: protocol round-trip/garbage, list filtering, offer expiry, resume-on-login count
+- [x] **22.3 Protocol**
+  - [x] Append-only clients: `DailyCreate` / `DailyJoin` / `DailyList` / `DailyOpen` / `DailyMove` / `DailyResign` / `DailyDrawOffer` / `DailyDrawAnswer`; server `DailyListMsg`, `DailyStateMsg` (full SAN chain + deadlines + seats), `DailyNoticeMsg`
+  - [x] Login reply grows a trailing "your move in N daily games" figure; draw offers persist with a 24 h expiry and are answered on next open
+  - [x] Open-seat model: `DailyCreate` seats the creator as White with Black empty (no clock, unrated); `DailyJoin{id}` claims Black, starts the clock and the rated flag
+  - [x] Draw offers live in schema rev 9 (`draw_offer_by`/`draw_offer_at`), cleared by a move, a finish and expiry; offers are answered by the other seat only
+  - Tests: protocol round-trip/garbage, list filtering, offer expiry, resume-on-login count, open-seat join
 
 - [ ] **22.4 Client daily screen**
   - [ ] `DailyScreen`: my games (your move first), open game board in a daily mode of `GameScreen` (no premove/clock pill, optional move confirmation), create/join by id, resign/draw offer
@@ -1190,8 +1192,9 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 ## Implementation gap audit (2026-12-15)
 
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
-Phases 0–21, 22.1 and 22.2 are implemented; the partials, drift and
-never-started items are listed below. Phases 22.3–23.7 are not started.
+Re-checked after 22.3 (1195 tests). Phases 0–21, 22.1, 22.2 and 22.3 are
+implemented; the partials, drift and never-started items are listed below.
+Phases 22.4–23.7 are not started.
 
 ### Still open
 
@@ -1199,9 +1202,6 @@ never-started items are listed below. Phases 22.3–23.7 are not started.
       profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **22.3 Daily protocol** — no `DailyCreate/Join/List/Open/Move/Resign/
-      DrawOffer/DrawAnswer` messages exist in
-      `net/include/chess/net/messages.h`.
 - [ ] **22.4 Client daily screen** — no `DailyScreen` and no hub daily-games
       card. Daily games can only be created/played through the server-side
       `DailyManager` API today.
