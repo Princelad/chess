@@ -2421,6 +2421,209 @@ TEST(ProtocolGarbage, ClientExplorerRequestOversizedFenFails)
     EXPECT_FALSE(deserializeClient(p).has_value());
 }
 
+// ── Daily protocol (22.3) ──────────────────────────────────────────────────
+
+TEST(ProtocolRoundTrip, ClientDailyCreate)
+{
+    ClientMessage msg = DailyCreateMsg{"chess960", 3};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<DailyCreateMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->variant, "chess960");
+    EXPECT_EQ(m->daysPerMove, 3);
+}
+
+TEST(ProtocolRoundTrip, ClientDailyVerbs)
+{
+    {
+        sf::Packet p = freshPacket(serializeClient(ClientMessage{DailyJoinMsg{42}}));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        auto* m = std::get_if<DailyJoinMsg>(&*result);
+        ASSERT_NE(m, nullptr);
+        EXPECT_EQ(m->id, 42);
+    }
+    {
+        sf::Packet p = freshPacket(serializeClient(ClientMessage{DailyListRequestMsg{}}));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        EXPECT_NE(std::get_if<DailyListRequestMsg>(&*result), nullptr);
+    }
+    {
+        sf::Packet p = freshPacket(serializeClient(ClientMessage{DailyOpenMsg{7}}));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        auto* m = std::get_if<DailyOpenMsg>(&*result);
+        ASSERT_NE(m, nullptr);
+        EXPECT_EQ(m->id, 7);
+    }
+    {
+        sf::Packet p = freshPacket(serializeClient(
+            ClientMessage{DailyMoveMsg{9, "Nf3"}}));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        auto* m = std::get_if<DailyMoveMsg>(&*result);
+        ASSERT_NE(m, nullptr);
+        EXPECT_EQ(m->id, 9);
+        EXPECT_EQ(m->san, "Nf3");
+    }
+    {
+        sf::Packet p = freshPacket(serializeClient(ClientMessage{DailyResignMsg{11}}));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        auto* m = std::get_if<DailyResignMsg>(&*result);
+        ASSERT_NE(m, nullptr);
+        EXPECT_EQ(m->id, 11);
+    }
+    {
+        sf::Packet p = freshPacket(serializeClient(ClientMessage{DailyDrawOfferMsg{12}}));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        auto* m = std::get_if<DailyDrawOfferMsg>(&*result);
+        ASSERT_NE(m, nullptr);
+        EXPECT_EQ(m->id, 12);
+    }
+    {
+        sf::Packet p = freshPacket(serializeClient(
+            ClientMessage{DailyDrawAnswerMsg{13, true}}));
+        auto result = deserializeClient(p);
+        ASSERT_TRUE(result.has_value());
+        auto* m = std::get_if<DailyDrawAnswerMsg>(&*result);
+        ASSERT_NE(m, nullptr);
+        EXPECT_EQ(m->id, 13);
+        EXPECT_TRUE(m->accept);
+    }
+}
+
+TEST(ProtocolRoundTrip, ServerDailyList)
+{
+    DailyGameRowMsg row;
+    row.id = 5;
+    row.whiteName = "Alice";
+    row.blackName = "Bob";
+    row.variant = "chess960";
+    row.daysPerMove = 3;
+    row.yourColor = 1;
+    row.yourTurn = true;
+    row.drawOfferBy = 1;
+    row.nextDeadline = 1234;
+    row.lastMoveAt = 1200;
+    ServerMessage msg = DailyListMsg{{row}};
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<DailyListMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    ASSERT_EQ(m->games.size(), 1u);
+    EXPECT_EQ(m->games[0].id, 5);
+    EXPECT_EQ(m->games[0].whiteName, "Alice");
+    EXPECT_EQ(m->games[0].blackName, "Bob");
+    EXPECT_EQ(m->games[0].variant, "chess960");
+    EXPECT_EQ(m->games[0].daysPerMove, 3);
+    EXPECT_EQ(m->games[0].yourColor, 1);
+    EXPECT_TRUE(m->games[0].yourTurn);
+    EXPECT_EQ(m->games[0].drawOfferBy, 1);
+    EXPECT_EQ(m->games[0].nextDeadline, 1234);
+    EXPECT_EQ(m->games[0].lastMoveAt, 1200);
+}
+
+TEST(ProtocolRoundTrip, ServerDailyState)
+{
+    DailyStateMsg state;
+    state.row.id = 8;
+    state.row.whiteName = "Alice";
+    state.row.blackName = "Bob";
+    state.row.daysPerMove = 1;
+    state.row.yourTurn = false;
+    state.startFen = "8/8/8/8/8/8/8/8 w - - 0 1";
+    state.sanMoves = "e4 e5 Nf3";
+    state.rated = true;
+    state.createdAt = 99;
+    sf::Packet p = freshPacket(serializeServer(ServerMessage{state}));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<DailyStateMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->row.id, 8);
+    EXPECT_EQ(m->startFen, state.startFen);
+    EXPECT_EQ(m->sanMoves, "e4 e5 Nf3");
+    EXPECT_TRUE(m->rated);
+    EXPECT_EQ(m->createdAt, 99);
+}
+
+TEST(ProtocolRoundTrip, ServerDailyNotice)
+{
+    sf::Packet p = freshPacket(serializeServer(
+        ServerMessage{DailyNoticeMsg{4, 3}}));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<DailyNoticeMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->id, 4);
+    EXPECT_EQ(m->kind, 3);
+}
+
+TEST(ProtocolRoundTrip, ServerProfileCarriesDailyCount)
+{
+    ServerMessage msg = ProfileMsg{"Alice", 1487.25, 201.75, false, 6};
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ProfileMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->dailyYourMove, 6);
+}
+
+TEST(ProtocolGarbage, DailyCreateBadDaysRefused)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(40) << std::string("")
+      << static_cast<int32_t>(0);
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, DailyJoinNonPositiveIdRefused)
+{
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(41) << static_cast<int64_t>(0);
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, DailyMoveOversizeSanRefused)
+{
+    // Tag 44 is DailyMove.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(44) << static_cast<int64_t>(1)
+      << std::string(MaxDailySanLength + 1, 'x');
+    EXPECT_FALSE(deserializeClient(p).has_value());
+}
+
+TEST(ProtocolGarbage, DailyListTooManyRowsRefused)
+{
+    // Tag 33 is DailyList.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(33)
+      << static_cast<int32_t>(MaxDailyGames + 1);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, DailyStateBadSeatRefused)
+{
+    // Tag 34 is DailyState; craft the row with an invalid yourColor.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(34)
+      << static_cast<int64_t>(1) << std::string("Alice") << std::string("Bob")
+      << std::string("") << static_cast<int32_t>(1) << static_cast<int32_t>(2)
+      << static_cast<uint8_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<uint8_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int64_t>(0)
+      << static_cast<int64_t>(0) << std::string("") << std::string("")
+      << static_cast<uint8_t>(0) << static_cast<int64_t>(0);
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
 } // namespace
 } // namespace net
 } // namespace chess

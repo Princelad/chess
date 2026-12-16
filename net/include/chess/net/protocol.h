@@ -45,6 +45,12 @@ constexpr int32_t MaxExplorerRows = 20;
 constexpr std::size_t MaxExplorerFenLength = 100;
 constexpr std::size_t MaxExplorerSanLength = 16;
 
+// Daily games (22.3): list rows and the state's full SAN chain. The server
+// clamps its list to the same row maximum and its games already end at
+// MaxResumeMoves plies, so a genuine reply can never trip these guards.
+constexpr int32_t MaxDailyGames = 100;
+constexpr std::size_t MaxDailySanLength = 4096;
+
 // ── Serialization ───────────────────────────────────────────────────────────
 
 bool serialize(sf::Packet& packet, const ClientMessage& msg);
