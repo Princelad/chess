@@ -246,6 +246,28 @@ TEST(BoardLayout, ReportStackReDerivesOnOtherWindowShapes)
     EXPECT_FLOAT_EQ(l.hintY, 800.f - 40.f);
 }
 
+TEST(BoardLayout, DailyStackPinsMoveListActionsAndConfirmRow)
+{
+    BoardFixture f;
+    BoardLayout l = composeBoardLayout(WinW, WinH, f.board,
+                                       {false, false, false, false, false, true});
+
+    EXPECT_FLOAT_EQ(l.dailyTitleY, 30.f);
+    EXPECT_FLOAT_EQ(l.dailyStatusY, 54.f);
+    EXPECT_FLOAT_EQ(l.dailyPlyY, 78.f);
+    EXPECT_FLOAT_EQ(l.moveList.position.x, l.panelX);
+    EXPECT_FLOAT_EQ(l.moveList.position.y, 126.f);
+    EXPECT_FLOAT_EQ(l.moveList.size.x, l.panelWidth);
+    EXPECT_FLOAT_EQ(l.moveList.size.y, 270.f); // 396 - 126
+    EXPECT_FLOAT_EQ(l.navRowA.position.y, 404.f);
+    EXPECT_FLOAT_EQ(l.navRowA.size.y, 30.f);
+    EXPECT_FLOAT_EQ(l.dailyActionY, 444.f);
+    EXPECT_FLOAT_EQ(l.dailyAction2Y, 482.f);
+    EXPECT_FLOAT_EQ(l.dailyConfirmY, 522.f);
+    EXPECT_FLOAT_EQ(l.dailyBackY, 566.f);
+    EXPECT_LT(l.dailyBackY + 30.f, l.boardSize + 20.f);
+}
+
 TEST(BoardLayout, ComposeFormulaHoldsForOtherWindowShapes)
 {
     // The existing clock/perft discipline: formulas, not magic screen

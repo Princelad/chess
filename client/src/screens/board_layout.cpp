@@ -151,6 +151,29 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
         l.hintY = windowHeight - 40.f;
     }
 
+    // Daily stack (22.4): the analysis move-list span plus the daily
+    // action rows down to the back button.
+    if (options.daily) {
+        l.dailyTitleY = 30.f;
+        l.dailyInsetX = 8.f;
+        l.dailyStatusY = 54.f;
+        l.dailyPlyY = 78.f;
+
+        l.moveListTop = 126.f;
+        l.moveListBottom = 396.f;
+        l.moveList = sf::FloatRect(
+            sf::Vector2f(l.panelX, l.moveListTop),
+            sf::Vector2f(l.panelWidth, l.moveListBottom - l.moveListTop));
+        l.navRowA = sf::FloatRect(
+            sf::Vector2f(l.panelX, 404.f),
+            sf::Vector2f(l.panelWidth, 30.f));
+
+        l.dailyActionY = 444.f;
+        l.dailyAction2Y = 482.f;
+        l.dailyConfirmY = 522.f;
+        l.dailyBackY = 566.f;
+    }
+
     return l;
 }
 

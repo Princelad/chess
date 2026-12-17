@@ -99,6 +99,7 @@ if(BUILD_TESTING)
         client/lobby_format_test.cpp
         client/sparkline_test.cpp
         client/explorer_format_test.cpp
+        client/daily_games_test.cpp
         server/bot_personas_test.cpp
         server/invites_test.cpp)
 

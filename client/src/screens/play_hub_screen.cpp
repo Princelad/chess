@@ -36,9 +36,10 @@ constexpr float PersonaRowW = 300.f;
 constexpr float PersonaRowH = 44.f;
 constexpr float PersonaStep = 50.f;
 constexpr float PersonaTopY = 188.f;
-constexpr float ToolW = 200.f;
+constexpr float ToolW = 136.f;
 constexpr float ToolH = 44.f;
 constexpr float ToolGap = 10.f;
+constexpr float ToolCols = 3.f;
 constexpr float ToolTopY = 432.f;
 
 // Quick-pair cards: label + the exact 11.1 preset each queues with.
@@ -129,49 +130,53 @@ PlayHubScreen::PlayHubScreen(App& app)
 
     layoutPersonaRows();
 
-    // Tool cards (rows of two): Daily / Puzzle Rush, Puzzles / Settings,
-    // Archive / Leaderboard, Watch TV / Lobby.
+    // Tool cards (three columns × three rows): Daily games / Daily puzzle
+    // / Puzzle Rush, Puzzles / Archive / Leaderboard, Settings / Watch TV
+    // / Lobby.
     const char* toolLabels[ToolCount] = {
-        "Daily puzzle", "Puzzle Rush", "Puzzles",
-        "Archive", "Leaderboard", "Settings", "Watch TV", "Lobby"};
+        "Daily games", "Daily puzzle", "Puzzle Rush",
+        "Puzzles", "Archive", "Leaderboard",
+        "Settings", "Watch TV", "Lobby"};
     const ui::ButtonStyle toolStyles[ToolCount] = {
-        ui::buttonInfo(), ui::buttonAmber(), ui::buttonPlain(),
-        ui::buttonBlue(), ui::buttonMint(), ui::buttonSlate(),
-        ui::buttonSlate(), ui::buttonSlate()};
+        ui::buttonAmber(), ui::buttonInfo(), ui::buttonAmber(),
+        ui::buttonPlain(), ui::buttonBlue(), ui::buttonMint(),
+        ui::buttonSlate(), ui::buttonSlate(), ui::buttonSlate()};
     for (int i = 0; i < ToolCount; ++i) {
         toolBtns_[i].setLabel(toolLabels[i]);
         toolBtns_[i].setStyle(toolStyles[i]);
-        const float col = static_cast<float>(i % 2);
-        const float row = static_cast<float>(i / 2);
+        const float col = static_cast<float>(i % static_cast<int>(ToolCols));
+        const float row = static_cast<float>(i / static_cast<int>(ToolCols));
         toolBtns_[i].setRect(sf::FloatRect(
             {RightX + col * (ToolW + ToolGap),
              ToolTopY + row * (ToolH + ToolGap)},
             {ToolW, ToolH}));
     }
-    toolBtns_[0].setOnClick([this] {
+    // 22.4: Daily games browser + create/join.
+    toolBtns_[0].setOnClick([this] { quickBrowse(BrowseTarget::Daily); });
+    toolBtns_[1].setOnClick([this] {
         leaveQueueIfAny();
         app_.switchScreen(std::make_unique<PuzzleScreen>(app_, true));
     });
-    toolBtns_[1].setOnClick([this] {
+    toolBtns_[2].setOnClick([this] {
         leaveQueueIfAny();
         app_.switchScreen(std::make_unique<RushScreen>(app_));
     });
-    toolBtns_[2].setOnClick([this] {
+    toolBtns_[3].setOnClick([this] {
         leaveQueueIfAny();
         app_.switchScreen(std::make_unique<PuzzleScreen>(app_));
     });
-    toolBtns_[3].setOnClick([this] { quickBrowse(BrowseTarget::Archive); });
-    toolBtns_[4].setOnClick(
+    toolBtns_[4].setOnClick([this] { quickBrowse(BrowseTarget::Archive); });
+    toolBtns_[5].setOnClick(
         [this] { quickBrowse(BrowseTarget::Leaderboard); });
-    toolBtns_[5].setOnClick([this] {
+    toolBtns_[6].setOnClick([this] {
         leaveQueueIfAny();
         app_.switchScreen(std::make_unique<SettingsScreen>(app_));
     });
     // 18.4: Watch TV — the drawer connects and spectates the highest-rated
     // live game (the empty sentinel); no name is needed.
-    toolBtns_[6].setOnClick([this] { quickBrowse(BrowseTarget::Watch); });
+    toolBtns_[7].setOnClick([this] { quickBrowse(BrowseTarget::Watch); });
     // Lobby (18.2): the open-game browser.
-    toolBtns_[7].setOnClick([this] { quickBrowse(BrowseTarget::Lobby); });
+    toolBtns_[8].setOnClick([this] { quickBrowse(BrowseTarget::Lobby); });
 }
 
 void PlayHubScreen::layoutPersonaRows()
@@ -398,6 +403,32 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     }
 
     for (auto& b : toolBtns_) b.draw(window, font);
+
+    // 22.4: "your move in N daily games" notification badge on the Daily
+    // card, filled from the ProfileMsg the drawer login receives.
+    if (app_.profile().has_value() && app_.profile()->dailyYourMove > 0) {
+        const sf::FloatRect r = toolBtns_[0].rect();
+        const float radius = 10.f;
+        sf::CircleShape badge(radius);
+        badge.setOrigin({radius, radius});
+        badge.setPosition({r.position.x + r.size.x - 4.f,
+                           r.position.y + 4.f});
+        badge.setFillColor(ui::pal::goldSelf);
+        window.draw(badge);
+        const std::string count =
+            app_.profile()->dailyYourMove > 99
+                ? std::string("99+")
+                : std::to_string(app_.profile()->dailyYourMove);
+        const unsigned int badgeFont =
+            count.size() > 2 ? 9u : (count.size() > 1 ? 10u : 12u);
+        sf::Text badgeText(font, count, badgeFont);
+        badgeText.setFillColor(ui::pal::bgDeep);
+        const auto tb = badgeText.getLocalBounds();
+        badgeText.setPosition({
+            r.position.x + r.size.x - 4.f - tb.size.x / 2.f - tb.position.x,
+            r.position.y + 4.f - tb.size.y / 2.f - tb.position.y});
+        window.draw(badgeText);
+    }
 }
 
 } // namespace chess::client

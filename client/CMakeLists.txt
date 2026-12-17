@@ -21,6 +21,7 @@ src/connection.cpp
     src/widgets/checkbox.cpp
     src/widgets/player_card.cpp
     src/screens/connect_screen.cpp
+    src/screens/daily_screen.cpp
     src/screens/challenge_screen.cpp
     src/screens/lobby_screen.cpp
     src/screens/menu_screen.cpp

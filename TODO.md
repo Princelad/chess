@@ -1136,10 +1136,13 @@ and server restarts, flag on deadline, see "your move" on login; suite green.
   - [x] Draw offers live in schema rev 9 (`draw_offer_by`/`draw_offer_at`), cleared by a move, a finish and expiry; offers are answered by the other seat only
   - Tests: protocol round-trip/garbage, list filtering, offer expiry, resume-on-login count, open-seat join
 
-- [ ] **22.4 Client daily screen**
-  - [ ] `DailyScreen`: my games (your move first), open game board in a daily mode of `GameScreen` (no premove/clock pill, optional move confirmation), create/join by id, resign/draw offer
-  - [ ] Hub "Daily" card + notification badge; opening a daily game replays the SAN chain and reuses the archive-style viewer controls
+- [x] **22.4 Client daily screen**
+  - [x] `DailyScreen`: my games (your move first), open game board in a daily mode of `GameScreen` (no premove/clock pill, optional move confirmation), create/join by id, resign/draw offer
+    - Shipped as a dedicated `DailyGameScreen` (not a GameScreen mode): SAN-chain replay through MoveNavigator, no premove/clock pill, persisted `daily.confirm_moves` checkbox (off by default) and `daily.days_per_move` preset
+  - [x] Hub "Daily" card + notification badge; opening a daily game replays the SAN chain and reuses the archive-style viewer controls
+    - Badge reads `ProfileMsg.dailyYourMove` from the drawer login; entry is the hub card only (no standalone ConnectScreen button)
   - Tests: list sorting/your-move marker, board replay, move send path
+    - Pure `daily_games_test.cpp` coverage (sort bands, row labels/markers, draw-offer seat mapping, SAN/FRC replay, malformed chain/FEN refusal, id parsing, move/draw builders); screen rendering is not headless-tested
 
 - [ ] **22.5 Tests + release pass**
   - [ ] End-to-end: two accounts create/join, play a move each, restart the server between moves, finish and rate
@@ -1192,9 +1195,9 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 ## Implementation gap audit (2026-12-15)
 
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
-Re-checked after 22.3 (1195 tests). Phases 0–21, 22.1, 22.2 and 22.3 are
+Re-checked after 22.4 (1203 tests). Phases 0–21, 22.1–22.4 are
 implemented; the partials, drift and never-started items are listed below.
-Phases 22.4–23.7 are not started.
+Phases 22.5–23.7 are not started.
 
 ### Still open
 
@@ -1202,9 +1205,6 @@ Phases 22.4–23.7 are not started.
       profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **22.4 Client daily screen** — no `DailyScreen` and no hub daily-games
-      card. Daily games can only be created/played through the server-side
-      `DailyManager` API today.
 - [ ] **22.5 Daily e2e + release pass** — no daily e2e; `kAppVersion` is
       still `2.4.1`.
 - [ ] **23.1–23.7** — Windows engine bridge, macOS CI, accessibility,
@@ -1213,6 +1213,14 @@ Phases 22.4–23.7 are not started.
 
 ### Marked done, but only partially shipped
 
+- [~] **22.4 Client daily screen** — shipped with a dedicated
+      `DailyGameScreen` (not a `GameScreen` mode), the hub "Daily" card
+      (3×3 tool grid) and a badge from `ProfileMsg.dailyYourMove`. Client
+      tests cover the pure `daily_games` helpers only (headless suite has no
+      screen render); the list deadline text is sampled on draw rather than
+      ticking live, and the badge refreshes on the drawer login (a new
+      connection), not after an in-screen move. No standalone ConnectScreen
+      entry for daily games.
 - [~] **8.3 Bot-session queueing** — the cap exists
       (`ServerConfig::maxBots = 4`, `server/src/server.h:19`; spawn loop
       `server/src/server.cpp:2330,2398`) but there is no queue and no CLI
