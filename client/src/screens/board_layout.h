@@ -28,6 +28,8 @@ struct BoardLayoutOptions {
     bool puzzle = false;   // puzzle header rows + stacked action column
     bool report = false;   // 16.3 game report: label pile, accuracy bars,
                            // legend, worst-move rows
+    bool daily = false;    // 22.4 daily correspondence game: label pile,
+                           // move list, action rows, confirm box, back row
 };
 
 struct BoardLayout {
@@ -73,6 +75,15 @@ struct BoardLayout {
             sf::Vector2f(panelX + static_cast<float>(index) * (width + gap),
                          actionRowY),
             sf::Vector2f(width, actionRowH));
+    }
+
+    // Same left-to-right strip at an arbitrary composed row.
+    sf::FloatRect actionRectAt(float y, int index, float width,
+                               float gap = 6.f, float height = 30.f) const
+    {
+        return sf::FloatRect(
+            sf::Vector2f(panelX + static_cast<float>(index) * (width + gap), y),
+            sf::Vector2f(width, height));
     }
 
     // Chat bundle (opts.chat), online GameScreen only.
@@ -131,6 +142,18 @@ struct BoardLayout {
     float worstHeaderY = 0.f;
     float worstTop = 0.f;
     float worstStep = 0.f;
+
+    // Daily correspondence stack (22.4): label pile over the move list and
+    // nav row, then the two action rows, confirm-moves checkbox and back
+    // button.
+    float dailyTitleY = 0.f;
+    float dailyInsetX = 0.f; // small left gutter for daily panel labels
+    float dailyStatusY = 0.f;
+    float dailyPlyY = 0.f;
+    float dailyActionY = 0.f;
+    float dailyAction2Y = 0.f;
+    float dailyConfirmY = 0.f;
+    float dailyBackY = 0.f;
 
     // Board rect passthrough read from the BoardView — consumers get the
     // full picture from one struct.
