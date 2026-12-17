@@ -63,9 +63,9 @@ private:
     std::vector<Button> personaRows_; // one per persona (all() order)
     int pickedPersona_ = -1;
 
-    // Tool cards: Daily / Puzzle Rush / Puzzles / Archive / Leaderboard /
-    // Settings / Watch / Lobby (indices into the fixed row below).
-    static constexpr int ToolCount = 8;
+    // Tool cards: Daily games / Daily puzzle / Puzzle Rush / Puzzles /
+    // Archive / Leaderboard / Settings / Watch TV / Lobby.
+    static constexpr int ToolCount = 9;
     std::array<Button, ToolCount> toolBtns_;
 };
 

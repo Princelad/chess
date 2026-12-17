@@ -24,7 +24,8 @@ enum class ConnectPhase {
 // all connect first, then switch screens. Friends (19.2) rides the same
 // browse-only link.
 enum class BrowseTarget {
-    None, Archive, Leaderboard, Arena, Watch, Challenge, Lobby, Friends
+    None, Archive, Leaderboard, Arena, Watch, Challenge, Lobby, Friends,
+    Daily
 };
 
 class ConnectScreen : public Screen {

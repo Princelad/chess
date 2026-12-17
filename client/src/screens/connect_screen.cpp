@@ -3,6 +3,7 @@
 #include "ui/theme.h"
 #include "ui_helpers.h"
 #include "challenge_screen.h"
+#include "daily_screen.h"
 #include "game_screen.h"
 #include "friends_screen.h"
 #include "history_screen.h"
@@ -397,6 +398,11 @@ void ConnectScreen::openBrowseTarget()
             ? app_.profile()->name : name();
         app_.switchScreen(std::make_unique<FriendsScreen>(
             app_, std::move(joinName)));
+        return;
+    } else if (browseTarget_ == BrowseTarget::Daily) {
+        // Daily games (22.4): accounts only; the server's refusal shows
+        // in the screen's status line. Same browse-only link discipline.
+        app_.switchScreen(std::make_unique<DailyScreen>(app_));
         return;
     } else
         app_.switchScreen(std::make_unique<HistoryScreen>(app_, mine, true));
