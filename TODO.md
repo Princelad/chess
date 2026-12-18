@@ -19,9 +19,9 @@ local play, analysis and persona bots.
 - Each phase has a **Goal**, **Tasks**, **Intermediate steps** per task, and an **Exit version**
 - `▶` links point to the wiki page to consult while working
 
-> **Implementation audit (2026-12-15):** phases 0–21, 22.1 and 22.2 are built.
+> **Implementation audit (2026-12-18):** phases 0–22 are built.
 > The remaining work and the partially shipped tasks are listed in the
-> [Implementation gap audit](#implementation-gap-audit-2026-12-15) at the end.
+> [Implementation gap audit](#implementation-gap-audit-2026-12-18) at the end.
 
 ---
 
@@ -1144,10 +1144,10 @@ and server restarts, flag on deadline, see "your move" on login; suite green.
   - Tests: list sorting/your-move marker, board replay, move send path
     - Pure `daily_games_test.cpp` coverage (sort bands, row labels/markers, draw-offer seat mapping, SAN/FRC replay, malformed chain/FEN refusal, id parsing, move/draw builders); screen rendering is not headless-tested
 
-- [ ] **22.5 Tests + release pass**
-  - [ ] End-to-end: two accounts create/join, play a move each, restart the server between moves, finish and rate
-  - [ ] Tokens-only new screen; README + AGENTS daily contract; version table + `kAppVersion = "2.5.0"`
-  - Tests: full suite + zero-warning GCC/Clang
+- [x] **22.5 Tests + release pass**
+  - [x] End-to-end: two accounts create/join, play a move each, restart the server between moves, finish and rate (`tests/e2e/daily_test.cpp`)
+  - [x] Tokens-only new screen; README + AGENTS daily contract; version table + `kAppVersion = "2.5.0"`
+  - Tests: full suite (1204) + zero-warning GCC/Clang
 
 ---
 
@@ -1192,12 +1192,12 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 
 ---
 
-## Implementation gap audit (2026-12-15)
+## Implementation gap audit (2026-12-18)
 
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
-Re-checked after 22.4 (1203 tests). Phases 0–21, 22.1–22.4 are
+Re-checked after 22.4 (1203 tests) and 22.5 (1204 tests). Phases 0–22 are
 implemented; the partials, drift and never-started items are listed below.
-Phases 22.5–23.7 are not started.
+Phases 23.1–23.7 are not started.
 
 ### Still open
 
@@ -1205,11 +1205,47 @@ Phases 22.5–23.7 are not started.
       profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **22.5 Daily e2e + release pass** — no daily e2e; `kAppVersion` is
-      still `2.4.1`.
 - [ ] **23.1–23.7** — Windows engine bridge, macOS CI, accessibility,
       internationalization, fair play/moderation, the performance revisit and
       the release pass: none started.
+
+### Skipped / deferred tasks
+
+Consolidated list of deliberately skipped, deferred or only partially shipped
+work (details in the sections below and in the phase notes):
+
+- [ ] **13.4 Performance pass** — optional, skipped for v1.6.0 and still
+      unprofiled.
+- [ ] **21.4 Bundled lesson PGNs + lesson browser** — deferred for v2.4.0;
+      the analysis study loop is the substitute.
+- [ ] **22.2 Weekend/holiday pauses** — out of scope for v2.5.0; daily
+      deadlines are plain wall-clock days.
+- [ ] **22.4 Screen-level daily tests / live deadline ticking / badge
+      refresh after an in-screen move / standalone ConnectScreen entry** —
+      headless suite covers only the pure `daily_games` helpers; the list
+      samples deadline text on draw and the hub badge updates on drawer
+      login.
+- [ ] **8.3 Bot-session queueing** — only the four-bot cap exists; no queue
+      or CLI flag.
+- [ ] **12.4 Spectator list** — only the watcher count ships (list optional).
+- [ ] **18.1 Challenge variant coverage** — `ChallengeScreen` offers only
+      Standard and Chess960.
+- [ ] **20.3 Drag-to-drop pockets** — click-only by design (task text).
+- [ ] **20.4 Spectator HUD variant label** — deferred (task text).
+- [ ] **21.2 Server-side puzzle rating storage + all-themes dashboard** —
+      ratings stay client-local (Elo K=32); only the active theme percentage
+      is shown.
+- [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
+      `FileDropped` event.
+- [ ] **13.2 Docker image build** — files exist but no local docker daemon
+      was available to test the image.
+- [ ] **13.3 Windows/macOS support** — documented unsupported / not
+      CI-covered; no `CreateProcess` engine bridge.
+- [ ] **12.1 FRC click-self castle** — a king already on g/c cannot castle
+      by clicking itself (documented limitation).
+- [ ] **5.3 `OPPONENT_JOINED`** — serializable but never sent or handled.
+- [ ] **15.x input-parity tests** — not written; App navigation and 9.4
+      glue residuals remain open.
 
 ### Marked done, but only partially shipped
 
