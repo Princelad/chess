@@ -46,6 +46,27 @@ The rule-changing variants ship **unrated** so no rating class is polluted.
 Bots never queue into the rule-changing variants (a UCI engine only knows
 standard chess), so Watch/Analyze/Report are hidden for those games.
 
+## Daily / correspondence chess
+
+Daily games are persistent account-vs-account games played at a
+days-per-move pace, stored in the server's SQLite database (`--db <path>`)
+and resumed across logins and server restarts.
+
+- Open **Daily** from the Play hub. Create a game (variant and
+  1/3/7/14 days per move), then share the numeric game id; another account
+  joins it with "Join by id". The creator sits White, the joiner Black.
+- While Black is open there is no clock and the game is unrated; joining
+  starts the deadline clock and marks standard/Chess960 games rated in the
+  separate `daily` rating class. Rule-changing variants are unrated.
+- Play moves in the dedicated daily board screen (optional move
+  confirmation, no premove or live clock pill). Draw offers persist for
+  24 h and are answered on the opponent's next open; resigning a waiting
+  game cancels it.
+- A missed deadline flags the side to move on time. Weekend/holiday pauses
+  are not implemented.
+- The hub badge and login profile report how many daily games await your
+  move. Daily games need an account (guests cannot create or join them).
+
 ## Prerequisites
 
 ### CMake and a compiler

@@ -86,6 +86,7 @@ if(BUILD_TESTING)
         e2e/invite_test.cpp
         e2e/lobby_chat_test.cpp
         e2e/explorer_test.cpp
+        e2e/daily_test.cpp
         client/puzzle_test.cpp
         client/puzzle_tactics_test.cpp
         client/board_layout_test.cpp
