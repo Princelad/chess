@@ -1,6 +1,8 @@
 // 15.5 motion polish pure math: the waiting spinner's tick alphas and the
 // board-entrance opacity ramp (both header-only, no RenderTarget needed).
+#include "config.h"
 #include "entrance.h"
+#include "motion.h"
 #include "ui/spinner.h"
 
 #include <gtest/gtest.h>
@@ -109,6 +111,50 @@ TEST(Entrance, WindowIsAShortNotableFade)
     // Short enough to feel like polish, long enough to be seen. Pinned so
     // tuning the value is a deliberate act.
     EXPECT_FLOAT_EQ(kEntranceSec, 0.35f);
+}
+
+// --- 23.3 reduced-motion gates -------------------------------------------------
+
+namespace {
+void setMotionConfig(Config& cfg, bool animations, bool entrance, bool reduced)
+{
+    cfg.setBool("animation.enabled", animations);
+    cfg.setBool("animation.entrance", entrance);
+    cfg.setBool("accessibility.reduced_motion", reduced);
+}
+} // namespace
+
+TEST(ReducedMotion, GatesMoveAnimationsAndEntrance)
+{
+    Config cfg("");
+    EXPECT_TRUE(motion::movesEnabled(cfg));      // animation.enabled defaults true
+    EXPECT_FALSE(motion::entranceEnabled(cfg));  // entrance defaults false
+
+    setMotionConfig(cfg, false, true, false);
+    EXPECT_FALSE(motion::movesEnabled(cfg));
+    EXPECT_TRUE(motion::entranceEnabled(cfg));
+
+    setMotionConfig(cfg, true, true, true);
+    EXPECT_FALSE(motion::movesEnabled(cfg));
+    EXPECT_FALSE(motion::entranceEnabled(cfg));
+}
+
+TEST(ReducedMotion, FreezesSpinnerPhaseAndThinkingPulse)
+{
+    EXPECT_FLOAT_EQ(motion::spinnerPhase(false, ui::spinner::SweepSec * 0.25f), 0.25f);
+    EXPECT_FLOAT_EQ(motion::spinnerPhase(true, ui::spinner::SweepSec * 0.25f), 0.f);
+    EXPECT_FLOAT_EQ(motion::spinnerPhase(true, 999.f), 0.f);
+
+    // Unreduced pulse swings from dim to full; reduced holds full brightness.
+    EXPECT_NEAR(motion::thinkingDotAlpha(false, 0.f), 0.55f, 1e-5f);
+    EXPECT_NEAR(motion::thinkingDotAlpha(false, 0.4f), 1.f, 1e-5f);
+    EXPECT_FLOAT_EQ(motion::thinkingDotAlpha(true, 0.f), 1.f);
+    EXPECT_FLOAT_EQ(motion::thinkingDotAlpha(true, 0.4f), 1.f);
+    for (float sec = 0.f; sec < 3.f; sec += 0.13f) {
+        const float a = motion::thinkingDotAlpha(false, sec);
+        EXPECT_GE(a, 0.55f);
+        EXPECT_LE(a, 1.f);
+    }
 }
 
 } // namespace

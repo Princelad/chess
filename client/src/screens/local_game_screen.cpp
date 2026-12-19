@@ -1,6 +1,7 @@
 #include "local_game_screen.h"
 
 #include "entrance.h"
+#include "motion.h"
 #include "ui/theme.h"
 #include "game_over_screen.h"
 #include "keyboard.h"
@@ -73,7 +74,7 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
     , persona_(persona)
 {
     // 15.5 board entrance: opt-in config key (default off), ctor-armed.
-    if (app_.config().getBool("animation.entrance", false))
+    if (motion::entranceEnabled(app_.config()))
         entranceSec_ = 0.f;
 
     hud_.setGame(Board::fromStartPos(), {}, {});
@@ -206,7 +207,7 @@ void LocalGameScreen::applyMove(const chess::Move& m)
 {
     const auto& cfg = app_.config();
     const float duration = static_cast<float>(cfg.getFloat("animation.duration", 0.3));
-    if (cfg.getBool("animation.enabled", true) && duration > 0.f)
+    if (motion::movesEnabled(cfg) && duration > 0.f)
         anim_.start(m, hud_.navigator().finalBoard(), duration);
     app_.sounds().playMove(hud_.navigator().finalBoard(), m);
 
@@ -223,7 +224,7 @@ void LocalGameScreen::applyMove(const chess::Move& m)
         const auto& cfg = app_.config();
         const float animDur = static_cast<float>(
             cfg.getFloat("animation.duration", 0.3));
-        const bool animOn = cfg.getBool("animation.enabled", true);
+        const bool animOn = motion::movesEnabled(cfg);
         gameOverTransition_.arm(
             toResult(state, hud_.navigator().finalBoard().sideToMove()),
             toReason(state, hud_.navigator().finalBoard()),
@@ -339,7 +340,7 @@ bool LocalGameScreen::applyEngineMove()
     const auto& cfg = app_.config();
     const float animDur = static_cast<float>(
         cfg.getFloat("animation.duration", 0.3));
-    const bool animOn = cfg.getBool("animation.enabled", true);
+    const bool animOn = motion::movesEnabled(cfg);
 
     if (poll != uci::UciEngine::PollResult::Move) {
         engineResign(gameOverDelaySec(animOn, animDur),
@@ -347,7 +348,7 @@ bool LocalGameScreen::applyEngineMove()
         return false;
     }
 
-    if (cfg.getBool("animation.enabled", true) && animDur > 0.f)
+    if (motion::movesEnabled(cfg) && animDur > 0.f)
         anim_.start(move, hud_.navigator().finalBoard(), animDur);
     app_.sounds().playMove(hud_.navigator().finalBoard(), move);
 
@@ -375,7 +376,7 @@ void LocalGameScreen::checkGameOver()
     const auto& cfg = app_.config();
     const float animDur = static_cast<float>(
         cfg.getFloat("animation.duration", 0.3));
-    const bool animOn = cfg.getBool("animation.enabled", true);
+    const bool animOn = motion::movesEnabled(cfg);
     gameOverTransition_.arm(
         toResult(state, hud_.navigator().finalBoard().sideToMove()),
         toReason(state, hud_.navigator().finalBoard()),

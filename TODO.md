@@ -1168,10 +1168,11 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
   - [ ] Homebrew sqlite/SFML configure+build+ctest job; fix any POSIX assumptions it exposes
   - Tests: full suite on macOS
 
-- [ ] **23.3 Accessibility**
-  - [ ] Colorblind-safe board palettes (appended to the theme family, persistence rule intact) + high-contrast UI token switch
-  - [ ] Keyboard focus ring/order across every screen; reduced-motion setting disabling move animation, entrance and spinner; UI scale setting within the existing layout composer
-  - Tests: palette contrast floors, focus-order table, reduced-motion gate helpers (headless)
+- [x] **23.3 Accessibility**
+  - [x] Colorblind-safe board palettes (appended to the theme family, persistence rule intact) + high-contrast UI token switch (`BoardTheme::Colorblind`/`HighContrast`; `accessibility.high_contrast` swaps runtime `ui::pal::` references via `ui::applyHighContrast`, Settings checkbox rebuilds the screen in place)
+  - [x] Reduced-motion setting disabling move animation, entrance and spinner (`accessibility.reduced_motion`; `motion.h` gates every append point, entrance, PlayerCard spinner and thinking pulse); UI scale setting within the existing layout composer (`accessibility.ui_scale` 100/125/150%, window resize + existing `buildView` letterbox)
+  - [ ] Keyboard focus ring/order across every screen - deferred by decision; Settings keeps its existing arrow/Tab focus ring, other screens keep their pre-23.3 focus behavior
+  - Tests: palette contrast floors (normal, HC and appended board themes), reduced-motion gate helpers, UI-scale normalize/cycle/extent (headless)
 
 - [ ] **23.4 Internationalization**
   - [ ] String table module (`ui::strings`) replacing user-facing literals; `general.language` config key + Settings cycler; English default, one translated locale shipped as the proof

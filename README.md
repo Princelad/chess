@@ -67,6 +67,20 @@ and resumed across logins and server restarts.
 - The hub badge and login profile report how many daily games await your
   move. Daily games need an account (guests cannot create or join them).
 
+## Accessibility
+
+- **Board palettes:** Colorblind (white/blue squares, avoiding the red-green axis)
+  and High Contrast (pure black/white) are appended to the board theme cycler in
+  Settings > Board & pieces.
+- **High-contrast UI:** Settings > Accessibility swaps the interface palette to
+  near-black surfaces with bright text and saturated status accents.
+- **Reduced motion:** disables move animations, board entrance fades, spinner
+  rotation and the thinking-dot pulse without changing your saved animation
+  settings.
+- **UI scale:** 100% / 125% / 150% resizes the window while the logical 960x640
+  layout scales to fit. Reset to defaults restores every accessibility option.
+- Keyboard focus ring/order across every screen is deferred to a later update.
+
 ## Prerequisites
 
 ### CMake and a compiler

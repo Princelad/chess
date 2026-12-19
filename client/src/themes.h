@@ -13,7 +13,8 @@ namespace chess::client {
 // is by name — appending preserves every previously stored value, never
 // reorder); Green's values were retuned to the chess.com-inspired family
 // look (ours — not lifted RGBs) and Brown/Purple appended after Moss.
-enum class BoardTheme { Classic, Green, Blue, Dark, Wood, Moss, Brown, Purple, Count };
+// 23.3 appended the two colorblind/high-contrast palettes after Purple.
+enum class BoardTheme { Classic, Green, Blue, Dark, Wood, Moss, Brown, Purple, Colorblind, HighContrast, Count };
 
 struct BoardColors {
     sf::Color light;
@@ -31,6 +32,10 @@ inline BoardColors boardColorsFor(BoardTheme theme)
         case BoardTheme::Moss:    return { sf::Color(176, 182, 166), sf::Color(64, 94, 78) };
         case BoardTheme::Brown:   return { sf::Color(228, 196, 154), sf::Color(156, 93, 74) };
         case BoardTheme::Purple:  return { sf::Color(220, 208, 231), sf::Color(124, 95, 158) };
+        // 23.3 accessibility palettes: blue/white avoids the red-green axis,
+        // black/white maximizes square separation.
+        case BoardTheme::Colorblind: return { sf::Color(240, 243, 247), sf::Color(38, 95, 165) };
+        case BoardTheme::HighContrast: return { sf::Color(255, 255, 255), sf::Color(0, 0, 0) };
         // The Count sentinel never reaches here; listing it keeps clang's
         // -Wswitch exhaustive so a future theme addition still warns.
         case BoardTheme::Count:   break;
@@ -49,6 +54,8 @@ inline const char* boardThemeName(BoardTheme theme)
         case BoardTheme::Moss:    return "Moss";
         case BoardTheme::Brown:   return "Brown";
         case BoardTheme::Purple:  return "Purple";
+        case BoardTheme::Colorblind: return "Colorblind";
+        case BoardTheme::HighContrast: return "HighContrast";
         default:                  return "Classic";
     }
 }

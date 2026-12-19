@@ -11,7 +11,7 @@ namespace chess::client {
 
 class SettingsScreen : public Screen {
 public:
-    explicit SettingsScreen(App& app);
+    explicit SettingsScreen(App& app, std::string initialStatus = {});
 
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
@@ -22,6 +22,8 @@ private:
         FocusAutoQueen,
         FocusCoords,
         FocusAnimToggle,
+        FocusHighContrast,
+        FocusReducedMotion,
         FocusAnimDurPrev,
         FocusAnimDurNext,
         FocusSoundToggle,
@@ -33,6 +35,8 @@ private:
         FocusCoordStyleNext,
         FocusPieceSetPrev,
         FocusPieceSetNext,
+        FocusUiScalePrev,
+        FocusUiScaleNext,
         FocusPiecesField,
         FocusApply,
         FocusReset,
@@ -52,6 +56,8 @@ private:
     void cycleAnimDur(int dir);
     void updateSoundVolLabel();
     void cycleSoundVol(int dir);
+    void updateUiScaleLabel();
+    void cycleUiScale(int dir);
     void applyPiecesPath();
     void resetDefaults();
     void setStatus(const std::string& text);
@@ -67,6 +73,15 @@ private:
     Label soundLabel_;
     Panel boardPanel_;
     Label boardLabel_;
+
+    // 23.3 accessibility panel under Board & pieces on the right.
+    Panel accessibilityPanel_;
+    Label accessibilityLabel_;
+    Checkbox highContrastCheck_;
+    Checkbox reducedMotionCheck_;
+    Button uiScalePrev_;
+    Button uiScaleNext_;
+    Label uiScaleName_;
 
     Checkbox autoQueenCheck_;
     Checkbox coordsCheck_;

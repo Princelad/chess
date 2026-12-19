@@ -76,68 +76,139 @@ constexpr sf::Color readableTextOn(sf::Color background)
 // Color palette
 // ---------------------------------------------------------------------------
 
+// One palette record per contrast mode; `pal::` below are references into
+// the active record, so switching modes retargets every reader without
+// touching the ~260 call sites.
+struct Palette {
+    sf::Color bgApp, bgDeep, bgSunken, bgPanel, bgDetail, bgCard, rowStripe;
+    sf::Color bgCardActive, bgCardHover, bgElevated, bgWidget;
+    sf::Color white, textHeader, textPrimary, textBright, textBody, textCell;
+    sf::Color textSecondary, textSoft, textMuted, textDimmed, textFaint;
+    sf::Color textLow, textGhost, textFaded, textDisabled;
+    sf::Color strokeFaint, stroke, strokeStrong, strokeFocus;
+    sf::Color ok, okDim, okTurn, warn, warnSoft, warnBanner, dangerRed;
+    sf::Color dangerAmber, goldSelf, goldChatSelf;
+    sf::Color selectionBlue, hoverWash, bestMoveGreen;
+    sf::Color puzzlePanel, streakSage, solutionSlate, evalTrack, evalBlack;
+    sf::Color ecoBronze;
+};
+
+// Dark background family (app clear color = warm graphite). 14.5 stepped
+// the family down so the floor for body text clears it comfortably.
+inline constexpr Palette normalPalette{
+    { 40, 38, 36 }, { 30, 30, 30 }, { 25, 25, 25 }, { 28, 28, 30 },
+    { 24, 24, 26 }, { 38, 38, 40 }, { 255, 255, 255, 18 },
+    { 52, 52, 56 }, { 58, 58, 62 }, { 70, 70, 70 }, { 58, 56, 54 },
+    { 255, 255, 255 }, { 235, 235, 235 }, { 240, 240, 240 },
+    { 236, 236, 236 }, { 224, 224, 224 }, { 210, 210, 210 },
+    { 200, 200, 200 }, { 170, 170, 170 }, { 160, 160, 160 },
+    { 150, 150, 150 }, { 130, 130, 130 }, { 140, 140, 140 },
+    { 100, 100, 100 }, { 120, 120, 120 }, { 90, 90, 90 },
+    { 68, 66, 64 }, { 80, 80, 80 }, { 120, 120, 120 }, { 180, 180, 180 },
+    { 140, 220, 140 }, { 140, 200, 140 }, { 76, 175, 80 },
+    { 255, 200, 60 }, { 190, 180, 120 }, { 220, 200, 130 },
+    { 255, 90, 90 }, { 255, 190, 70 }, { 255, 215, 120 },
+    { 255, 230, 130 }, { 0, 120, 215 }, { 120, 120, 120 },
+    { 0, 180, 0 }, { 24, 26, 30 }, { 160, 190, 130 },
+    { 150, 150, 165 }, { 40, 40, 40 }, { 50, 50, 50 }, { 150, 140, 110 },
+};
+
+// 23.3 high-contrast UI palette: near-black surfaces, bright text/strokes
+// and saturated status accents. Values live here so a future retune stays
+// behind the same switch.
+namespace hc {
+inline constexpr Palette palette{
+    { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 },
+    { 0, 0, 0 }, { 0, 0, 0 }, { 255, 255, 255, 36 },
+    { 24, 24, 24 }, { 36, 36, 36 }, { 48, 48, 48 }, { 24, 24, 24 },
+    { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 255 },
+    { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 255 },
+    { 245, 245, 245 }, { 235, 235, 235 }, { 235, 235, 235 },
+    { 225, 225, 225 }, { 220, 220, 220 }, { 220, 220, 220 },
+    { 210, 210, 210 }, { 210, 210, 210 }, { 170, 170, 170 },
+    { 140, 140, 140 }, { 190, 190, 190 }, { 240, 240, 240 },
+    { 255, 255, 255 }, { 120, 255, 150 }, { 120, 255, 150 },
+    { 80, 255, 120 }, { 255, 230, 0 }, { 255, 225, 120 },
+    { 255, 230, 0 }, { 255, 90, 90 }, { 255, 190, 0 },
+    { 255, 230, 80 }, { 255, 240, 120 }, { 0, 140, 255 },
+    { 255, 255, 255, 80 }, { 0, 255, 0 }, { 0, 0, 0 },
+    { 170, 255, 150 }, { 220, 220, 235 }, { 0, 0, 0 },
+    { 24, 24, 24 }, { 235, 215, 160 },
+};
+} // namespace hc
+
+inline Palette activePalette = normalPalette;
+
+inline bool& highContrastFlag()
+{
+    static bool on = false;
+    return on;
+}
+
+inline bool highContrast() { return highContrastFlag(); }
+
+inline void applyHighContrast(bool on)
+{
+    activePalette = on ? hc::palette : normalPalette;
+    highContrastFlag() = on;
+}
+
 namespace pal {
-    // Dark background family (app clear color = warm graphite). 14.5 stepped
-    // the family down so the floor for body text clears it comfortably.
-    inline constexpr sf::Color bgApp{ 40, 38, 36 };
-    inline constexpr sf::Color bgDeep{ 30, 30, 30 };      // chat log, overlays
-    inline constexpr sf::Color bgSunken{ 25, 25, 25 };    // navigator well
-    inline constexpr sf::Color bgPanel{ 28, 28, 30 };     // list screens panel
-    inline constexpr sf::Color bgDetail{ 24, 24, 26 };    // history detail well
-    inline constexpr sf::Color bgCard{ 38, 38, 40 };      // row/card fills
-    inline constexpr sf::Color rowStripe{ 255, 255, 255, 18 }; // navigator zebra line (15.3)
-    inline constexpr sf::Color bgCardActive{ 52, 52, 56 };
-    inline constexpr sf::Color bgCardHover{ 58, 58, 62 };
-    inline constexpr sf::Color bgElevated{ 70, 70, 70 };  // disabled-row fills
-    inline constexpr sf::Color bgWidget{ 58, 56, 54 };    // control idle fill
+    // References retarget when applyHighContrast swaps activePalette.
+    inline const sf::Color& bgApp = activePalette.bgApp; // app clear color
+    inline const sf::Color& bgDeep = activePalette.bgDeep; // chat log, overlays
+    inline const sf::Color& bgSunken = activePalette.bgSunken; // navigator well
+    inline const sf::Color& bgPanel = activePalette.bgPanel; // list panel
+    inline const sf::Color& bgDetail = activePalette.bgDetail; // history detail
+    inline const sf::Color& bgCard = activePalette.bgCard; // row/card fills
+    inline const sf::Color& rowStripe = activePalette.rowStripe; // zebra line
+    inline const sf::Color& bgCardActive = activePalette.bgCardActive;
+    inline const sf::Color& bgCardHover = activePalette.bgCardHover;
+    inline const sf::Color& bgElevated = activePalette.bgElevated;
+    inline const sf::Color& bgWidget = activePalette.bgWidget;
 
-    // Text family
-    inline constexpr sf::Color white{ 255, 255, 255 };
-    inline constexpr sf::Color textHeader{ 235, 235, 235 };
-    inline constexpr sf::Color textPrimary{ 240, 240, 240 };
-    inline constexpr sf::Color textBright{ 236, 236, 236 }; // 14.5: raised (floor)
-    inline constexpr sf::Color textBody{ 224, 224, 224 };   // 14.5: raised (floor)
-    inline constexpr sf::Color textCell{ 210, 210, 210 }; // navigator/SAN cells
-    inline constexpr sf::Color textSecondary{ 200, 200, 200 };
-    inline constexpr sf::Color textSoft{ 170, 170, 170 };
-    inline constexpr sf::Color textMuted{ 160, 160, 160 };
-    inline constexpr sf::Color textDimmed{ 150, 150, 150 };
-    inline constexpr sf::Color textFaint{ 130, 130, 130 };
-    inline constexpr sf::Color textLow{ 140, 140, 140 };
-    inline constexpr sf::Color textGhost{ 100, 100, 100 };
-    inline constexpr sf::Color textFaded{ 120, 120, 120 };
-    inline constexpr sf::Color textDisabled{ 90, 90, 90 };
+    inline const sf::Color& white = activePalette.white;
+    inline const sf::Color& textHeader = activePalette.textHeader;
+    inline const sf::Color& textPrimary = activePalette.textPrimary;
+    inline const sf::Color& textBright = activePalette.textBright;
+    inline const sf::Color& textBody = activePalette.textBody;
+    inline const sf::Color& textCell = activePalette.textCell;
+    inline const sf::Color& textSecondary = activePalette.textSecondary;
+    inline const sf::Color& textSoft = activePalette.textSoft;
+    inline const sf::Color& textMuted = activePalette.textMuted;
+    inline const sf::Color& textDimmed = activePalette.textDimmed;
+    inline const sf::Color& textFaint = activePalette.textFaint;
+    inline const sf::Color& textLow = activePalette.textLow;
+    inline const sf::Color& textGhost = activePalette.textGhost;
+    inline const sf::Color& textFaded = activePalette.textFaded;
+    inline const sf::Color& textDisabled = activePalette.textDisabled;
 
-    // Strokes / outlines
-    inline constexpr sf::Color strokeFaint{ 68, 66, 64 };
-    inline constexpr sf::Color stroke{ 80, 80, 80 };
-    inline constexpr sf::Color strokeStrong{ 120, 120, 120 };
-    inline constexpr sf::Color strokeFocus{ 180, 180, 180 };
+    inline const sf::Color& strokeFaint = activePalette.strokeFaint;
+    inline const sf::Color& stroke = activePalette.stroke;
+    inline const sf::Color& strokeStrong = activePalette.strokeStrong;
+    inline const sf::Color& strokeFocus = activePalette.strokeFocus;
 
-    // Semantic status
-    inline constexpr sf::Color ok{ 140, 220, 140 };       // wins / solved
-    inline constexpr sf::Color okDim{ 140, 200, 140 };    // material diff
-    inline constexpr sf::Color okTurn{ 76, 175, 80 };     // active-turn name
-    inline constexpr sf::Color warn{ 255, 200, 60 };      // draw/takeback banners
-    inline constexpr sf::Color warnSoft{ 190, 180, 120 }; // status line
-    inline constexpr sf::Color warnBanner{ 220, 200, 130 }; // offer prompts
-    inline constexpr sf::Color dangerRed{ 255, 90, 90 };  // clock < 10 s
-    inline constexpr sf::Color dangerAmber{ 255, 190, 70 }; // clock < 30 s
-    inline constexpr sf::Color goldSelf{ 255, 215, 120 }; // arena/leaderboard own row
-    inline constexpr sf::Color goldChatSelf{ 255, 230, 130 }; // own chat line
+    inline const sf::Color& ok = activePalette.ok;
+    inline const sf::Color& okDim = activePalette.okDim;
+    inline const sf::Color& okTurn = activePalette.okTurn;
+    inline const sf::Color& warn = activePalette.warn;
+    inline const sf::Color& warnSoft = activePalette.warnSoft;
+    inline const sf::Color& warnBanner = activePalette.warnBanner;
+    inline const sf::Color& dangerRed = activePalette.dangerRed;
+    inline const sf::Color& dangerAmber = activePalette.dangerAmber;
+    inline const sf::Color& goldSelf = activePalette.goldSelf;
+    inline const sf::Color& goldChatSelf = activePalette.goldChatSelf;
 
-    // Selection (navigator current row, analysis ply highlight)
-    inline constexpr sf::Color selectionBlue{ 0, 120, 215 };
-    inline constexpr sf::Color hoverWash{ 120, 120, 120 };
-    inline constexpr sf::Color bestMoveGreen{ 0, 180, 0 }; // analysis best arrows
+    inline const sf::Color& selectionBlue = activePalette.selectionBlue;
+    inline const sf::Color& hoverWash = activePalette.hoverWash;
+    inline const sf::Color& bestMoveGreen = activePalette.bestMoveGreen;
 
-    // 17.5 sweep: last stragglers promoted to tokens.
-    inline constexpr sf::Color puzzlePanel{ 24, 26, 30 };  // puzzle header slate
-    inline constexpr sf::Color streakSage{ 160, 190, 130 }; // puzzle streak line
-    inline constexpr sf::Color solutionSlate{ 150, 150, 165 }; // played line
-    inline constexpr sf::Color evalTrack{ 40, 40, 40 };    // eval bar well
-    inline constexpr sf::Color evalBlack{ 50, 50, 50 };    // eval bar black side
-    inline constexpr sf::Color ecoBronze{ 150, 140, 110 }; // HUD opening label
+    inline const sf::Color& puzzlePanel = activePalette.puzzlePanel;
+    inline const sf::Color& streakSage = activePalette.streakSage;
+    inline const sf::Color& solutionSlate = activePalette.solutionSlate;
+    inline const sf::Color& evalTrack = activePalette.evalTrack;
+    inline const sf::Color& evalBlack = activePalette.evalBlack;
+    inline const sf::Color& ecoBronze = activePalette.ecoBronze;
 } // namespace pal
 
 // Shared dialog/overlay chrome (promotion picker, help overlay, dim layerish)
