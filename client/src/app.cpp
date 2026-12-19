@@ -26,7 +26,10 @@ App::App()
     // Settings screen happened to re-apply the saved values.
     sounds_.setEnabled(!config_.getBool("sound.muted", false));
     sounds_.setVolume(std::clamp(config_.getInt("sound.volume", 100), 0, 100));
-    buildView(viewport_.x, viewport_.y);
+    // 23.3 accessibility: apply saved palette and window scale before any
+    // screen is constructed (widgets capture colors at construction).
+    ui::applyHighContrast(highContrast());
+    applyUiScale();
     // 17.4: the play hub is the app's home; see createHomeScreen().
     screen_ = createHomeScreen();
 }
@@ -68,6 +71,16 @@ void App::buildView(unsigned int width, unsigned int height)
                      logicalH * scale / static_cast<float>(height))));
 }
 
+void App::applyUiScale()
+{
+    const int percent = uiScale();
+    const unsigned width = accessibility::scaledExtent(WindowWidth, percent);
+    const unsigned height = accessibility::scaledExtent(WindowHeight, percent);
+    window_.setSize({ width, height });
+    viewport_ = { width, height };
+    buildView(width, height);
+}
+
 void App::loadAssets()
 {
     config_.load();
@@ -83,6 +96,15 @@ void App::loadAssets()
     if (!config_.has("general.last_port")) config_.set("general.last_port", "5555");
     if (!config_.has("general.last_name")) config_.set("general.last_name", "");
     if (!config_.has("animation.duration")) config_.set("animation.duration", "0.3");
+    if (!config_.has("accessibility.high_contrast"))
+        config_.setBool("accessibility.high_contrast", false);
+    if (!config_.has("accessibility.reduced_motion"))
+        config_.setBool("accessibility.reduced_motion", false);
+    if (!config_.has("accessibility.ui_scale"))
+        config_.setInt("accessibility.ui_scale", 100);
+    config_.setInt("accessibility.ui_scale",
+        accessibility::normalizeUiScale(
+            config_.getInt("accessibility.ui_scale", 100)));
     config_.save();
 
     lastHost_ = config_.get("general.last_host", "localhost");
@@ -185,6 +207,12 @@ void App::switchScreen(std::unique_ptr<Screen> screen)
     for (auto& parked : stack_)
         graveyard_.retire(std::move(parked));
     stack_.clear();
+    graveyard_.retire(std::move(screen_));
+    screen_ = std::move(screen);
+}
+
+void App::replaceScreen(std::unique_ptr<Screen> screen)
+{
     graveyard_.retire(std::move(screen_));
     screen_ = std::move(screen);
 }

@@ -2,6 +2,7 @@
 
 #include "entrance.h"
 #include "eval_harness.h"
+#include "motion.h"
 #include "move_quality.h"
 #include "ui/rounded_rect.h"
 #include "ui/theme.h"
@@ -101,7 +102,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
 {
     // 15.5 board entrance: opt-in config key (default off). Armed only
     // here — resume/takeback rebuilds never replay the fade.
-    if (app_.config().getBool("animation.entrance", false))
+    if (motion::entranceEnabled(app_.config()))
         entranceSec_ = 0.f;
 
     // 12.1: a Chess960 welcome carries the Start Position the server rolled
@@ -1128,7 +1129,7 @@ void GameScreen::update(float dtSec)
                 const auto& cfg = app_.config();
                 const float duration = static_cast<float>(
                     cfg.getFloat("animation.duration", 0.3));
-                if (cfg.getBool("animation.enabled", true) && duration > 0.f) {
+                if (motion::movesEnabled(cfg) && duration > 0.f) {
                     // Audit 2.7: no animation while the player is browsing
                     // the history (9.7 contract) — the echo used to
                     // ghost-slide on the historical board and vanish the
@@ -1181,7 +1182,7 @@ void GameScreen::update(float dtSec)
             const auto& cfg = app_.config();
             const float animDur = static_cast<float>(
                 cfg.getFloat("animation.duration", 0.3));
-            const bool animOn = cfg.getBool("animation.enabled", true);
+            const bool animOn = motion::movesEnabled(cfg);
             gameOverTransition_.arm(gameOver->result, gameOver->reason,
                                     gameOverDelaySec(animOn, animDur));
         }

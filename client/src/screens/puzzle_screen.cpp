@@ -1,6 +1,7 @@
 #include "puzzle_screen.h"
 
 #include "daily.h"
+#include "motion.h"
 #include "puzzle_tactics.h"
 #include "ui/theme.h"
 #include "asset_paths.h"
@@ -359,7 +360,7 @@ void PuzzleScreen::startMovePresentation(const chess::Move& m)
 {
     const auto& cfg = app_.config();
     const float duration = static_cast<float>(cfg.getFloat("animation.duration", 0.3));
-    if (cfg.getBool("animation.enabled", true) && duration > 0.f)
+    if (motion::movesEnabled(cfg) && duration > 0.f)
         anim_.start(m, board_, duration);
     app_.sounds().playMove(board_, m);
     lastFrom_ = {static_cast<int>(chess::fileOf(m.from)),
@@ -378,7 +379,7 @@ void PuzzleScreen::scheduleReply()
 
     const auto& cfg = app_.config();
     const float duration = static_cast<float>(cfg.getFloat("animation.duration", 0.3));
-    if (cfg.getBool("animation.enabled", true) && duration > 0.f) {
+    if (motion::movesEnabled(cfg) && duration > 0.f) {
         // Let the solver's slide finish before the defender answers.
         pendingReply_ = puzzle->solution[solutionPly_];
         replyTimer_ = duration;

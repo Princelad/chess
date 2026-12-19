@@ -1,6 +1,7 @@
 #include "widgets/player_card.h"
 
 #include "avatars.h"
+#include "motion.h"
 #include "ui/icons.h"
 #include "ui/rounded_rect.h"
 #include "ui/spinner.h"
@@ -54,14 +55,6 @@ constexpr float AvatarSize = 18.f;
 constexpr float CardInset = 7.f;   // content inset from the band rect
 constexpr float NameGap = 6.f;     // avatar -> name
 constexpr float BandRadius = 8.f;
-
-// A progressively stronger pulse so a thinking dot reads alive without
-// any timer wiring on the caller side.
-float thinkingAlpha(float pulseSec)
-{
-    const float phase = std::fmod(pulseSec * 2.5f, 2.f);
-    return 0.55f + 0.45f * (0.5f - 0.5f * std::cos(phase * 3.14159265f));
-}
 } // namespace
 
 sf::FloatRect pocketSlot(const sf::FloatRect& band, int index)
@@ -205,20 +198,21 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
     // State dots / link icon ride the name row between the name text and
     // the right-side stack.
     float dotX = nameX + nb.size.x + 8.f;
+    const bool reducedMotion = motion::reduced(app.config());
 
     if (state.thinking) {
         // 15.5: the waiting state spins — 8 ticks sweep the wheel while
         // the engine/search or the server's reply is in flight.
         const float radius = 6.f;
         ui::drawSpinner(window, { dotX + radius, nameCy },
-                        radius, pulseSec_ / ui::spinner::SweepSec,
+                        radius, motion::spinnerPhase(reducedMotion, pulseSec_),
                         ui::pal::okTurn);
         dotX += 2.f * radius + 5.f;
     } else if (state.myTurn) {
         const float r = 3.5f;
         sf::Color dotColor = ui::pal::okTurn;
         dotColor.a = static_cast<std::uint8_t>(
-            255.f * thinkingAlpha(pulseSec_));
+            255.f * motion::thinkingDotAlpha(reducedMotion, pulseSec_));
         sf::CircleShape dot(r);
         dot.setPosition({dotX, nameCy - r});
         dot.setFillColor(dotColor);

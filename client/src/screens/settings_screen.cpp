@@ -24,7 +24,7 @@ std::string hexColor(const sf::Color& color)
 }
 }
 
-SettingsScreen::SettingsScreen(App& app)
+SettingsScreen::SettingsScreen(App& app, std::string initialStatus)
     : app_(app)
 {
     title_.setText("Settings");
@@ -113,6 +113,33 @@ SettingsScreen::SettingsScreen(App& app)
     pieceSetPrev_.setOnClick([this] { cyclePieceSet(-1); });
     pieceSetNext_.setOnClick([this] { cyclePieceSet(1); });
 
+    // 23.3 accessibility. High contrast swaps the runtime palette; widgets
+    // capture token colors at construction, so the screen is rebuilt to
+    // restyle its chrome in place.
+    highContrastCheck_.setLabel("High contrast UI");
+    highContrastCheck_.setChecked(app_.highContrast());
+    highContrastCheck_.setOnToggle([this](bool on) {
+        app_.setHighContrast(on);
+        app_.replaceScreen(std::make_unique<SettingsScreen>(app_));
+    });
+
+    reducedMotionCheck_.setLabel("Reduced motion");
+    reducedMotionCheck_.setChecked(
+        app_.config().getBool("accessibility.reduced_motion", false));
+    reducedMotionCheck_.setOnToggle([this](bool on) {
+        app_.config().setBool("accessibility.reduced_motion", on);
+        app_.config().save();
+    });
+
+    uiScalePrev_.setLabel("");
+    uiScalePrev_.setIcon(ui::icons::IconKind::ArrowLeft);
+    uiScaleNext_.setLabel("");
+    uiScaleNext_.setIcon(ui::icons::IconKind::ArrowRight);
+    uiScalePrev_.setFocusable(false);
+    uiScaleNext_.setFocusable(false);
+    uiScalePrev_.setOnClick([this] { cycleUiScale(-1); });
+    uiScaleNext_.setOnClick([this] { cycleUiScale(1); });
+
     piecesCaption_.setText("Piece set path");
     piecesField_.setText(app_.config().get("pieces.path", ""));
     piecesField_.setMaxLength(256);
@@ -133,12 +160,15 @@ SettingsScreen::SettingsScreen(App& app)
     const std::string configured = app_.config().get("pieces.path", "");
     setStatus(configured.empty() ? "Using bundled piece set"
                                  : "Piece set: " + configured);
+    if (!initialStatus.empty())
+        setStatus(initialStatus);
 
     updateThemeLabel();
     updateCoordStyleLabel();
     updatePieceSetLabel();
     updateAnimDurLabel();
     updateSoundVolLabel();
+    updateUiScaleLabel();
     layoutRows();
     applyFocus();
 }
@@ -169,6 +199,8 @@ void SettingsScreen::layoutRows()
     constexpr float SoundTop = LeftTop + LabelH + GameH + 18.f;
     constexpr float BoardH = 2 * PanelPad + 4 * RowH + 3 * RowGap
         + 18.f + 30.f + 6.f; // + caption + field row inside the panel
+    constexpr float AccessH = 2 * PanelPad + 3 * RowH + 2 * RowGap;
+    const float AccessTop = LeftTop + LabelH + BoardH + 18.f;
 
     gameplayLabel_.setText("Gameplay");
     gameplayLabel_.setFontSize(ui::type::Status);
@@ -196,6 +228,16 @@ void SettingsScreen::layoutRows()
             - boardLabel_.bounds(app_.font()).position.y});
     boardPanel_.setRect(sf::FloatRect(
         sf::Vector2f(ColRX, LeftTop + LabelH), sf::Vector2f(ColRW, BoardH)));
+
+    accessibilityLabel_.setText("Accessibility");
+    accessibilityLabel_.setFontSize(ui::type::Status);
+    accessibilityLabel_.setColor(ui::pal::textSecondary);
+    accessibilityLabel_.setPosition({ColRX + PadX,
+        AccessTop + (LabelH - accessibilityLabel_.bounds(app_.font()).size.y) * 0.5f
+            - accessibilityLabel_.bounds(app_.font()).position.y});
+    accessibilityPanel_.setRect(sf::FloatRect(
+        sf::Vector2f(ColRX, AccessTop + LabelH),
+        sf::Vector2f(ColRW, AccessH)));
 
     const float leftRowX = ColLX + PadX;
     const float leftRowW = ColLW - 2 * PadX;
@@ -248,6 +290,16 @@ void SettingsScreen::layoutRows()
                 coordStylePrev_, coordStyleNext_, coordStyleName_);
     placeCycler(boardRowRect(2), themePrev_, themeNext_, themeName_);
     placeCycler(boardRowRect(3), pieceSetPrev_, pieceSetNext_, pieceSetName_);
+
+    const float accessRowY = AccessTop + LabelH + PanelPad;
+    const auto accessRowRect = [&](int row) {
+        return sf::FloatRect(
+            sf::Vector2f(rightRowX, accessRowY + row * (RowH + RowGap)),
+            sf::Vector2f(rightRowW, RowH));
+    };
+    highContrastCheck_.setRect(accessRowRect(0));
+    reducedMotionCheck_.setRect(accessRowRect(1));
+    placeCycler(accessRowRect(2), uiScalePrev_, uiScaleNext_, uiScaleName_);
 
     // Custom piece-set path block rides the Board panel's tail.
     const float pathCaptionY = boardRowY + 4 * (RowH + RowGap);
@@ -355,6 +407,7 @@ void SettingsScreen::applyPiecesPath()
 
 void SettingsScreen::resetDefaults()
 {
+    const bool hadHighContrast = app_.highContrast();
     app_.config().setBool("general.auto_queen", true);
     app_.config().set("board.colors", "classic");
     app_.config().setBool("board.show_coordinates", true);
@@ -365,23 +418,39 @@ void SettingsScreen::resetDefaults()
     app_.config().setBool("sound.muted", false);
     app_.config().setBool("animation.enabled", true);
     app_.config().set("animation.duration", "0.3");
+    app_.config().setBool("accessibility.high_contrast", false);
+    app_.config().setBool("accessibility.reduced_motion", false);
+    app_.config().setInt("accessibility.ui_scale", 100);
     app_.config().save();
 
     app_.sounds().setEnabled(true);
     app_.sounds().setVolume(100);
+    app_.setUiScale(100);
+
+    if (hadHighContrast) {
+        app_.setHighContrast(false);
+        const bool piecesOk = app_.reloadPieces();
+        app_.replaceScreen(std::make_unique<SettingsScreen>(app_,
+            piecesOk ? "Defaults restored"
+                     : "Defaults restored (pieces unavailable)"));
+        return;
+    }
 
     autoQueenCheck_.setChecked(true);
     coordsCheck_.setChecked(true);
     animCheck_.setChecked(true);
+    reducedMotionCheck_.setChecked(false);
     updateAnimDurLabel();
     soundCheck_.setChecked(true);
     updateSoundVolLabel();
     updateCoordStyleLabel();
+    updateUiScaleLabel();
     piecesField_.setText("");
     piecesField_.setFocused(false);
     applyPiecesPath();
     updateThemeLabel();
     updatePieceSetLabel();
+    layoutRows();
     setStatus(app_.reloadPieces() ? "Defaults restored"
                                   : "Defaults restored (pieces unavailable)");
 }
@@ -458,6 +527,22 @@ void SettingsScreen::cycleSoundVol(int dir)
     layoutRows();
 }
 
+void SettingsScreen::updateUiScaleLabel()
+{
+    uiScaleName_.setText(std::to_string(app_.uiScale()) + "%");
+    uiScaleName_.setFontSize(15);
+    uiScaleName_.setColor(ui::pal::textBright);
+}
+
+void SettingsScreen::cycleUiScale(int dir)
+{
+    const int next = accessibility::cycleUiScale(app_.uiScale(), dir);
+    app_.setUiScale(next);
+    updateUiScaleLabel();
+    layoutRows();
+    setStatus("UI scale: " + std::to_string(next) + "%");
+}
+
 void SettingsScreen::focusNext(bool down)
 {
     int next = focusIdx_;
@@ -469,7 +554,8 @@ void SettingsScreen::focusNext(bool down)
             next == FocusCoordStylePrev || next == FocusCoordStyleNext ||
             next == FocusPieceSetPrev || next == FocusPieceSetNext ||
             next == FocusAnimDurPrev || next == FocusAnimDurNext ||
-            next == FocusSoundVolPrev || next == FocusSoundVolNext)
+            next == FocusSoundVolPrev || next == FocusSoundVolNext ||
+            next == FocusUiScalePrev || next == FocusUiScaleNext)
             continue;
         focusIdx_ = next;
         applyFocus();
@@ -482,6 +568,8 @@ void SettingsScreen::applyFocus()
     autoQueenCheck_.setFocused(focusIdx_ == FocusAutoQueen);
     coordsCheck_.setFocused(focusIdx_ == FocusCoords);
     animCheck_.setFocused(focusIdx_ == FocusAnimToggle);
+    highContrastCheck_.setFocused(focusIdx_ == FocusHighContrast);
+    reducedMotionCheck_.setFocused(focusIdx_ == FocusReducedMotion);
     soundCheck_.setFocused(focusIdx_ == FocusSoundToggle);
     piecesField_.setFocused(focusIdx_ == FocusPiecesField);
     applyBtn_.setFocused(focusIdx_ == FocusApply);
@@ -510,6 +598,8 @@ void SettingsScreen::handleEvent(const sf::Event& event)
     if (animCheck_.handleEvent(event, local)) return;
     if (animDurPrev_.handleEvent(event, local)) return;
     if (animDurNext_.handleEvent(event, local)) return;
+    if (highContrastCheck_.handleEvent(event, local)) return;
+    if (reducedMotionCheck_.handleEvent(event, local)) return;
     if (soundCheck_.handleEvent(event, local)) return;
     if (soundVolPrev_.handleEvent(event, local)) return;
     if (soundVolNext_.handleEvent(event, local)) return;
@@ -519,6 +609,8 @@ void SettingsScreen::handleEvent(const sf::Event& event)
     if (coordStyleNext_.handleEvent(event, local)) return;
     if (pieceSetPrev_.handleEvent(event, local)) return;
     if (pieceSetNext_.handleEvent(event, local)) return;
+    if (uiScalePrev_.handleEvent(event, local)) return;
+    if (uiScaleNext_.handleEvent(event, local)) return;
     if (piecesField_.handleEvent(event, local)) return;
     if (applyBtn_.handleEvent(event, local)) return;
     if (resetBtn_.handleEvent(event, local)) return;
@@ -545,13 +637,20 @@ void SettingsScreen::draw(sf::RenderWindow& window)
     gameplayPanel_.draw(window);
     soundPanel_.draw(window);
     boardPanel_.draw(window);
+    accessibilityPanel_.draw(window);
     gameplayLabel_.draw(window, font);
     soundLabel_.draw(window, font);
     boardLabel_.draw(window, font);
+    accessibilityLabel_.draw(window, font);
 
     autoQueenCheck_.draw(window, font);
     coordsCheck_.draw(window, font);
     animCheck_.draw(window, font);
+    highContrastCheck_.draw(window, font);
+    reducedMotionCheck_.draw(window, font);
+    uiScalePrev_.draw(window, font);
+    uiScaleNext_.draw(window, font);
+    uiScaleName_.draw(window, font);
     animDurPrev_.draw(window, font);
     animDurNext_.draw(window, font);
     animDurName_.draw(window, font);

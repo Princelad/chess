@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "config.h"
 #include "piece_sets.h"
 #include "themes.h"
@@ -247,6 +248,8 @@ TEST(Themes, AppendedFamilyKeepsLegacyNamesInOrder)
     EXPECT_EQ(boardThemeName(BoardTheme::Moss), std::string("Moss"));
     EXPECT_EQ(boardThemeName(BoardTheme::Brown), std::string("Brown"));
     EXPECT_EQ(boardThemeName(BoardTheme::Purple), std::string("Purple"));
+    EXPECT_EQ(boardThemeName(BoardTheme::Colorblind), std::string("Colorblind"));
+    EXPECT_EQ(boardThemeName(BoardTheme::HighContrast), std::string("HighContrast"));
 }
 
 TEST(Themes, RefreshedGreenKeepsOurValues)
@@ -305,6 +308,42 @@ TEST(PieceSets, AllNamedSetsResolve)
     EXPECT_EQ(pieceSetFromName("chessnut"), PieceSet::Chessnut);
     EXPECT_EQ(pieceSetDirName(PieceSet::Merida), std::string("merida"));
     EXPECT_EQ(pieceSetDirName(PieceSet::Chessnut), std::string("chessnut"));
+}
+
+TEST(Accessibility, UiScaleNormalizesPresets)
+{
+    namespace a = accessibility;
+    EXPECT_EQ(a::normalizeUiScale(100), 100);
+    EXPECT_EQ(a::normalizeUiScale(125), 125);
+    EXPECT_EQ(a::normalizeUiScale(150), 150);
+    EXPECT_EQ(a::normalizeUiScale(0), 100);
+    EXPECT_EQ(a::normalizeUiScale(110), 100);
+    EXPECT_EQ(a::normalizeUiScale(-125), 100);
+    EXPECT_EQ(a::normalizeUiScale(250), 100);
+}
+
+TEST(Accessibility, UiScaleCyclesAndWraps)
+{
+    namespace a = accessibility;
+    EXPECT_EQ(a::cycleUiScale(100, 1), 125);
+    EXPECT_EQ(a::cycleUiScale(125, 1), 150);
+    EXPECT_EQ(a::cycleUiScale(150, 1), 100);
+    EXPECT_EQ(a::cycleUiScale(100, -1), 150);
+    EXPECT_EQ(a::cycleUiScale(125, -1), 100);
+    // Junk values start from the 100% default.
+    EXPECT_EQ(a::cycleUiScale(999, 1), 125);
+    EXPECT_EQ(a::cycleUiScale(999, -1), 150);
+}
+
+TEST(Accessibility, ScaledExtentRoundsAndNormalizesJunk)
+{
+    namespace a = accessibility;
+    EXPECT_EQ(a::scaledExtent(960, 100), 960u);
+    EXPECT_EQ(a::scaledExtent(960, 125), 1200u);
+    EXPECT_EQ(a::scaledExtent(960, 150), 1440u);
+    EXPECT_EQ(a::scaledExtent(640, 125), 800u);
+    EXPECT_EQ(a::scaledExtent(640, 150), 960u);
+    EXPECT_EQ(a::scaledExtent(960, 999), 960u);
 }
 
 TEST(Themes, LabelColorContrasts){

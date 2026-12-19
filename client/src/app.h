@@ -9,7 +9,9 @@
 #include <chess/board.h>
 #include <chess/net/messages.h>
 #include <chess/types.h>
+#include "accessibility.h"
 #include "config.h"
+#include "ui/theme.h"
 #include "connection.h"
 #include "eval_harness.h"
 #include "piece_sets.h"
@@ -68,6 +70,9 @@ public:
     App();
     void run();
     void switchScreen(std::unique_ptr<Screen> screen);
+    // Replaces the current screen without touching the back stack; used
+    // when a Settings toggle restyles the open Settings screen in place.
+    void replaceScreen(std::unique_ptr<Screen> screen);
     void pushScreen(std::unique_ptr<Screen> screen);
     void goBack();
     // Audit 9.3: the app's home screen — the play hub, or the legacy menu
@@ -108,6 +113,32 @@ public:
     {
         config_.setBool("general.auto_queen", on);
         config_.save();
+    }
+
+    // 23.3 accessibility settings. Reduced motion lives in config directly
+    // (motion.h reads it); contrast swaps the active UI palette and UI scale
+    // resizes the window while keeping the logical 960x640 layout.
+    bool highContrast() const
+    {
+        return config_.getBool("accessibility.high_contrast", false);
+    }
+    void setHighContrast(bool on)
+    {
+        config_.setBool("accessibility.high_contrast", on);
+        config_.save();
+        ui::applyHighContrast(on);
+    }
+    int uiScale() const
+    {
+        return accessibility::normalizeUiScale(
+            config_.getInt("accessibility.ui_scale", 100));
+    }
+    void setUiScale(int percent)
+    {
+        const int scale = accessibility::normalizeUiScale(percent);
+        config_.setInt("accessibility.ui_scale", scale);
+        config_.save();
+        applyUiScale();
     }
 
     // 16.1 eval harness: report cache + background engine worker. The engine
@@ -185,6 +216,7 @@ private:
     void loadAssets();
     bool loadPieceTextures();
     void buildView(unsigned int width, unsigned int height);
+    void applyUiScale();
     std::unique_ptr<Screen> createHomeScreen();
 
     sf::RenderWindow window_;

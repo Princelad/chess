@@ -1,4 +1,5 @@
 #include "ui/theme.h"
+#include "themes.h"
 
 #include <gtest/gtest.h>
 
@@ -84,6 +85,43 @@ TEST(ThemePalette, TextIsReadableOnEveryPanelBackground)
         EXPECT_GT(ui::contrastRatio(ui::pal::textBody, bg), 4.3f);
         EXPECT_GT(ui::contrastRatio(ui::pal::textBright, bg), 4.5f);
     }
+}
+
+TEST(ThemePalette, HighContrastSwitchesAndRestoresRuntimeTokens)
+{
+    struct Restore {
+        ~Restore() { ui::applyHighContrast(false); }
+    } restore;
+
+    ui::applyHighContrast(true);
+    EXPECT_TRUE(ui::highContrast());
+    EXPECT_EQ(ui::pal::bgApp, (sf::Color(0, 0, 0)));
+    EXPECT_EQ(ui::pal::textPrimary, (sf::Color(255, 255, 255)));
+    for (const sf::Color bg : { ui::pal::bgApp, ui::pal::bgDeep,
+                                ui::pal::bgSunken, ui::pal::bgPanel,
+                                ui::pal::bgCard, ui::pal::bgWidget }) {
+        EXPECT_GT(ui::contrastRatio(ui::pal::textPrimary, bg), 7.f);
+        EXPECT_GT(ui::contrastRatio(ui::pal::textBody, bg), 7.f);
+        EXPECT_GT(ui::contrastRatio(ui::pal::textBright, bg), 7.f);
+    }
+
+    ui::applyHighContrast(false);
+    EXPECT_FALSE(ui::highContrast());
+    EXPECT_EQ(ui::pal::bgApp, (sf::Color(40, 38, 36)));
+    EXPECT_EQ(ui::pal::textBody, (sf::Color(224, 224, 224)));
+}
+
+TEST(ThemeBoard, ColorblindAndHighContrastPalettesHaveSeparationFloors)
+{
+    const auto cb = boardColorsFor(BoardTheme::Colorblind);
+    EXPECT_EQ(cb.light, (sf::Color(240, 243, 247)));
+    EXPECT_EQ(cb.dark, (sf::Color(38, 95, 165)));
+    EXPECT_GT(ui::contrastRatio(cb.light, cb.dark), 2.5f);
+
+    const auto hc = boardColorsFor(BoardTheme::HighContrast);
+    EXPECT_EQ(hc.light, (sf::Color(255, 255, 255)));
+    EXPECT_EQ(hc.dark, (sf::Color(0, 0, 0)));
+    EXPECT_GT(ui::contrastRatio(hc.light, hc.dark), 7.f);
 }
 
 TEST(ThemeTypeScale, StrictlyIncreasing)
