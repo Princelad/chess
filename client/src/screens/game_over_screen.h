@@ -42,6 +42,8 @@ private:
     void activateArchive();
     // 19.3: the opponent's read-only profile over the live match link.
     void activateProfile();
+    // 23.5: fair-play report of the opponent over the live match link.
+    void activateReportPlayer();
     void activateAnalyze();
     // 16.3: opens the engine-evaluated game report on this finished game.
     void activateReport();
@@ -76,6 +78,7 @@ private:
     Button offerDeclineBtn_;
     Button archiveBtn_;
     Button profileBtn_;
+    Button reportPlayerBtn_;
     Button analyzeBtn_;
     Button reportBtn_;
     Button menuBtn_;

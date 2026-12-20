@@ -59,6 +59,7 @@ enum class ClientMsgType : uint8_t {
     DailyResign,
     DailyDrawOffer,
     DailyDrawAnswer,
+    ReportPlayer,
 };
 
 enum class ServerMsgType : uint8_t {
@@ -150,6 +151,9 @@ constexpr int32_t MaxDailyNameLength = 64;
 constexpr int32_t MaxDailyVariantLength = 16;
 constexpr int32_t MaxDailyFenLength = 100;
 constexpr int32_t MaxDailyDaysPerMove = 14;
+
+// Moderation (23.5) wire guards live in protocol.h (MaxReportTargetLength,
+// MaxReportReasonLength) so the report UI can cap its fields with them.
 
 // Booleans travel as uint8_t 0/1 (never read a non-0/1 byte back).
 bool writeFlag(sf::Packet& packet, bool value)
@@ -474,6 +478,13 @@ bool writeClient(sf::Packet& packet, const DailyDrawAnswerMsg& msg)
 {
     packet << static_cast<uint8_t>(ClientMsgType::DailyDrawAnswer) << msg.id;
     writeFlag(packet, msg.accept);
+    return static_cast<bool>(packet);
+}
+
+bool writeClient(sf::Packet& packet, const ReportPlayerMsg& msg)
+{
+    packet << static_cast<uint8_t>(ClientMsgType::ReportPlayer)
+           << msg.target << msg.reason;
     return static_cast<bool>(packet);
 }
 
@@ -1369,6 +1380,16 @@ std::optional<ClientMessage> deserializeClient(sf::Packet& packet)
             if (!readFlag(packet, msg.accept)) return std::nullopt;
             return msg;
         }
+        case ClientMsgType::ReportPlayer: {
+            ReportPlayerMsg msg;
+            packet >> msg.target >> msg.reason;
+            if (!static_cast<bool>(packet) || msg.target.empty()
+                || msg.target.size() > MaxReportTargetLength
+                || msg.reason.empty()
+                || msg.reason.size() > MaxReportReasonLength)
+                return std::nullopt;
+            return msg;
+        }
         default:
             return std::nullopt;
     }
@@ -2032,6 +2053,9 @@ std::string debugString(const ClientMessage& msg)
         else if constexpr (std::is_same_v<T, DailyDrawAnswerMsg>)
             return std::string("DailyDrawAnswer{id=")
                 + std::to_string(m.id) + (m.accept ? ", accept}" : ", decline}");
+        else if constexpr (std::is_same_v<T, ReportPlayerMsg>)
+            return "ReportPlayer{target=\"" + escape(m.target)
+                + "\", reason=\"" + escape(m.reason) + "\"}";
     }, msg);
 }
 

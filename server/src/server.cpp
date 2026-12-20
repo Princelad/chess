@@ -18,12 +18,14 @@
 #include <chess/db/daily_store.h>
 #include <chess/db/database.h>
 #include <chess/db/game_store.h>
+#include <chess/db/moderation_store.h>
 #include <chess/db/player_store.h>
 #include <chess/net/protocol.h>
 
 #include "client.h"
 #include "challenges.h"
 #include "daily.h"
+#include "fair_play.h"
 #include "invites.h"
 #include "log.h"
 #include "match.h"
@@ -574,7 +576,8 @@ static void handleResume(Client& newcomer, const chess::net::ResumeMsg& msg,
 
 static void handleLogin(Client& client, const chess::net::LoginMsg& login,
                         chess::db::PlayerStore* players,
-                        chess::server::DailyManager* daily)
+                        chess::server::DailyManager* daily,
+                        chess::db::ModerationStore* moderation)
 {
     if (players == nullptr) {
         sendTo(client, chess::net::ErrorMsg{"This server has no account support"});
@@ -632,6 +635,15 @@ static void handleLogin(Client& client, const chess::net::LoginMsg& login,
         }
         if (!players->authenticate(login.name, login.password)) {
             failLogin("Wrong password for account '" + existing->name + "'");
+            return;
+        }
+        // 23.5: an active ban refuses login after the password check (so a
+        // banned status is never an oracle for unauthenticated probes) and
+        // is not counted as a failed login.
+        if (moderation != nullptr
+            && moderation->isBanned(existing->id, chess::db::nowSeconds())) {
+            sendTo(client, chess::net::ErrorMsg{
+                "Account '" + existing->name + "' is banned"});
             return;
         }
         client.playerId = existing->id;
@@ -825,6 +837,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
     std::optional<chess::db::GameStore> gameStoreOpt;
     std::optional<chess::db::DailyStore> dailyStoreOpt;
     std::optional<chess::server::DailyManager> dailyManagerOpt;
+    std::optional<chess::db::ModerationStore> moderationStoreOpt;
     if (!config.dbPath.empty()) {
         if (!database.open(config.dbPath)) {
             LOG_ERROR("Failed to open database " + config.dbPath + ": "
@@ -843,6 +856,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         // through the rules engine before the loop starts.
         dailyStoreOpt.emplace(database);
         dailyManagerOpt.emplace(*dailyStoreOpt, &*playerStoreOpt);
+        moderationStoreOpt.emplace(database);
         const int resumed = dailyManagerOpt->load();
         if (resumed > 0)
             LOG_INFO("Resumed " + std::to_string(resumed) + " daily games");
@@ -858,6 +872,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         gameStoreOpt.has_value() ? &*gameStoreOpt : nullptr;
     chess::server::DailyManager* daily =
         dailyManagerOpt.has_value() ? &*dailyManagerOpt : nullptr;
+    chess::db::ModerationStore* moderation =
+        moderationStoreOpt.has_value() ? &*moderationStoreOpt : nullptr;
 
     ClientVec clients;
     MatchVec matches;
@@ -1010,6 +1026,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             }
             row.sanMoves = std::move(sanJoined);
             row.playedAt = std::time(nullptr);
+            // 23.5: heuristic flag stored on the archive row; never bans.
+            row.flagged = chess::server::fairplay::evaluate(
+                match.startFen(), match.variant(), match.sanHistory(),
+                match.moveTimesMs());
             if (!games->insert(row).has_value())
                 LOG_WARN("Failed to archive game: " + games->errorMessage());
             else
@@ -1621,6 +1641,27 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                         row.avgRating});
                                 sendTo(client, reply);
                             }
+                        }
+                        else if (auto* report = std::get_if<
+                                     chess::net::ReportPlayerMsg>(&*msg)) {
+                            // 23.5: fair-play report, accepted in every state
+                            // (the game-over screen is the only client sender).
+                            [&] {
+                                if (moderation == nullptr) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        "This server has no moderation"});
+                                    return;
+                                }
+                                if (!moderation->addReport(
+                                        client.playerId, report->target, 0,
+                                        report->reason, chess::db::nowSeconds())) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        moderation->errorMessage()});
+                                    return;
+                                }
+                                LOG_INFO("Player reported: target="
+                                         + report->target);
+                            }();
                         }
                         else if (auto* dailyCreate = std::get_if<
                                      chess::net::DailyCreateMsg>(&*msg)) {
@@ -2502,7 +2543,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 // strand the event (row stuck inGame).
                                 leaveMembership(client);
                                 const auto priorAccount = client.playerId;
-                                handleLogin(client, *login, players, daily);
+                                handleLogin(client, *login, players, daily,
+                                            moderation);
                                 // 19.2: a fresh login announces the account
                                 // as online to its accepted friends.
                                 if (client.playerId.has_value()

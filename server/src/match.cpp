@@ -97,8 +97,9 @@ Match::Match(Client& white, Client& black, const std::string& timeControl,
 
     // White's clock starts at game start per custom; unlimited games leave
     // the clock passive.
+    lastMoveMarkMs_ = steadyNowMs();
     clock_.start(chess::net::parseTimeControl(timeControl_),
-                 chess::Color::White, steadyNowMs());
+                 chess::Color::White, lastMoveMarkMs_);
 }
 
 std::size_t Match::seatIndexOf(const Client& client) const
@@ -316,6 +317,10 @@ bool Match::handleMoveSAN(Client& sender, const std::string& san)
     board_.makeMove(*move);
     sanHistory_.push_back(canonical);
 
+    const std::int64_t nowMs = steadyNowMs();
+    moveTimesMs_.push_back(std::max<std::int64_t>(0, nowMs - lastMoveMarkMs_));
+    lastMoveMarkMs_ = nowMs;
+
     // Charge the mover's clock for the elapsed turn and hand the turn to
     // the opponent: the broadcast carries the on-move player's fresh
     // remaining time (0 = unlimited).
@@ -323,7 +328,7 @@ bool Match::handleMoveSAN(Client& sender, const std::string& san)
     if (clock_.active()) {
         std::int64_t moverRemaining = 0;
         clock_.completedMove(whiteToMove ? chess::Color::White : chess::Color::Black,
-                             steadyNowMs(), moverRemaining);
+                             nowMs, moverRemaining);
         serverMove.remainingMs = static_cast<std::int32_t>(moverRemaining);
     }
     // The watcher count rides the broadcast (12.4): seats and spectators
@@ -552,6 +557,9 @@ void Match::applyTakeback(std::size_t requesterIdx)
     }
 
     sanHistory_ = std::move(trimmed);
+    if (moveTimesMs_.size() >= 2)
+        moveTimesMs_.resize(moveTimesMs_.size() - 2);
+    lastMoveMarkMs_ = steadyNowMs();
     takebackPending_.reset();
     board_ = std::move(rebuilt);
 

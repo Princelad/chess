@@ -353,6 +353,14 @@ struct DailyDrawAnswerMsg {
     bool accept = false;
 };
 
+// Fair-play report (23.5): report an opponent by display name with a short
+// reason. Answered in any connection state; the server stores the row for
+// admin review (`chess-server --reports`) and never bans automatically.
+struct ReportPlayerMsg {
+    std::string target;
+    std::string reason;
+};
+
 using ClientMessage = std::variant<
     JoinMsg,
     MoveMsg,
@@ -401,7 +409,8 @@ using ClientMessage = std::variant<
     DailyMoveMsg,
     DailyResignMsg,
     DailyDrawOfferMsg,
-    DailyDrawAnswerMsg
+    DailyDrawAnswerMsg,
+    ReportPlayerMsg
 >;
 
 // ── Server → Client ─────────────────────────────────────────────────────────

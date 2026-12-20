@@ -4,6 +4,11 @@
 #include <iostream>
 #include <string>
 
+#include <chess/db/database.h>
+#include <chess/db/game_store.h>
+#include <chess/db/moderation_store.h>
+#include <chess/db/player_store.h>
+
 #include "log.h"
 #include "server.h"
 
@@ -33,7 +38,59 @@ static void printUsage(const char* prog)
               "  --log-file <path> Log to file in addition to stdout\n"
               "  --db <path>       SQLite file for accounts/games (default: off)\n"
               "  --log-level <L>   Min log level: info, warn, error (default: info)\n"
+              "  --reports         With --db: print player reports and flagged\n"
+              "                    archive games, then exit\n"
+              "  --ban <name>      With --db: permanently ban the account, then exit\n"
               "  --help            Show this help\n";
+}
+
+// Admin CLI (23.5): list moderation records / apply a manual ban against an
+// existing database, then exit without starting the server loop.
+static int runAdmin(const std::string& dbPath, bool reports,
+                    const std::string& banName)
+{
+    chess::db::Database db;
+    if (!db.open(dbPath)) {
+        LOG_ERROR("Failed to open database " + dbPath + ": " + db.errorMessage());
+        return 1;
+    }
+    chess::db::PlayerStore players(db);
+    chess::db::ModerationStore moderation(db);
+    chess::db::GameStore games(db);
+
+    if (!banName.empty()) {
+        auto account = players.byName(banName);
+        if (!account.has_value()) {
+            LOG_ERROR("No account named '" + banName + "'");
+            return 1;
+        }
+        // until = 0 = permanent; no automatic bans exist, only this CLI.
+        if (!moderation.banPlayer(account->id, 0, "manual ban")) {
+            LOG_ERROR("Ban failed: " + moderation.errorMessage());
+            return 1;
+        }
+        std::cout << "Banned " << account->name << "\n";
+    }
+
+    if (reports) {
+        const auto rows = moderation.listReports();
+        std::cout << "Reports: " << rows.size() << "\n";
+        for (const auto& row : rows) {
+            std::cout << "  " << row.createdAt << " reporter="
+                      << (row.reporter.empty() ? "(guest)" : row.reporter)
+                      << " target=" << row.target
+                      << " game=" << row.gameId
+                      << " reason=\"" << row.reason << "\"\n";
+        }
+        const auto flagged = games.flagged(100);
+        std::cout << "Flagged games: " << flagged.size() << "\n";
+        for (const auto& game : flagged) {
+            std::cout << "  game=" << game.id << " " << game.whiteName
+                      << " vs " << game.blackName << " \"" << game.sanMoves
+                      << "\"\n";
+        }
+    }
+    return 0;
 }
 
 int main(int argc, char* argv[])
@@ -41,6 +98,8 @@ int main(int argc, char* argv[])
     chess::server::ServerConfig config;
     std::string logFile;
     LogLevel logLevel = LogLevel::Info;
+    bool reports = false;
+    std::string banName;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -106,6 +165,10 @@ int main(int argc, char* argv[])
             logFile = argv[++i];
         } else if (arg == "--db" && i + 1 < argc) {
             config.dbPath = argv[++i];
+        } else if (arg == "--reports") {
+            reports = true;
+        } else if (arg == "--ban" && i + 1 < argc) {
+            banName = argv[++i];
         } else if (arg == "--log-level" && i + 1 < argc) {
             std::string level = argv[++i];
             if (level == "warn") logLevel = LogLevel::Warn;
@@ -124,6 +187,14 @@ int main(int argc, char* argv[])
     logSetLevel(logLevel);
     if (!logFile.empty())
         logSetFile(logFile);
+
+    if (reports || !banName.empty()) {
+        if (config.dbPath.empty()) {
+            LOG_ERROR("--reports and --ban require --db <path>");
+            return 1;
+        }
+        return runAdmin(config.dbPath, reports, banName);
+    }
 
     std::signal(SIGINT, signalHandler);
 

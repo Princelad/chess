@@ -38,6 +38,7 @@ if(BUILD_TESTING)
         db/rating_class_test.cpp
         db/game_store_test.cpp
         db/daily_store_test.cpp
+        db/moderation_store_test.cpp
         net/protocol_test.cpp
         server/clock_test.cpp
         server/matchmaker_test.cpp
@@ -87,6 +88,7 @@ if(BUILD_TESTING)
         e2e/lobby_chat_test.cpp
         e2e/explorer_test.cpp
         e2e/daily_test.cpp
+        e2e/moderation_test.cpp
         client/puzzle_test.cpp
         client/puzzle_tactics_test.cpp
         client/board_layout_test.cpp
@@ -102,7 +104,8 @@ if(BUILD_TESTING)
         client/explorer_format_test.cpp
         client/daily_games_test.cpp
         server/bot_personas_test.cpp
-        server/invites_test.cpp)
+        server/invites_test.cpp
+        server/fair_play_test.cpp)
 
     target_link_libraries(chess-tests PRIVATE chesscore chessnet chessclient chessserver chessuci chessdb GTest::gtest_main)
     target_compile_definitions(chess-tests PRIVATE

@@ -2624,6 +2624,48 @@ TEST(ProtocolGarbage, DailyStateBadSeatRefused)
     EXPECT_FALSE(deserializeServer(p).has_value());
 }
 
+TEST(ProtocolRoundTrip, ClientReportPlayer)
+{
+    ClientMessage msg = ReportPlayerMsg{"Bob", "Suspected fair play"};
+    sf::Packet p = freshPacket(serializeClient(msg));
+    auto result = deserializeClient(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<ReportPlayerMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(m->target, "Bob");
+    EXPECT_EQ(m->reason, "Suspected fair play");
+}
+
+TEST(ProtocolGarbage, ReportPlayerEmptyOrOversizeRefused)
+{
+    // Tag 48 is ReportPlayer.
+    {
+        sf::Packet p;
+        p << ProtocolVersion << static_cast<uint8_t>(48) << std::string("")
+          << std::string("reason");
+        EXPECT_FALSE(deserializeClient(p).has_value());
+    }
+    {
+        sf::Packet p;
+        p << ProtocolVersion << static_cast<uint8_t>(48)
+          << std::string(MaxReportTargetLength + 1, 'x')
+          << std::string("reason");
+        EXPECT_FALSE(deserializeClient(p).has_value());
+    }
+    {
+        sf::Packet p;
+        p << ProtocolVersion << static_cast<uint8_t>(48) << std::string("Bob")
+          << std::string("");
+        EXPECT_FALSE(deserializeClient(p).has_value());
+    }
+    {
+        sf::Packet p;
+        p << ProtocolVersion << static_cast<uint8_t>(48) << std::string("Bob")
+          << std::string(MaxReportReasonLength + 1, 'x');
+        EXPECT_FALSE(deserializeClient(p).has_value());
+    }
+}
+
 } // namespace
 } // namespace net
 } // namespace chess

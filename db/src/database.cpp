@@ -5,19 +5,20 @@
 namespace chess::db {
 namespace {
 
-// Schema revision 8 (phase 22.1): daily_games, persistent correspondence
-// games played across logins and server restarts. Revision 6 (phase 21.1):
-// game_moves, the archive-derived opening explorer index (one row per ply
-// with the position it was played from). Revision 4 (phase 19.1):
-// friendships (one canonical pair row) and rating_history (one point per
-// player per rated game). Revision 3 (phase 11.1b) added per-rating-class
-// rows keyed by classifyTimeControl; revision 2 (phase 10.2) brought accounts
-// + completed games and last_rated_at for idle-period deviation growth.
-// Revision 7 was reserved for the deferred server-side puzzle rating (21.2)
-// and never shipped. Revision 9 (22.3) adds the pending draw offer to daily
-// games. Bump SchemaVersion and extend the migration chain when the layout
-// changes.
-constexpr int SchemaVersion = 9;
+// Schema revision 10 (23.5): reports + bans for fair-play moderation, and
+// the heuristic flagged bit on archive rows. Revision 8 (phase 22.1):
+// daily_games, persistent correspondence games played across logins and
+// server restarts. Revision 6 (phase 21.1): game_moves, the archive-derived
+// opening explorer index (one row per ply with the position it was played
+// from). Revision 4 (phase 19.1): friendships (one canonical pair row) and
+// rating_history (one point per player per rated game). Revision 3 (phase
+// 11.1b) added per-rating-class rows keyed by classifyTimeControl; revision 2
+// (phase 10.2) brought accounts + completed games and last_rated_at for
+// idle-period deviation growth. Revision 7 was reserved for the deferred
+// server-side puzzle rating (21.2) and never shipped. Revision 9 (22.3) adds
+// the pending draw offer to daily games. Bump SchemaVersion and extend the
+// migration chain when the layout changes.
+constexpr int SchemaVersion = 10;
 
 const char* SchemaSql =
     "CREATE TABLE IF NOT EXISTS players (\n"
@@ -131,7 +132,23 @@ const char* SchemaSql =
     "    draw_offer_at INTEGER NOT NULL DEFAULT 0\n"
     ");\n"
     "CREATE INDEX IF NOT EXISTS idx_daily_games_open\n"
-    "    ON daily_games (status, next_deadline);\n";
+    "    ON daily_games (status, next_deadline);\n"
+    // Moderation (23.5): player reports (player_id is NULL for guests; the
+    // target is the reported display name since guests have no account) and
+    // account bans (until = 0 means permanent). No automatic bans: rows are
+    // only written by the server admin CLI or the report handler.
+    "CREATE TABLE IF NOT EXISTS reports (\n"
+    "    player_id INTEGER REFERENCES players(id),\n"
+    "    target TEXT NOT NULL,\n"
+    "    game_id INTEGER NOT NULL DEFAULT 0,\n"
+    "    reason TEXT NOT NULL,\n"
+    "    created_at INTEGER NOT NULL\n"
+    ");\n"
+    "CREATE TABLE IF NOT EXISTS bans (\n"
+    "    player_id INTEGER PRIMARY KEY REFERENCES players(id),\n"
+    "    until INTEGER NOT NULL DEFAULT 0,\n"
+    "    reason TEXT NOT NULL\n"
+    ");\n";
 
 } // namespace
 
@@ -384,6 +401,21 @@ bool Database::open(const std::string& path)
                     && exec("ALTER TABLE daily_games ADD COLUMN "
                             "draw_offer_at INTEGER NOT NULL DEFAULT 0");
             }
+        }
+        if (ok && version < 10) {
+            // Revision 10 (23.5): heuristic fair-play flag on archive rows.
+            // The reports/bans tables come from SchemaSql; only the games
+            // column needs a guarded ALTER (revision 5's pattern).
+            Statement info;
+            bool hasFlagged = false;
+            if (info.prepare(handle_, "SELECT COUNT(*) FROM "
+                              "pragma_table_info('games') WHERE name = "
+                              "'flagged'")
+                && info.step() == Statement::Step::Ready)
+                hasFlagged = info.columnInt(0) > 0;
+            if (!hasFlagged)
+                ok = exec("ALTER TABLE games ADD COLUMN "
+                          "flagged INTEGER NOT NULL DEFAULT 0");
         }
         if (ok)
             ok = writeUserVersion(SchemaVersion);

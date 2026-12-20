@@ -160,6 +160,12 @@ GameOverScreen::GameOverScreen(App& app,
     profileBtn_.setEnabled(!opponentName_.empty()
         && app_.connection().state() == ConnectionState::Connected);
 
+    reportPlayerBtn_.setLabel("Report player");
+    reportPlayerBtn_.setStyle(ui::buttonDangerMuted());
+    reportPlayerBtn_.setOnClick([this] { activateReportPlayer(); });
+    reportPlayerBtn_.setEnabled(!opponentName_.empty()
+        && app_.connection().state() == ConnectionState::Connected);
+
     menuBtn_.setLabel("Menu");
     menuBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     menuBtn_.setStyle(ui::buttonPlain());
@@ -242,9 +248,19 @@ void GameOverScreen::layoutWidgets()
         reportBtn_.setEnabled(false);
     }
 
-    menuBtn_.setRect(layout::centerIn(
-        sf::FloatRect(sf::Vector2f(0.f, MenuBtnY),
-                      sf::Vector2f(App::WindowWidth, BtnH)), btnSize));
+    // Report player | Menu share the bottom row (23.5), same pair geometry
+    // as the other two-button rows.
+    {
+        const float pairGap = 20.f;
+        const float pairTotal = OfferBtnW * 2.f + pairGap;
+        const float pairLeft = (App::WindowWidth - pairTotal) / 2.f;
+        reportPlayerBtn_.setRect(sf::FloatRect(
+            sf::Vector2f(pairLeft, MenuBtnY),
+            sf::Vector2f(OfferBtnW, BtnH)));
+        menuBtn_.setRect(sf::FloatRect(
+            sf::Vector2f(pairLeft + OfferBtnW + pairGap, MenuBtnY),
+            sf::Vector2f(OfferBtnW, BtnH)));
+    }
 
     const float hintY = MenuBtnY + BtnH + 14.f;
     auto hb = hint_.bounds(app_.font());
@@ -380,12 +396,27 @@ void GameOverScreen::activateProfile()
     app_.pushScreen(std::make_unique<ProfileScreen>(app_, opponentName_));
 }
 
+void GameOverScreen::activateReportPlayer()
+{
+    if (opponentName_.empty()) return;
+    if (app_.connection().state() != ConnectionState::Connected) return;
+    // 23.5: no ack on the wire; a failed send reports, and a stored report
+    // disables the button so one finished game reports once.
+    if (app_.connection().send(chess::net::ReportPlayerMsg{
+            opponentName_, "Suspected fair play"})) {
+        reportPlayerBtn_.setEnabled(false);
+        setStatusText("Report sent");
+    } else {
+        setStatusText("Connection lost - report not sent");
+    }
+}
+
 void GameOverScreen::cycleFocus()
 {
     Button* order[] = {&rematchBtn_, &offerAcceptBtn_, &offerDeclineBtn_,
-                       &profileBtn_, &archiveBtn_, &analyzeBtn_, &reportBtn_,
-                       &menuBtn_};
-    constexpr int kFocusCount = 8;
+                       &profileBtn_, &archiveBtn_, &reportPlayerBtn_,
+                       &analyzeBtn_, &reportBtn_, &menuBtn_};
+    constexpr int kFocusCount = 9;
     for (int step = 1; step <= kFocusCount; ++step) {
         const int next = (focus_ + step) % kFocusCount;
         const bool visible = order[next] != &offerAcceptBtn_
@@ -428,10 +459,11 @@ void GameOverScreen::handleEvent(const sf::Event& event)
     }
     if (profileBtn_.handleEvent(event, local)) return;
     if (archiveBtn_.handleEvent(event, local)) return;
+    if (reportPlayerBtn_.handleEvent(event, local)) return;
+    if (menuBtn_.handleEvent(event, local)) return;
     if (moves_.empty()) return;
     if (analyzeBtn_.handleEvent(event, local)) return;
     if (reportBtn_.handleEvent(event, local)) return;
-    menuBtn_.handleEvent(event, local);
 }
 
 void GameOverScreen::update(float /*dtSec*/)
@@ -519,6 +551,7 @@ void GameOverScreen::draw(sf::RenderWindow& window)
         analyzeBtn_.draw(window, font);
         reportBtn_.draw(window, font);
     }
+    reportPlayerBtn_.draw(window, font);
     menuBtn_.draw(window, font);
 
     hint_.draw(window, font);
