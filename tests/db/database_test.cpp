@@ -119,7 +119,7 @@ TEST(Database, SchemaVersionStamp)
     Statement stmt;
     ASSERT_TRUE(stmt.prepare(db.handle(), "PRAGMA user_version"));
     ASSERT_EQ(stmt.step(), Statement::Step::Ready);
-    EXPECT_EQ(stmt.columnInt(0), 9);
+    EXPECT_EQ(stmt.columnInt(0), 10);
 }
 
 TEST(Database, MigrationAddsLastRatedColumn)
@@ -164,6 +164,7 @@ TEST(Database, MigrationAddsLastRatedColumn)
         // The games table was created by this build (revision 5), so drop the
         // variant column too; a real revision-1 file never had it.
         ASSERT_TRUE(db.exec("ALTER TABLE games DROP COLUMN variant"));
+        ASSERT_TRUE(db.exec("ALTER TABLE games DROP COLUMN flagged"));
         ASSERT_TRUE(db.exec("PRAGMA user_version = 1"));
     }
     {
@@ -172,7 +173,7 @@ TEST(Database, MigrationAddsLastRatedColumn)
         Statement stmt;
         ASSERT_TRUE(stmt.prepare(db.handle(), "PRAGMA user_version"));
         ASSERT_EQ(stmt.step(), Statement::Step::Ready);
-        EXPECT_EQ(stmt.columnInt(0), 9);
+        EXPECT_EQ(stmt.columnInt(0), 10);
 
         PlayerStore players(db);
         const auto ada = players.byName("Ada");

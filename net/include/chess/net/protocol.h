@@ -51,6 +51,10 @@ constexpr std::size_t MaxExplorerSanLength = 16;
 constexpr int32_t MaxDailyGames = 100;
 constexpr std::size_t MaxDailySanLength = 4096;
 
+// Moderation (23.5): fair-play report target and reason caps.
+constexpr std::size_t MaxReportTargetLength = 64;
+constexpr std::size_t MaxReportReasonLength = 200;
+
 // ── Serialization ───────────────────────────────────────────────────────────
 
 bool serialize(sf::Packet& packet, const ClientMessage& msg);

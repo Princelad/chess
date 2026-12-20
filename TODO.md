@@ -1178,10 +1178,10 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
   - [ ] String table module (`ui::strings`) replacing user-facing literals; `general.language` config key + Settings cycler; English default, one translated locale shipped as the proof
   - Tests: key-completeness test (every key present in every locale), no literal leaks in the new screens
 
-- [ ] **23.5 Fair play + moderation**
-  - [ ] `reports(player_id, target, game_id, reason, created_at)` and `bans(player_id, until, reason)` (schema rev 9); `ReportPlayerMsg` from the game-over screen
-  - [ ] Heuristic flag on the archive row (accuracy + move-time outliers) surfaced to a server admin CLI (`chess-server --reports`, `--ban <name>`); login/join refuses a banned account; no automatic bans
-  - Tests: report/ban store round-trip, login refusal, heuristic unit slice
+- [x] **23.5 Fair play + moderation**
+  - [x] `reports(player_id, target, game_id, reason, created_at)` and `bans(player_id, until, reason)` (shipped as schema rev 10 — rev 9 was already daily draw offers; `games.flagged` added with a guarded ALTER); `ReportPlayerMsg` (client tag 48) sent from the game-over screen's "Report player" button
+  - [x] Heuristic flag on the archive row (accuracy + move-time outliers, `server/src/fair_play.h`, `Match::moveTimesMs`) surfaced to a server admin CLI (`chess-server --reports`, `--ban <name>`); login refuses a banned account after password verification; guest joins already cannot take an account name; no automatic bans
+  - Tests: `ModerationStore` report/ban round-trip + flagged archive row, `ModerationE2eTest` report storage + login refusal, `FairPlay` heuristic unit slice, protocol round-trip/garbage; full suite 1220 green
 
 - [ ] **23.6 Performance pass (optional 13.4 revisit)**
   - [ ] Profile movegen with the existing perft suite before touching anything; bitboards/precomputed attack tables only if measurably slow
@@ -1198,7 +1198,8 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
 Re-checked after 22.4 (1203 tests) and 22.5 (1204 tests). Phases 0–22 are
 implemented; the partials, drift and never-started items are listed below.
-Phases 23.1–23.7 are not started.
+Phases 23.3 and 23.5 are implemented; 23.1, 23.2, 23.4, 23.6 and 23.7 are
+not started.
 
 ### Still open
 
@@ -1206,9 +1207,9 @@ Phases 23.1–23.7 are not started.
       profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **23.1–23.7** — Windows engine bridge, macOS CI, accessibility,
-      internationalization, fair play/moderation, the performance revisit and
-      the release pass: none started.
+- [ ] **23.1, 23.2, 23.4, 23.6, 23.7** — Windows engine bridge, macOS CI,
+      internationalization, the performance revisit and the release pass:
+      not started (23.3 accessibility and 23.5 fair play/moderation are done).
 
 ### Skipped / deferred tasks
 
@@ -1217,6 +1218,10 @@ work (details in the sections below and in the phase notes):
 
 - [ ] **13.4 Performance pass** — optional, skipped for v1.6.0 and still
       unprofiled.
+- [ ] **23.1 Windows engine bridge** — `uci/src/engine.cpp` remains POSIX
+      (`fork`/`exec`/pipes); no `CreateProcess` path and no Windows CI job.
+- [ ] **23.2 macOS CI** — no macOS build/ctest job; platform support is
+      documented but not CI-covered.
 - [ ] **21.4 Bundled lesson PGNs + lesson browser** — deferred for v2.4.0;
       the analysis study loop is the substitute.
 - [ ] **22.2 Weekend/holiday pauses** — out of scope for v2.5.0; daily
@@ -1250,6 +1255,12 @@ work (details in the sections below and in the phase notes):
 
 ### Marked done, but only partially shipped
 
+- [~] **23.5 Fair play + moderation** — reports carry `game_id = 0` (the
+      report UI has no game selector) and the client sends a fixed reason
+      "Suspected fair play" (no reason entry UI). The archive flag is a
+      heuristic proxy only: accuracy is material-loss counting (no engine
+      eval) and timing comes from server accept times; bans are permanent
+      manual CLI actions only (no timed-ban CLI, no report-driven wizard).
 - [~] **22.4 Client daily screen** — shipped with a dedicated
       `DailyGameScreen` (not a `GameScreen` mode), the hub "Daily" card
       (3×3 tool grid) and a badge from `ProfileMsg.dailyYourMove`. Client

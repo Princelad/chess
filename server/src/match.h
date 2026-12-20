@@ -113,6 +113,9 @@ public:
     // Canonical SAN moves played so far, in order. Empty until the first
     // move is accepted; used by the game-over hook for the archive row.
     const std::vector<std::string>& sanHistory() const { return sanHistory_; }
+    // Elapsed wall-clock milliseconds per accepted ply (23.5 fair-play
+    // heuristic input); takeback trims the retracted pair.
+    const std::vector<std::int64_t>& moveTimesMs() const { return moveTimesMs_; }
 
     // Takeback (11.3): true while a request is out for the asked seat to
     // agree. One at a time; dissolved by the next accepted move, a decline,
@@ -286,6 +289,8 @@ private:
     int botSkillLevel_ = -1;
     bool botThinking_ = false;
     std::vector<std::string> sanHistory_;
+    std::vector<std::int64_t> moveTimesMs_;
+    std::int64_t lastMoveMarkMs_ = 0;
     GameOverCallback gameOverCallback_;
     RematchCallback rematchCallback_;
 };

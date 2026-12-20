@@ -25,6 +25,9 @@ struct Game {
     std::string variant;     // exact core variant tag; empty = standard
     std::string sanMoves;    // space-separated SAN list; empty without moves
     std::int64_t playedAt = 0;
+    // Heuristic fair-play flag (23.5): accuracy + move-time outliers. Set by
+    // the server at archive time; no automatic ban follows from it.
+    bool flagged = false;
 };
 
 // One candidate move from one position, aggregated over the archive (21.1).
@@ -62,6 +65,10 @@ public:
     // profiles). Case-insensitive; guests have no account row, so this is
     // the only way to collect their games.
     std::vector<Game> latestForName(const std::string& name, int limit);
+
+    // Recent heuristic-flagged archive rows (23.5), newest first. Surfaced
+    // to the admin CLI (`chess-server --reports`).
+    std::vector<Game> flagged(int limit);
 
     // Opening explorer (21.1): move statistics from one position. `fen` is
     // any FEN (only the four identity fields are used). Rows are ordered by

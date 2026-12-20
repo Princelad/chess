@@ -14,7 +14,7 @@ namespace {
 
 constexpr const char* SelectColumns =
     "SELECT id, white_id, black_id, white_name, black_name, result, reason, "
-    "time_control, start_fen, san_moves, played_at, variant FROM games";
+    "time_control, start_fen, san_moves, played_at, variant, flagged FROM games";
 
 // The explorer's identity for a position: the four-field FEN (placement,
 // side to move, castling rights, en passant). The clocks and move number are
@@ -42,7 +42,7 @@ std::optional<std::int64_t> GameStore::insert(const Game& game)
     if (!stmt.prepare(db_.handle(),
             "INSERT INTO games (white_id, black_id, white_name, black_name, "
             "result, reason, time_control, start_fen, san_moves, played_at, "
-            "variant) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            "variant, flagged) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
         errorMessage_ = stmt.errorMessage();
         return std::nullopt;
     }
@@ -58,7 +58,8 @@ std::optional<std::int64_t> GameStore::insert(const Game& game)
         || !stmt.bind(5, std::int64_t(game.result)) || !stmt.bind(6, std::int64_t(game.reason))
         || !stmt.bind(7, game.timeControl) || !stmt.bind(8, game.startFen)
         || !stmt.bind(9, game.sanMoves) || !stmt.bind(10, game.playedAt)
-        || !stmt.bind(11, game.variant)) {
+        || !stmt.bind(11, game.variant)
+        || !stmt.bind(12, std::int64_t(game.flagged ? 1 : 0))) {
         errorMessage_ = stmt.errorMessage();
         return std::nullopt;
     }
@@ -158,6 +159,30 @@ std::vector<Game> GameStore::latestForName(const std::string& name, int limit)
               " ORDER BY id DESC LIMIT ?")
         || !stmt.bind(1, name) || !stmt.bind(2, name)
         || !stmt.bind(3, std::int64_t(limit))) {
+        errorMessage_ = stmt.errorMessage();
+        return games;
+    }
+    while (stmt.step() == Statement::Step::Ready) {
+        Game game;
+        scanRow(stmt, game);
+        games.push_back(std::move(game));
+    }
+    if (!stmt.errorMessage().empty())
+        errorMessage_ = stmt.errorMessage();
+    return games;
+}
+
+std::vector<Game> GameStore::flagged(int limit)
+{
+    errorMessage_.clear();
+    std::vector<Game> games;
+    if (limit <= 0)
+        return games;
+    Statement stmt;
+    if (!stmt.prepare(db_.handle(),
+            std::string(SelectColumns)
+            + " WHERE flagged = 1 ORDER BY id DESC LIMIT ?")
+        || !stmt.bind(1, std::int64_t(limit))) {
         errorMessage_ = stmt.errorMessage();
         return games;
     }
@@ -333,6 +358,7 @@ void GameStore::scanRow(const Statement& stmt, Game& game)
     game.sanMoves = stmt.columnText(9);
     game.playedAt = stmt.columnInt64(10);
     game.variant = stmt.columnText(11);
+    game.flagged = stmt.columnInt(12) != 0;
 }
 
 } // namespace chess::db

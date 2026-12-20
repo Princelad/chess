@@ -4,6 +4,7 @@ add_library(chessdb STATIC
     src/database.cpp
     src/game_store.cpp
     src/glicko2.cpp
+    src/moderation_store.cpp
     src/player_store.cpp
     src/sha256.cpp
 )
