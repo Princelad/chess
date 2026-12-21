@@ -71,6 +71,7 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | 21 — Learning & content | `v2.4.0` | Opening explorer, puzzle themes/rating, PGN import, studies |
 | Audit — round 13 | `v2.4.1` | Explorer stats filter + backfill batching, selective-pump starvation, puzzle reply-window guards, analysis eval-race/file-cap/field fixes |
 | 22 — Daily / correspondence chess | `v2.5.0` | Persistent multi-day games across logins and restarts |
+| Audit — round 14 | `v2.5.1` | Daily move/DB rollback, deadline race + timeout notices, daily record cap, report throttle/self-report, `--ban ""`, daily client duplicate badge + double-send guard |
 | 23 — Platform, accessibility & fair play | `v2.6.0` | Windows/macOS, a11y, i18n, reporting and moderation |
 
 ---
