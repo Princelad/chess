@@ -372,21 +372,8 @@ void DailyScreen::draw(sf::RenderWindow& window)
     header.setPosition({ListLeftX, ListRowsY - 24.f});
     window.draw(header);
 
-    for (std::size_t i = 0; i < rowButtons_.size(); ++i) {
-        rowButtons_[i].draw(window, font);
-        const std::size_t rowIdx = topRow_ + i;
-        if (rowIdx < rows_.size()
-            && dailygames::isYourMove(rows_[rowIdx])) {
-            const auto r = rowButtons_[i].rect();
-            sf::Text marker(font, "YOUR MOVE", 12);
-            marker.setFillColor(ui::pal::goldSelf);
-            const auto b = marker.getLocalBounds();
-            marker.setPosition({
-                r.position.x + r.size.x - b.size.x - 16.f - b.position.x,
-                r.position.y + (r.size.y - b.size.y) / 2.f - b.position.y});
-            window.draw(marker);
-        }
-    }
+    for (auto& rowButton : rowButtons_)
+        rowButton.draw(window, font);
     backBtn_.draw(window, font);
 }
 
@@ -478,6 +465,7 @@ bool DailyGameScreen::liveConn() const
 void DailyGameScreen::applyState(const chess::net::DailyStateMsg& state,
                                  bool initial)
 {
+    moveSent_ = false;
     const bool wasEnd = initial || navigator_.atEnd();
     const int oldPly = navigator_.currentPly();
 
@@ -541,6 +529,10 @@ void DailyGameScreen::refreshStatus()
         setStatus("Move pending - press Confirm to send.", false);
         return;
     }
+    if (moveSent_) {
+        setStatus("Move sent - waiting for server...", false);
+        return;
+    }
     if (!navigator_.atEnd()) {
         setStatus("Viewing history - press End or Back to live.", false);
         return;
@@ -556,7 +548,7 @@ bool DailyGameScreen::canPlay() const
 {
     return hasState_ && liveConn() && !row_.finished
         && !dailygames::isWaiting(row_) && row_.yourTurn
-        && navigator_.atEnd() && !pendingMove_ && !promo_;
+        && navigator_.atEnd() && !pendingMove_ && !promo_ && !moveSent_;
 }
 
 bool DailyGameScreen::ownPieceAt(int file, int rank) const
@@ -650,6 +642,7 @@ void DailyGameScreen::sendPendingMove()
         return;
     }
     pendingMove_.reset();
+    moveSent_ = true;
     setStatus("Move sent - waiting for server...", false);
 }
 
@@ -785,6 +778,7 @@ void DailyGameScreen::update(float)
             if (notice->id == row_.id)
                 requestRefresh();
         } else if (auto* err = std::get_if<chess::net::ErrorMsg>(&msg)) {
+            moveSent_ = false;
             setStatus(err->message, true);
         } else if (auto* profileMsg =
                        std::get_if<chess::net::ProfileMsg>(&msg)) {

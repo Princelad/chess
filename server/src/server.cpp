@@ -433,6 +433,32 @@ static void notifyDaily(ClientVec& clients, const chess::db::DailyGame& row,
         sendTo(*target, chess::net::DailyNoticeMsg{row.id, kind});
 }
 
+// Tells both seats about a server-driven finish (deadline sweep) when online.
+static void notifyDailyBoth(ClientVec& clients,
+                            const chess::db::DailyGame& row, int kind)
+{
+    const std::int64_t ids[2] = {row.whiteId.value_or(0),
+                                 row.blackId.value_or(0)};
+    for (const std::int64_t id : ids) {
+        if (id <= 0)
+            continue;
+        if (Client* target = onlineAccountClient(clients, id))
+            sendTo(*target, chess::net::DailyNoticeMsg{row.id, kind});
+    }
+}
+
+// Answers a daily action that found the deadline already lapsed: the actor
+// gets the fresh finished state and the other seat a finished notice.
+static void sendDailyTimeout(Client& client, ClientVec& clients,
+                             chess::server::DailyManager* daily,
+                             std::int64_t id, std::int64_t now)
+{
+    if (auto view = daily->stateOf(id, *client.playerId, now)) {
+        sendTo(client, dailyStateOf(*view));
+        notifyDaily(clients, view->row, *client.playerId, 2);
+    }
+}
+
 // ── Token resume (11.2) ─────────────────────────────────────────────────────
 
 // Full resync for a rejoining seat: everything Replay needs to rebuild —
@@ -1307,8 +1333,14 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
         invites.sweep(nowMs);
         // Daily deadlines are wall-clock days, so the sweep reads the civil
         // clock — a game flags even if the process was down when it lapsed.
-        if (daily != nullptr && daily->sweep(chess::db::nowSeconds()) > 0)
-            LOG_INFO("Daily deadline sweep finished games");
+        if (daily != nullptr) {
+            std::vector<chess::db::DailyGame> timedOut;
+            if (daily->sweep(chess::db::nowSeconds(), &timedOut) > 0) {
+                LOG_INFO("Daily deadline sweep finished games");
+                for (const auto& row : timedOut)
+                    notifyDailyBoth(clients, row, 2);
+            }
+        }
 
         auto botIt = clients.begin();
         while (botIt != clients.end()) {
@@ -1652,6 +1684,27 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                         "This server has no moderation"});
                                     return;
                                 }
+                                if (!client.name.empty()
+                                    && spectateNameEquals(report->target,
+                                                          client.name)) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        "You can't report yourself"});
+                                    return;
+                                }
+                                constexpr int MaxReports = 5;
+                                constexpr auto Window =
+                                    std::chrono::seconds(10);
+                                const auto now = std::chrono::steady_clock::now();
+                                if (now - client.reportWindow >= Window) {
+                                    client.reportWindow = now;
+                                    client.reportLines = 0;
+                                }
+                                if (client.reportLines >= MaxReports) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        "Slow down - too many reports"});
+                                    return;
+                                }
+                                ++client.reportLines;
                                 if (!moderation->addReport(
                                         client.playerId, report->target, 0,
                                         report->reason, chess::db::nowSeconds())) {
@@ -1745,9 +1798,15 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             if (!dailyGuard(client, daily)) return;
                             const auto now = chess::db::nowSeconds();
                             std::string error;
-                            if (daily->playMove(dailyMove->id, *client.playerId,
-                                                dailyMove->san, now, &error)
-                                != DailyMoveResult::Ok) {
+                            const auto moveResult =
+                                daily->playMove(dailyMove->id, *client.playerId,
+                                                dailyMove->san, now, &error);
+                            if (moveResult == DailyMoveResult::TimedOut) {
+                                sendDailyTimeout(client, clients, daily,
+                                                 dailyMove->id, now);
+                                return;
+                            }
+                            if (moveResult != DailyMoveResult::Ok) {
                                 sendTo(client, chess::net::ErrorMsg{error});
                                 return;
                             }
@@ -1766,9 +1825,15 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             if (!dailyGuard(client, daily)) return;
                             const auto now = chess::db::nowSeconds();
                             std::string error;
-                            if (daily->resign(dailyResign->id, *client.playerId,
-                                              now, &error)
-                                != DailyActionResult::Ok) {
+                            const auto resignResult =
+                                daily->resign(dailyResign->id, *client.playerId,
+                                              now, &error);
+                            if (resignResult == DailyActionResult::TimedOut) {
+                                sendDailyTimeout(client, clients, daily,
+                                                 dailyResign->id, now);
+                                return;
+                            }
+                            if (resignResult != DailyActionResult::Ok) {
                                 sendTo(client, chess::net::ErrorMsg{error});
                                 return;
                             }
@@ -1786,9 +1851,15 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             if (!dailyGuard(client, daily)) return;
                             const auto now = chess::db::nowSeconds();
                             std::string error;
-                            if (daily->offerDraw(dailyOffer->id,
-                                                 *client.playerId, now, &error)
-                                != DailyActionResult::Ok) {
+                            const auto offerResult =
+                                daily->offerDraw(dailyOffer->id,
+                                                 *client.playerId, now, &error);
+                            if (offerResult == DailyActionResult::TimedOut) {
+                                sendDailyTimeout(client, clients, daily,
+                                                 dailyOffer->id, now);
+                                return;
+                            }
+                            if (offerResult != DailyActionResult::Ok) {
                                 sendTo(client, chess::net::ErrorMsg{error});
                                 return;
                             }
@@ -1806,11 +1877,17 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                             if (!dailyGuard(client, daily)) return;
                             const auto now = chess::db::nowSeconds();
                             std::string error;
-                            if (daily->answerDraw(dailyAnswer->id,
+                            const auto answerResult =
+                                daily->answerDraw(dailyAnswer->id,
                                                   *client.playerId,
                                                   dailyAnswer->accept, now,
-                                                  &error)
-                                != DailyActionResult::Ok) {
+                                                  &error);
+                            if (answerResult == DailyActionResult::TimedOut) {
+                                sendDailyTimeout(client, clients, daily,
+                                                 dailyAnswer->id, now);
+                                return;
+                            }
+                            if (answerResult != DailyActionResult::Ok) {
                                 sendTo(client, chess::net::ErrorMsg{error});
                                 return;
                             }

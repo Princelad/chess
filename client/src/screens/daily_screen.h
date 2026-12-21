@@ -133,6 +133,7 @@ private:
     std::optional<PromotionState> promo_;
     int promoHover_ = -1;
     std::optional<chess::net::DailyMoveMsg> pendingMove_;
+    bool moveSent_ = false;
     bool showingHelp_ = false;
 
     std::string status_;

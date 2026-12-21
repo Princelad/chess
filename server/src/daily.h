@@ -36,6 +36,7 @@ enum class DailyMoveResult {
     NotYourTurn,
     IllegalMove,
     WaitingForOpponent,
+    TimedOut,
     Error,
 };
 
@@ -50,6 +51,7 @@ enum class DailyActionResult {
     OwnOffer,
     AlreadyOffered,
     Expired,
+    TimedOut,
     Error,
 };
 
@@ -109,8 +111,10 @@ public:
     int yourMoveCount(std::int64_t playerId) const;
 
     // Flags the side to move in every game whose deadline has passed. Returns
-    // the number of games finished this pass.
-    int sweep(std::int64_t now);
+    // the number of games finished this pass; when finishedOut is set, the
+    // finished rows are appended so the server can notify both seats.
+    int sweep(std::int64_t now,
+              std::vector<chess::db::DailyGame>* finishedOut = nullptr);
 
     std::size_t openCount() const { return live_.size(); }
 
@@ -123,6 +127,11 @@ private:
     void finishGame(std::map<std::int64_t, Live>::iterator it,
                     chess::net::GameResult result,
                     chess::net::GameOverReason reason);
+    // Finishes a game whose deadline has lapsed as a timeout win for the
+    // opponent of the side to move. Returns false when not due or the store
+    // write failed (retried on the next sweep).
+    bool expireIfDue(std::map<std::int64_t, Live>::iterator it,
+                     std::int64_t now);
     void clearStaleOffer(Live& live, std::int64_t now);
     static std::string timeControlFor(int daysPerMove);
 
