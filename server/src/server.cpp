@@ -1684,6 +1684,27 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                         "This server has no moderation"});
                                     return;
                                 }
+                                if (!client.name.empty()
+                                    && spectateNameEquals(report->target,
+                                                          client.name)) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        "You can't report yourself"});
+                                    return;
+                                }
+                                constexpr int MaxReports = 5;
+                                constexpr auto Window =
+                                    std::chrono::seconds(10);
+                                const auto now = std::chrono::steady_clock::now();
+                                if (now - client.reportWindow >= Window) {
+                                    client.reportWindow = now;
+                                    client.reportLines = 0;
+                                }
+                                if (client.reportLines >= MaxReports) {
+                                    sendTo(client, chess::net::ErrorMsg{
+                                        "Slow down - too many reports"});
+                                    return;
+                                }
+                                ++client.reportLines;
                                 if (!moderation->addReport(
                                         client.playerId, report->target, 0,
                                         report->reason, chess::db::nowSeconds())) {

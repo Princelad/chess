@@ -110,3 +110,35 @@ TEST_F(ModerationE2eTest, ReportStoredAndBanRefusesLogin)
     EXPECT_EQ(wrongErr->message.find("banned"), std::string::npos);
     EXPECT_NE(wrongErr->message.find("password"), std::string::npos);
 }
+
+TEST_F(ModerationE2eTest, SelfReportRefusedAndReportsThrottled)
+{
+    auto alice = login("Alice", "pw");
+
+    // Reporting oneself is refused (case-insensitive account name match).
+    sendMsg(alice, chess::net::ReportPlayerMsg{"alice", "Suspected fair play"});
+    auto selfErr = await<chess::net::ErrorMsg>(alice);
+    ASSERT_TRUE(selfErr.has_value());
+    EXPECT_NE(selfErr->message.find("yourself"), std::string::npos);
+
+    // Five reports per 10 s; the sixth is refused.
+    for (int i = 0; i < 5; ++i)
+        sendMsg(alice, chess::net::ReportPlayerMsg{"Bob", "Stalling"});
+    sendMsg(alice, chess::net::ReportPlayerMsg{"Bob", "Stalling"});
+    auto slowErr = await<chess::net::ErrorMsg>(alice);
+    ASSERT_TRUE(slowErr.has_value());
+    EXPECT_NE(slowErr->message.find("Slow down"), std::string::npos);
+
+    sendMsg(alice, chess::net::PingMsg{});
+    ASSERT_TRUE(await<chess::net::PongMsg>(alice).has_value());
+
+    chess::db::Database db;
+    ASSERT_TRUE(db.open(dbPath_.string())) << db.errorMessage();
+    chess::db::ModerationStore moderation(db);
+    const auto reports = moderation.listReports();
+    ASSERT_EQ(reports.size(), 5u);
+    for (const auto& row : reports) {
+        EXPECT_EQ(row.reporter, "Alice");
+        EXPECT_EQ(row.target, "Bob");
+    }
+}

@@ -169,6 +169,10 @@ int main(int argc, char* argv[])
             reports = true;
         } else if (arg == "--ban" && i + 1 < argc) {
             banName = argv[++i];
+            if (banName.empty()) {
+                LOG_ERROR("--ban requires an account name");
+                return 1;
+            }
         } else if (arg == "--log-level" && i + 1 < argc) {
             std::string level = argv[++i];
             if (level == "warn") logLevel = LogLevel::Warn;

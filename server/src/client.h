@@ -51,4 +51,8 @@ struct Client {
     // Lobby chat throttle (19.5): at most 5 lines per 10 s per connection.
     std::chrono::steady_clock::time_point lobbyChatWindow{};
     int lobbyChatLines = 0;
+    // Fair-play report throttle (23.5): at most 5 reports per 10 s per
+    // connection (one DB insert each, no ack on success).
+    std::chrono::steady_clock::time_point reportWindow{};
+    int reportLines = 0;
 };
