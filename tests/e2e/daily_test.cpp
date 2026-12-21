@@ -11,6 +11,7 @@
 
 #include <SFML/Network/TcpSocket.hpp>
 
+#include <chess/db/database.h>
 #include <chess/net/messages.h>
 #include <chess/net/protocol.h>
 
@@ -56,11 +57,8 @@ protected:
 
     // Stops the running server and starts a fresh one on the same SQLite file
     // (the daily rows are the only state carried across).
-    void restartServer()
+    void startServer()
     {
-        chess::server::stopServer(shutdownFlag_);
-        if (serverThread_.joinable())
-            serverThread_.join();
         shutdownFlag_ = false;
         boundPort_ = 0;
         serverThread_ = std::thread([this]() {
@@ -73,6 +71,19 @@ protected:
         });
         while (boundPort_ == 0)
             std::this_thread::sleep_for(1ms);
+    }
+
+    void stopServerNow()
+    {
+        chess::server::stopServer(shutdownFlag_);
+        if (serverThread_.joinable())
+            serverThread_.join();
+    }
+
+    void restartServer()
+    {
+        stopServerNow();
+        startServer();
     }
 
     std::optional<chess::net::DailyStateMsg> playDaily(
@@ -192,4 +203,53 @@ TEST_F(DailyE2eTest, GameSurvivesRestartFinishesAndRatesDailyClass)
         EXPECT_EQ(bobDaily.wins, 0);
         EXPECT_EQ(bobDaily.losses, 1);
     }
+}
+
+TEST_F(DailyE2eTest, SweepTimeoutNotifiesBothSeats)
+{
+    std::int64_t gameId = 0;
+    {
+        auto alice = login("Alice");
+        auto bob = login("Bob");
+        sendMsg(alice, chess::net::DailyCreateMsg{"", 1});
+        auto created = await<chess::net::DailyStateMsg>(alice);
+        ASSERT_TRUE(created.has_value());
+        gameId = created->row.id;
+        sendMsg(bob, chess::net::DailyJoinMsg{gameId});
+        ASSERT_TRUE(await<chess::net::DailyStateMsg>(bob).has_value());
+        ASSERT_TRUE(await<chess::net::DailyNoticeMsg>(alice).has_value());
+    }
+
+    // Rewind the deadline to ~2 s ahead and restart so the manager reloads
+    // the row with the near deadline; the sweep must flag it and notify both
+    // seats while they are online.
+    stopServerNow();
+    {
+        chess::db::Database db;
+        ASSERT_TRUE(db.open(dbPath_.string())) << db.errorMessage();
+        ASSERT_TRUE(db.exec(
+            "UPDATE daily_games SET next_deadline = "
+            + std::to_string(chess::db::nowSeconds() + 2)
+            + " WHERE id = " + std::to_string(gameId)));
+    }
+    startServer();
+
+    auto alice = login("Alice");
+    auto bob = login("Bob");
+    auto aliceNotice = await<chess::net::DailyNoticeMsg>(alice);
+    auto bobNotice = await<chess::net::DailyNoticeMsg>(bob);
+    ASSERT_TRUE(aliceNotice.has_value());
+    ASSERT_TRUE(bobNotice.has_value());
+    EXPECT_EQ(aliceNotice->id, gameId);
+    EXPECT_EQ(aliceNotice->kind, 2);
+    EXPECT_EQ(bobNotice->id, gameId);
+    EXPECT_EQ(bobNotice->kind, 2);
+
+    sendMsg(alice, chess::net::DailyOpenMsg{gameId});
+    auto state = await<chess::net::DailyStateMsg>(alice);
+    ASSERT_TRUE(state.has_value());
+    EXPECT_TRUE(state->row.finished);
+    // White was to move when the clock lapsed.
+    EXPECT_EQ(state->row.result, int(chess::net::GameResult::BlackWins));
+    EXPECT_EQ(state->row.reason, int(chess::net::GameOverReason::Timeout));
 }

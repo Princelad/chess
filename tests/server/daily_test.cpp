@@ -2,9 +2,14 @@
 
 #include <chess/db/daily_store.h>
 #include <chess/db/player_store.h>
+#include <chess/movegen.h>
+#include <chess/net/protocol.h>
+#include <chess/san.h>
 
 #include <filesystem>
+#include <map>
 #include <random>
+#include <sstream>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -200,7 +205,13 @@ TEST(DailyManager, SweepFlagsTheSideToMove)
     EXPECT_EQ(manager.sweep(deadline - 1), 0);
     EXPECT_EQ(manager.openCount(), 1u);
 
-    EXPECT_EQ(manager.sweep(deadline), 1);
+    std::vector<chess::db::DailyGame> finishedRows;
+    EXPECT_EQ(manager.sweep(deadline, &finishedRows), 1);
+    ASSERT_EQ(finishedRows.size(), 1u);
+    EXPECT_EQ(finishedRows[0].id, *id);
+    EXPECT_TRUE(finishedRows[0].finished);
+    EXPECT_EQ(finishedRows[0].result, int(chess::net::GameResult::WhiteWins));
+    EXPECT_EQ(finishedRows[0].reason, int(chess::net::GameOverReason::Timeout));
     EXPECT_EQ(manager.openCount(), 0u);
     const auto row = f.store.byId(*id);
     ASSERT_TRUE(row.has_value());
@@ -383,7 +394,10 @@ TEST(DailyManager, DrawOfferExpiresAfter24h)
     Fixture f;
     ASSERT_TRUE(f.open());
     DailyManager manager(f.store, &f.players);
-    const auto id = manager.create(request(f.alice.id, f.bob.id), 0);
+    // A long game deadline so the 24 h offer TTL lapses first.
+    auto req = request(f.alice.id, f.bob.id);
+    req.daysPerMove = 14;
+    const auto id = manager.create(req, 0);
     ASSERT_TRUE(id.has_value());
 
     EXPECT_EQ(manager.offerDraw(*id, f.bob.id, 100), DailyActionResult::Ok);
@@ -462,6 +476,180 @@ TEST(DailyManager, YourMoveCountCountsOnlyYourTurn)
     EXPECT_EQ(list[0].yourColor, chess::Color::White);
     EXPECT_EQ(list[1].row.id, *waiting);
     EXPECT_TRUE(manager.listFor(9999, 20).empty());
+}
+
+TEST(DailyManager, StoreFailureLeavesBoardInSyncWithStoredChain)
+{
+    const auto path = tempPath("dbfail");
+    std::filesystem::remove(path);
+    Fixture f;
+    ASSERT_TRUE(f.open(path.string()));
+    DailyManager manager(f.store, &f.players);
+    const auto id = manager.create(request(f.alice.id, f.bob.id), 100);
+    ASSERT_TRUE(id.has_value());
+
+    f.db.close();
+    std::string error;
+    EXPECT_EQ(manager.playMove(*id, f.alice.id, "e4", 200, &error),
+              DailyMoveResult::Error);
+    EXPECT_FALSE(error.empty());
+    auto view = manager.stateOf(*id, f.alice.id, 200);
+    ASSERT_TRUE(view.has_value());
+    EXPECT_EQ(view->row.sanMoves, "");
+    EXPECT_TRUE(view->yourTurn);
+
+    ASSERT_TRUE(f.db.open(path.string()));
+    EXPECT_EQ(manager.playMove(*id, f.alice.id, "e4", 300),
+              DailyMoveResult::Ok);
+    const auto row = f.store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_EQ(row->sanMoves, "e4");
+    std::filesystem::remove(path);
+}
+
+TEST(DailyManager, DeadlineExpiresBeforeLateActions)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+
+    // A move after the deadline flags the side to move instead of playing.
+    const auto moveGame = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(moveGame.has_value());
+    const auto moveDeadline = f.store.byId(*moveGame)->nextDeadline;
+    std::string error;
+    EXPECT_EQ(manager.playMove(*moveGame, f.alice.id, "e4", moveDeadline,
+                               &error),
+              DailyMoveResult::TimedOut);
+    auto row = f.store.byId(*moveGame);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_TRUE(row->finished);
+    EXPECT_EQ(row->result, int(chess::net::GameResult::BlackWins));
+    EXPECT_EQ(row->reason, int(chess::net::GameOverReason::Timeout));
+    EXPECT_EQ(row->sanMoves, "");
+
+    // A draw offer after the deadline flags the game.
+    const auto offerGame = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(offerGame.has_value());
+    const auto offerDeadline = f.store.byId(*offerGame)->nextDeadline;
+    EXPECT_EQ(manager.offerDraw(*offerGame, f.bob.id, offerDeadline),
+              DailyActionResult::TimedOut);
+    row = f.store.byId(*offerGame);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_TRUE(row->finished);
+    EXPECT_EQ(row->reason, int(chess::net::GameOverReason::Timeout));
+
+    // Accepting a pending offer after the deadline flags the game too.
+    const auto answerGame = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(answerGame.has_value());
+    ASSERT_EQ(manager.offerDraw(*answerGame, f.bob.id, 10),
+              DailyActionResult::Ok);
+    const auto answerDeadline = f.store.byId(*answerGame)->nextDeadline;
+    EXPECT_EQ(manager.answerDraw(*answerGame, f.alice.id, true,
+                                 answerDeadline),
+              DailyActionResult::TimedOut);
+    row = f.store.byId(*answerGame);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_TRUE(row->finished);
+    EXPECT_EQ(row->result, int(chess::net::GameResult::BlackWins));
+    EXPECT_EQ(row->reason, int(chess::net::GameOverReason::Timeout));
+
+    // Resigning after the deadline is a timeout, not a resignation.
+    const auto resignGame = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(resignGame.has_value());
+    const auto resignDeadline = f.store.byId(*resignGame)->nextDeadline;
+    EXPECT_EQ(manager.resign(*resignGame, f.bob.id, resignDeadline),
+              DailyActionResult::TimedOut);
+    row = f.store.byId(*resignGame);
+    ASSERT_TRUE(row.has_value());
+    EXPECT_EQ(row->reason, int(chess::net::GameOverReason::Timeout));
+}
+
+TEST(DailyManager, RecordCapAutoDraws)
+{
+    Fixture f;
+    ASSERT_TRUE(f.open());
+    DailyManager manager(f.store, &f.players);
+    const auto id = manager.create(request(f.alice.id, f.bob.id), 0);
+    ASSERT_TRUE(id.has_value());
+    chess::Board b = chess::Board::fromStartPos();
+
+    auto identity = [](const chess::Board& bd) {
+        const std::string fen = bd.toFen();
+        std::size_t end = 0;
+        for (int field = 0; field < 4 && end != std::string::npos; ++field)
+            end = fen.find(' ', end + 1);
+        return end == std::string::npos ? fen : fen.substr(0, end);
+    };
+    std::map<std::string, int> seen;
+    ++seen[identity(b)];
+
+    bool finished = false;
+    for (int ply = 0; ply < 640; ++ply) {
+        const auto moves = chess::generateLegalMoves(b);
+        ASSERT_FALSE(moves.empty());
+        const bool clockWarm = b.halfmoveClock() >= 50;
+        const chess::Move* pick = nullptr;
+        int pickScore = 0;
+        for (const auto& mv : moves) {
+            chess::Board scratch = b;
+            scratch.makeMove(mv);
+            if (chess::generateLegalMoves(scratch).empty())
+                continue;
+            const auto [it, inserted] =
+                seen.try_emplace(identity(scratch), 1);
+            if (!inserted && it->second >= 2)
+                continue;
+            const bool resets =
+                (b.pieceAt(mv.from).type == chess::PieceType::Pawn
+                 && !mv.isCapture())
+                || mv.isCapture();
+            int score = it->second;
+            if (clockWarm) {
+                if (!resets)
+                    score += 10;
+            } else if (mv.isCapture()) {
+                score += 100;
+            }
+            if (!pick || score < pickScore) {
+                pick = &mv;
+                pickScore = score;
+            }
+        }
+        ASSERT_NE(pick, nullptr) << "chooser cornered at ply " << ply;
+        const std::string san = chess::san::toSan(b, *pick);
+        const std::int64_t moverId = b.sideToMove() == chess::Color::White
+            ? f.alice.id : f.bob.id;
+        ASSERT_EQ(manager.playMove(*id, moverId, san, 1000 + ply),
+                  DailyMoveResult::Ok) << "ply " << ply;
+        const auto row = f.store.byId(*id);
+        ASSERT_TRUE(row.has_value());
+        if (row->finished) {
+            EXPECT_EQ(row->result, int(chess::net::GameResult::Draw));
+            EXPECT_EQ(row->reason,
+                      int(chess::net::GameOverReason::AgreedDraw));
+            finished = true;
+            break;
+        }
+        b.makeMove(*pick);
+        ++seen[identity(b)];
+    }
+    ASSERT_TRUE(finished);
+    const auto row = f.store.byId(*id);
+    ASSERT_TRUE(row.has_value());
+    // Exactly MaxResumeMoves plies stored; the capping move was not applied.
+    std::size_t tokens = 0;
+    {
+        std::istringstream in(row->sanMoves);
+        std::string token;
+        while (in >> token)
+            ++tokens;
+    }
+    EXPECT_EQ(tokens, static_cast<std::size_t>(chess::net::MaxResumeMoves));
+    EXPECT_LE(row->sanMoves.size(), chess::net::MaxDailySanLength);
+    EXPECT_EQ(manager.openCount(), 0u);
+    EXPECT_EQ(f.players.classRatingFor(f.alice.id, "1d")->draws, 1);
+    EXPECT_EQ(f.players.classRatingFor(f.bob.id, "1d")->draws, 1);
 }
 
 } // namespace
