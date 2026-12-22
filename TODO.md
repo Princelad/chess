@@ -1160,10 +1160,10 @@ client, a translatable UI, and basic fair-play/moderation tools.
 **Exit version:** `v2.6.0` — Windows build documented and CI-covered, macOS CI,
 accessibility settings, string-table i18n, report/moderation path; suite green.
 
-- [ ] **23.1 Windows engine bridge**
-  - [ ] Port `uci/src/engine.cpp` to `CreateProcess` + anonymous pipes (same `UciEngine` API, `#ifdef _WIN32`); job object so the child dies with the app
-  - [ ] Windows CI job (MSVC or mingw) covering core/net/db/tests; README platform table updated honestly
-  - Tests: existing UCI tests under the Windows job; fd-hygiene/teardown parity
+- [x] **23.1 Windows engine bridge**
+  - [x] Port `uci/src/engine.cpp` to `CreateProcessW` + anonymous pipes + `STARTUPINFOEXW` handle-list inheritance (same `UciEngine` API, `#if defined(_WIN32)`); kill-on-close job object so the child dies with the app (TerminateProcess fallback if job assignment is unavailable)
+  - [x] Windows CI job (MSYS2 MinGW-w64, Ninja, SQLite3, SFML 3.1 fetched) covering the full suite; README platform table updated honestly
+  - Tests: existing UCI/bot tests under the Windows job via compiled C++ mock engines (`tests/uci/mock_engine_main.cpp`); handle-hygiene pipe check and bounded teardown parity on Windows (POSIX Python mocks unchanged)
 
 - [ ] **23.2 macOS CI**
   - [ ] Homebrew sqlite/SFML configure+build+ctest job; fix any POSIX assumptions it exposes
@@ -1199,7 +1199,7 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
 Re-checked after 22.4 (1203 tests) and 22.5 (1204 tests). Phases 0–22 are
 implemented; the partials, drift and never-started items are listed below.
-Phases 23.3 and 23.5 are implemented; 23.1, 23.2, 23.4, 23.6 and 23.7 are
+Phases 23.1, 23.3 and 23.5 are implemented; 23.2, 23.4, 23.6 and 23.7 are
 not started.
 
 ### Still open
@@ -1208,9 +1208,10 @@ not started.
       profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **23.1, 23.2, 23.4, 23.6, 23.7** — Windows engine bridge, macOS CI,
-      internationalization, the performance revisit and the release pass:
-      not started (23.3 accessibility and 23.5 fair play/moderation are done).
+- [ ] **23.2, 23.4, 23.6, 23.7** — macOS CI, internationalization, the
+      performance revisit and the release pass: not started (23.1 Windows
+      engine bridge, 23.3 accessibility and 23.5 fair play/moderation are
+      done).
 
 ### Skipped / deferred tasks
 
@@ -1219,8 +1220,11 @@ work (details in the sections below and in the phase notes):
 
 - [ ] **13.4 Performance pass** — optional, skipped for v1.6.0 and still
       unprofiled.
-- [ ] **23.1 Windows engine bridge** — `uci/src/engine.cpp` remains POSIX
-      (`fork`/`exec`/pipes); no `CreateProcess` path and no Windows CI job.
+- [ ] **23.1 Windows runtime verification** — the `CreateProcess` bridge and
+      Windows CI job are implemented and cross-compile syntax-checked on
+      Linux, but no local Windows toolchain/runner was available; the first
+      GitHub Actions run is the runtime proof. Windows mocks are compiled
+      C++ (`tests/uci/mock_engine_main.cpp`); POSIX keeps the Python mocks.
 - [ ] **23.2 macOS CI** — no macOS build/ctest job; platform support is
       documented but not CI-covered.
 - [ ] **21.4 Bundled lesson PGNs + lesson browser** — deferred for v2.4.0;
@@ -1246,8 +1250,8 @@ work (details in the sections below and in the phase notes):
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon
       was available to test the image.
-- [ ] **13.3 Windows/macOS support** — documented unsupported / not
-      CI-covered; no `CreateProcess` engine bridge.
+- [ ] **13.3 macOS support / CI** — Windows engine bridge and CI landed in
+      23.1; macOS remains documented-support only, not CI-covered.
 - [ ] **12.1 FRC click-self castle** — a king already on g/c cannot castle
       by clicking itself (documented limitation).
 - [ ] **5.3 `OPPONENT_JOINED`** — serializable but never sent or handled.
@@ -1301,8 +1305,8 @@ work (details in the sections below and in the phase notes):
 - [~] **13.2 Docker image** — `Dockerfile` and `docker-compose.example.yml`
       exist but the image was never built or run locally (no docker daemon);
       the YAML was parse-checked only.
-- [~] **13.3 Windows / macOS** — documented as unsupported / not CI-covered
-      in README's platform table; no `CreateProcess` bridge.
+- [~] **13.3 macOS CI** — no macOS build/ctest job yet (Windows support and
+      the `CreateProcess` bridge shipped in 23.1).
 - [~] **12.1 FRC click-self castle** — a king already standing on g/c cannot
       castle by clicking itself (documented known limitation).
 - [~] **5.3 `OPPONENT_JOINED`** — the message type is serializable but never

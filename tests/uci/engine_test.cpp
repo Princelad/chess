@@ -4,30 +4,62 @@
 #include <chess/uci_move.h>
 #include <chess/movegen.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <thread>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <poll.h>
 #include <unistd.h>
+#endif
+
+#include "../mock_engine_path.h"
 
 using namespace chess;
 using namespace std::chrono_literals;
 
 static std::string mockEnginePath()
 {
-    const char* env = std::getenv("MOCK_ENGINE_PATH");
-    if (env) return env;
-    return "mock_engine.py";
+    return chess::test::mockEnginePath();
 }
 
-// Audit mocks live beside the main mock (same directory).
-static std::string mockEngineSibling(const char* name)
+static std::string mockEngineSibling(const char* stem)
 {
-    std::string dir = mockEnginePath();
-    const auto slash = dir.find_last_of('/');
-    return (slash == std::string::npos) ? std::string(name)
-                                        : dir.substr(0, slash + 1) + name;
+    return chess::test::mockEngineSibling(stem);
+}
+
+static void setEnvVar(const char* name, const char* value)
+{
+#if defined(_WIN32)
+    ::SetEnvironmentVariableA(name, value);
+#else
+    ::setenv(name, value, 1);
+#endif
+}
+
+static void unsetEnvVar(const char* name)
+{
+#if defined(_WIN32)
+    ::SetEnvironmentVariableA(name, nullptr);
+#else
+    ::unsetenv(name);
+#endif
+}
+
+static std::string baseNameOf(const std::string& path)
+{
+    const auto slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
 static bool isEngineAvailable()
@@ -55,20 +87,28 @@ TEST(UciEngine, BareNameResolvesThroughPath)
     if (!mockPath) return;
 
     std::string path(mockPath);
-    const auto slash = path.find_last_of('/');
+    const auto slash = path.find_last_of("/\\");
     if (slash == std::string::npos) return;
     std::string dir = path.substr(0, slash);
+#if defined(_WIN32)
+    std::replace(dir.begin(), dir.end(), '/', '\\');
+#endif
 
     const char* oldPath = std::getenv("PATH");
     std::string savedPath = oldPath ? oldPath : "";
-    std::string testPath = dir + (oldPath ? ":" + savedPath : "");
-    setenv("PATH", testPath.c_str(), 1);
+#if defined(_WIN32)
+    const char* listSep = ";";
+#else
+    const char* listSep = ":";
+#endif
+    std::string testPath = dir + (oldPath ? std::string(listSep) + savedPath : "");
+    setEnvVar("PATH", testPath.c_str());
 
-    uci::UciEngine engine("mock_engine.py");
+    uci::UciEngine engine(baseNameOf(path));
     auto info = engine.init(3s);
 
-    if (oldPath) setenv("PATH", savedPath.c_str(), 1);
-    else unsetenv("PATH");
+    if (oldPath) setEnvVar("PATH", savedPath.c_str());
+    else unsetEnvVar("PATH");
 
     EXPECT_TRUE(engine.isRunning());
     EXPECT_EQ(info.name, "MockEngine 1.0");
@@ -77,7 +117,11 @@ TEST(UciEngine, BareNameResolvesThroughPath)
 
 TEST(UciEngine, StockfishBareNameHandshakeWhenInstalled)
 {
+#if defined(_WIN32)
+    if (std::system("where stockfish >NUL 2>NUL") != 0) return;
+#else
     if (std::system("command -v stockfish >/dev/null 2>&1") != 0) return;
+#endif
 
     uci::UciEngine engine("stockfish");
     auto info = engine.init(5s);
@@ -313,7 +357,7 @@ TEST(UciEngine, QuitIdempotent)
 // first search's own late reply must still arrive.
 TEST(UciEngine, UnsolicitedBestmoveBeforeAnyGoIsDiscarded)
 {
-    uci::UciEngine engine(mockEngineSibling("mock_engine_stale.py"));
+    uci::UciEngine engine(mockEngineSibling("mock_engine_stale"));
     auto info = engine.init(3s);
     ASSERT_FALSE(info.name.empty());
 
@@ -335,7 +379,7 @@ TEST(UciEngine, UnsolicitedBestmoveBeforeAnyGoIsDiscarded)
 // the new search's own reply is consumed instead.
 TEST(UciEngine, LateAnswerDoesNotPoisonTheRetry)
 {
-    uci::UciEngine engine(mockEngineSibling("mock_engine_stale.py"));
+    uci::UciEngine engine(mockEngineSibling("mock_engine_stale"));
     auto info = engine.init(3s);
     ASSERT_FALSE(info.name.empty());
 
@@ -373,7 +417,7 @@ TEST(UciEngine, DestructorCleansUp)
 // release the lock before tearing down.
 TEST(UciEngine, LateHandshakeTimeoutDoesNotDeadlock)
 {
-    uci::UciEngine engine(mockEngineSibling("mock_engine_slow.py"));
+    uci::UciEngine engine(mockEngineSibling("mock_engine_slow"));
     const auto start = std::chrono::steady_clock::now();
     auto info = engine.init(100ms);
     const auto elapsed = std::chrono::steady_clock::now() - start;
@@ -387,7 +431,7 @@ TEST(UciEngine, LateHandshakeTimeoutDoesNotDeadlock)
 // the caller forever. Teardown must be bounded by the kill.
 TEST(UciEngine, QuitKillsAnUnresponsiveEngine)
 {
-    uci::UciEngine engine(mockEngineSibling("mock_engine_mute.py"));
+    uci::UciEngine engine(mockEngineSibling("mock_engine_mute"));
     const auto start = std::chrono::steady_clock::now();
     auto info = engine.init(100ms);
     const auto elapsed = std::chrono::steady_clock::now() - start;
@@ -403,6 +447,33 @@ TEST(UciEngine, EngineDoesNotInheritOpenFileDescriptors)
 {
     if (!isEngineAvailable()) return;
 
+#if defined(_WIN32)
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+    HANDLE readEnd = nullptr;
+    HANDLE writeEnd = nullptr;
+    ASSERT_TRUE(::CreatePipe(&readEnd, &writeEnd, &sa, 0));
+    {
+        uci::UciEngine engine(mockEnginePath());
+        ASSERT_FALSE(engine.init(3s).name.empty());
+        ASSERT_TRUE(::CloseHandle(writeEnd));
+        writeEnd = nullptr;
+
+        // The pipe breaks only once the child holds no inherited write end;
+        // an inherited handle would keep PeekNamedPipe returning TRUE.
+        bool broken = false;
+        const auto deadline = std::chrono::steady_clock::now() + 500ms;
+        while (std::chrono::steady_clock::now() < deadline) {
+            DWORD avail = 0;
+            if (!::PeekNamedPipe(readEnd, nullptr, 0, nullptr, &avail, nullptr)) {
+                broken = (::GetLastError() == ERROR_BROKEN_PIPE);
+                break;
+            }
+            std::this_thread::sleep_for(10ms);
+        }
+        ::CloseHandle(readEnd);
+        EXPECT_TRUE(broken);
+    }
+#else
     int pipeFds[2];
     ASSERT_EQ(::pipe(pipeFds), 0);
     {
@@ -419,6 +490,7 @@ TEST(UciEngine, EngineDoesNotInheritOpenFileDescriptors)
         EXPECT_GT(::poll(&pfd, 1, 500), 0);
         ::close(pipeFds[0]);
     }
+#endif
 }
 
 // Round-11 audit: waitBestMove() treated "the engine died" as success even
@@ -427,7 +499,7 @@ TEST(UciEngine, EngineDoesNotInheritOpenFileDescriptors)
 // applies to every consumer, not just tryGetBestMove/pollBestMove.
 TEST(UciEngine, StaleAnswerIsNotReturnedWhenTheEngineDies)
 {
-    uci::UciEngine engine(mockEngineSibling("mock_engine_late_die.py"));
+    uci::UciEngine engine(mockEngineSibling("mock_engine_late_die"));
     ASSERT_FALSE(engine.init(3s).name.empty());
 
     Board b = Board::fromStartPos();

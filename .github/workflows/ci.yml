@@ -61,3 +61,48 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  windows-build-and-test:
+    name: MinGW-w64 build + test
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # MinGW-w64 provides the C++17 toolchain and SQLite3; SFML 3.1.0 is
+      # built from source by the root FetchContent fallback.
+      - name: Set up MSYS2 (MinGW-w64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-sqlite3
+
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-mingw-sfml3.1.0-gtest1.17.0
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$(cygpath -w /mingw64)"
+
+      # gtest_discover_tests launches chess-tests.exe at build time and the
+      # test binaries need the SFML DLLs from the FetchContent build tree.
+      - name: Build
+        run: |
+          export PATH="$PWD/build/_deps/sfml-build/bin:$PATH"
+          cmake --build build --parallel
+
+      - name: Test
+        run: |
+          export PATH="$PWD/build/_deps/sfml-build/bin:$PATH"
+          ctest --test-dir build --output-on-failure

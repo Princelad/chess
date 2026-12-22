@@ -1,5 +1,7 @@
 #include "log.h"
 
+#include <chess/time_compat.h>
+
 #include <atomic>
 #include <chrono>
 #include <ctime>
@@ -33,8 +35,8 @@ std::string timestamp()
 {
     auto now = std::chrono::system_clock::now();
     auto time = std::chrono::system_clock::to_time_t(now);
-    std::tm tm;
-    localtime_r(&time, &tm);
+    std::tm tm{};
+    chess::time_compat::localTime(time, tm);
     char buf[32];
     std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tm);
     return buf;

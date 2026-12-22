@@ -6,6 +6,7 @@
 #include "ui/theme.h"
 
 #include <chess/net/messages.h>
+#include <chess/time_compat.h>
 
 #include <cctype>
 #include <cmath>
@@ -38,7 +39,7 @@ std::string dateText(std::int64_t epochSec)
         return "unknown";
     const std::time_t t = static_cast<std::time_t>(epochSec);
     std::tm tm{};
-    if (localtime_r(&t, &tm) == nullptr)
+    if (!chess::time_compat::localTime(t, tm))
         return "unknown";
     char buf[16] = {};
     std::strftime(buf, sizeof(buf), "%Y-%m-%d", &tm);

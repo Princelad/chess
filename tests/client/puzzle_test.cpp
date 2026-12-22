@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -137,7 +138,10 @@ TEST(PuzzleStreak, PureMath)
 TEST(PuzzleLoad, ReadsFirstAvailableDir)
 {
     auto dir = std::filesystem::temp_directory_path() /
-               ("chess_puzzle_test_" + std::to_string(::getpid()));
+               ("chess_puzzle_test_" +
+                std::to_string(std::chrono::steady_clock::now()
+                                   .time_since_epoch()
+                                   .count()));
     std::filesystem::create_directories(dir);
 
     EXPECT_TRUE(loadPuzzlesFromDirs({dir.string() + "/"}).empty());

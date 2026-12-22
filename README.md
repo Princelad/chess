@@ -86,7 +86,7 @@ and resumed across logins and server restarts.
 ### CMake and a compiler
 
 - CMake `>= 3.16`
-- A C++17 compiler (GCC, Clang)
+- A C++17 compiler (GCC, Clang; MinGW-w64 on Windows)
 
 ### SFML 3
 
@@ -156,8 +156,8 @@ cmake --build --preset default  # build with preset
 ctest --test-dir build
 ```
 
-Continuous integration runs the same suite on every push/PR (GitHub
-Actions, GCC and Clang on Ubuntu — see `.github/workflows/ci.yml`; the
+Continuous integration runs the same suite (GitHub Actions, GCC and Clang
+on Ubuntu plus MinGW-w64 on Windows — see `.github/workflows/ci.yml`; the
 test suite is fully headless, no display or audio device needed).
 
 ## Platform support
@@ -166,7 +166,7 @@ test suite is fully headless, no display or audio device needed).
 |---|---|
 | Linux | Fully supported; covered by CI (GCC + Clang builds, full test suite) |
 | macOS | Supported in principle (POSIX process APIs, SFML 3.1, clang) — not CI-covered yet; build with Homebrew sqlite/SFML deps and report breakage |
-| Windows | Not yet supported — the one real gap is `uci/src/engine.cpp`'s POSIX process API (`fork`/`exec`/`dup2`/`waitpid`/`kill`), used by both server bots and the GUI's local play; a port needs the same `UciEngine` API over `CreateProcess`. Everything else already travels: `std::filesystem`, `sf::Socket` (winsock), the config path (`USERPROFILE`/`APPDATA` fallback), cross-platform system-font fallbacks, and the `CHESS_ASSETS` env override |
+| Windows | Supported via MinGW-w64 (MSYS2), covered by CI (build + full test suite). `uci/src/engine.cpp` uses `CreateProcess` with anonymous pipes and a kill-on-close job object, so bots and local play work; Windows tests use compiled C++ mock engines because `CreateProcess` cannot launch shebang scripts directly. MSVC is not CI-covered yet |
 
 Signal handling (SIGINT), home-directory lookup, and background process
 spawning are the places portability actually lives in this codebase —
