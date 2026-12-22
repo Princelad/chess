@@ -80,9 +80,16 @@ private:
     enum class SyncSignal { None, UciOk, ReadyOk };
 
     std::string m_enginePath;
+#if defined(_WIN32)
+    void* m_stdinHandle = nullptr;
+    void* m_stdoutHandle = nullptr;
+    void* m_process = nullptr;
+    void* m_job = nullptr;
+#else
     int m_stdinFd = -1;
     int m_stdoutFd = -1;
     int m_pid = -1;
+#endif
 
     std::thread m_reader;
     std::atomic<bool> m_running{false};

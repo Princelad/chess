@@ -10,6 +10,7 @@
 
 #include <chess/movegen.h>
 #include <chess/san.h>
+#include <chess/time_compat.h>
 
 #include <algorithm>
 #include <chrono>
@@ -968,7 +969,7 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
         std::time_t t = std::chrono::system_clock::to_time_t(
             std::chrono::system_clock::now());
         std::tm tm{};
-        localtime_r(&t, &tm);
+        chess::time_compat::localTime(t, tm);
         char buf[32];
         if (std::strftime(buf, sizeof(buf), "%b %d", &tm) > 0)
             title += std::string("  -  ") + buf;

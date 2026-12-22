@@ -2,6 +2,8 @@
 
 #include "config.h"
 
+#include <chess/time_compat.h>
+
 #include <SFML/Graphics/Color.hpp>
 
 #include <algorithm>
@@ -42,7 +44,7 @@ inline std::string chatTimestamp(std::int64_t epochSec)
 {
     const std::time_t t = static_cast<std::time_t>(epochSec);
     std::tm local{};
-    localtime_r(&t, &local);
+    chess::time_compat::localTime(t, local);
     char buf[8];
     std::strftime(buf, sizeof buf, "%H:%M", &local);
     return buf;

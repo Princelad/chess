@@ -40,15 +40,16 @@ find_package(SQLite3 QUIET)
 if(NOT SQLite3_FOUND)
     message(FATAL_ERROR
         "SQLite3 (system libsqlite3) not found — install the development "
-        "package (e.g. libsqlite3-dev on Debian/Ubuntu)")
+        "package (e.g. libsqlite3-dev on Debian/Ubuntu or "
+        "mingw-w64-x86_64-sqlite3 on MSYS2)")
 endif()
 set(CHESS_SQLITE_TARGET SQLite::SQLite3)
 
-# Portability note (13.3): uci/ spawns engines through the POSIX process API
-# (fork/exec/dup2/waitpid — see README "Platform support"), and server bots
-# as well as the GUI's local-play screen link it; all these targets build
-# unconditionally, so a Windows build is documented as not yet supported
-# rather than half-configurable.
+# Portability note (13.3 / 23.1): uci/ spawns engines through the POSIX
+# process API on Unix and CreateProcess + anonymous pipes + a kill-on-close
+# job object on Windows (see README "Platform support"); server bots and the
+# GUI's local-play screen link it, so all targets build on both. Windows is
+# CI-covered via MinGW-w64; macOS is documented but not CI-covered yet.
 add_subdirectory(core)
 add_subdirectory(uci)
 add_subdirectory(net)

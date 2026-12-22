@@ -111,7 +111,32 @@ if(BUILD_TESTING)
     target_compile_definitions(chess-tests PRIVATE
         CHESS_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
 
+    if(WIN32)
+        add_executable(mock_engine uci/mock_engine_main.cpp)
+        add_dependencies(chess-tests mock_engine)
+        set_target_properties(mock_engine PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_CURRENT_BINARY_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_BINARY_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${CMAKE_CURRENT_BINARY_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${CMAKE_CURRENT_BINARY_DIR}")
+        set(_mock_copy_commands)
+        foreach(_mock_stem
+                mock_engine_fen mock_engine_none mock_engine_once
+                mock_engine_stale mock_engine_slow mock_engine_mute
+                mock_engine_late_die)
+            list(APPEND _mock_copy_commands COMMAND ${CMAKE_COMMAND} -E copy
+                $<TARGET_FILE:mock_engine>
+                $<TARGET_FILE_DIR:mock_engine>/${_mock_stem}${CMAKE_EXECUTABLE_SUFFIX})
+        endforeach()
+        add_custom_command(TARGET mock_engine POST_BUILD ${_mock_copy_commands} VERBATIM)
+        set(CHESS_MOCK_ENGINE_PATH
+            "${CMAKE_CURRENT_BINARY_DIR}/mock_engine${CMAKE_EXECUTABLE_SUFFIX}")
+    else()
+        set(CHESS_MOCK_ENGINE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/uci/mock_engine.py")
+    endif()
+
     include(GoogleTest)
     gtest_discover_tests(chess-tests PROPERTIES
-        ENVIRONMENT "MOCK_ENGINE_PATH=${CMAKE_CURRENT_SOURCE_DIR}/uci/mock_engine.py")
+        ENVIRONMENT "MOCK_ENGINE_PATH=${CHESS_MOCK_ENGINE_PATH}")
 endif()

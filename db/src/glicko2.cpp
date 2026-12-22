@@ -12,6 +12,7 @@ constexpr double Epsilon = 0.000001;
 // Deviation capped at the default value even with long inactivity.
 constexpr double MaxDeviation = 350.0;
 constexpr double DefaultRating = 1500.0;
+constexpr double Pi = 3.14159265358979323846;
 
 double toMu(double rating) { return (rating - DefaultRating) / Scale; }
 double toPhi(double deviation) { return deviation / Scale; }
@@ -21,7 +22,7 @@ double toDeviation(double phi) { return phi * Scale; }
 // g(φ): decreases with the opponent's uncertainty.
 double g(double phi)
 {
-    return 1.0 / std::sqrt(1.0 + 3.0 * phi * phi / (M_PI * M_PI));
+    return 1.0 / std::sqrt(1.0 + 3.0 * phi * phi / (Pi * Pi));
 }
 
 // E(μ, μⱼ, φⱼ): expected score against opponent j.

@@ -10,6 +10,7 @@
 #include <SFML/Window/Clipboard.hpp>
 
 #include <chess/fen.h>
+#include <chess/time_compat.h>
 
 #include <algorithm>
 #include <iomanip>
@@ -29,11 +30,7 @@ std::string formatDate(std::int64_t playedAt)
 {
     const std::time_t t = static_cast<std::time_t>(playedAt);
     std::tm tm{};
-#if defined(_WIN32)
-    gmtime_s(&tm, &t);
-#else
-    gmtime_r(&t, &tm);
-#endif
+    chess::time_compat::gmTime(t, tm);
     std::ostringstream out;
     out << std::setfill('0') << std::setw(4) << tm.tm_year + 1900 << '.'
         << std::setw(2) << tm.tm_mon + 1 << '.' << std::setw(2) << tm.tm_mday;

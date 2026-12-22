@@ -10,6 +10,8 @@
 #include "client.h"
 #include "match.h"
 
+#include "../mock_engine_path.h"
+
 #include <chrono>
 #include <cstdlib>
 #include <memory>
@@ -19,17 +21,10 @@
 class BotMatchTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        const char* mockPath = std::getenv("MOCK_ENGINE_PATH");
-        enginePath_ = mockPath ? mockPath : "mock_engine.py";
-        // Audit mocks live beside the main mock (same directory).
-        {
-            auto slash = enginePath_.find_last_of('/');
-            std::string dir = slash == std::string::npos ? std::string(".")
-                                                         : enginePath_.substr(0, slash);
-            noneEnginePath_ = dir + "/mock_engine_none.py";
-            onceEnginePath_ = dir + "/mock_engine_once.py";
-            fenEnginePath_ = dir + "/mock_engine_fen.py";
-        }
+        enginePath_ = chess::test::mockEnginePath();
+        noneEnginePath_ = chess::test::mockEngineSibling("mock_engine_none");
+        onceEnginePath_ = chess::test::mockEngineSibling("mock_engine_once");
+        fenEnginePath_ = chess::test::mockEngineSibling("mock_engine_fen");
 
         ASSERT_EQ(listener_.listen(0), sf::Socket::Status::Done);
         port_ = listener_.getLocalPort();

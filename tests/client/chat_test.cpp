@@ -15,10 +15,15 @@ class ChatTest : public ::testing::Test {
 protected:
     void SetUp() override
     {
-        // Deterministic wall-clock zone for the timestamp tests (Linux
-        // target; nothing else in the suite reads local time).
+        // Deterministic wall-clock zone for the timestamp tests (nothing
+        // else in the suite reads local time).
+#if defined(_WIN32)
+        ::_putenv_s("TZ", "UTC0");
+        ::_tzset();
+#else
         ::setenv("TZ", "UTC", 1);
         ::tzset();
+#endif
     }
 };
 
