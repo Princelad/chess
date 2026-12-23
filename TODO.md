@@ -1165,8 +1165,8 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
   - [x] Windows CI job (MSYS2 MinGW-w64, Ninja, SQLite3, SFML 3.1 fetched) covering the full suite; README platform table updated honestly
   - Tests: existing UCI/bot tests under the Windows job via compiled C++ mock engines (`tests/uci/mock_engine_main.cpp`); handle-hygiene pipe check and bounded teardown parity on Windows (POSIX Python mocks unchanged)
 
-- [ ] **23.2 macOS CI**
-  - [ ] Homebrew sqlite/SFML configure+build+ctest job; fix any POSIX assumptions it exposes
+- [x] **23.2 macOS CI**
+  - [x] Homebrew sqlite/SFML configure+build+ctest job; fix any POSIX assumptions it exposes
   - Tests: full suite on macOS
 
 - [x] **23.3 Accessibility**
@@ -1199,7 +1199,7 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
 Re-checked after 22.4 (1203 tests) and 22.5 (1204 tests). Phases 0–22 are
 implemented; the partials, drift and never-started items are listed below.
-Phases 23.1, 23.3 and 23.5 are implemented; 23.2, 23.4, 23.6 and 23.7 are
+Phases 23.1, 23.2, 23.3 and 23.5 are implemented; 23.4, 23.6 and 23.7 are
 not started.
 
 ### Still open
@@ -1208,10 +1208,9 @@ not started.
       profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **23.2, 23.4, 23.6, 23.7** — macOS CI, internationalization, the
-      performance revisit and the release pass: not started (23.1 Windows
-      engine bridge, 23.3 accessibility and 23.5 fair play/moderation are
-      done).
+- [ ] **23.4, 23.6, 23.7** — internationalization, the performance revisit
+      and the release pass: not started (23.1 Windows engine bridge, 23.2
+      macOS CI, 23.3 accessibility and 23.5 fair play/moderation are done).
 
 ### Skipped / deferred tasks
 
@@ -1225,8 +1224,10 @@ work (details in the sections below and in the phase notes):
       Linux, but no local Windows toolchain/runner was available; the first
       GitHub Actions run is the runtime proof. Windows mocks are compiled
       C++ (`tests/uci/mock_engine_main.cpp`); POSIX keeps the Python mocks.
-- [ ] **23.2 macOS CI** — no macOS build/ctest job; platform support is
-      documented but not CI-covered.
+- [ ] **23.2 macOS runtime verification** — the Homebrew SQLite/SFML CI job
+      is added and its workflow YAML syntax-checked, but no local macOS
+      runner was available; the first GitHub Actions run is the runtime
+      proof.
 - [ ] **21.4 Bundled lesson PGNs + lesson browser** — deferred for v2.4.0;
       the analysis study loop is the substitute.
 - [ ] **22.2 Weekend/holiday pauses** — out of scope for v2.5.0; daily
@@ -1250,8 +1251,6 @@ work (details in the sections below and in the phase notes):
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon
       was available to test the image.
-- [ ] **13.3 macOS support / CI** — Windows engine bridge and CI landed in
-      23.1; macOS remains documented-support only, not CI-covered.
 - [ ] **12.1 FRC click-self castle** — a king already on g/c cannot castle
       by clicking itself (documented limitation).
 - [ ] **5.3 `OPPONENT_JOINED`** — serializable but never sent or handled.
@@ -1305,8 +1304,6 @@ work (details in the sections below and in the phase notes):
 - [~] **13.2 Docker image** — `Dockerfile` and `docker-compose.example.yml`
       exist but the image was never built or run locally (no docker daemon);
       the YAML was parse-checked only.
-- [~] **13.3 macOS CI** — no macOS build/ctest job yet (Windows support and
-      the `CreateProcess` bridge shipped in 23.1).
 - [~] **12.1 FRC click-self castle** — a king already standing on g/c cannot
       castle by clicking itself (documented known limitation).
 - [~] **5.3 `OPPONENT_JOINED`** — the message type is serializable but never

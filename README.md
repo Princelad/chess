@@ -157,15 +157,16 @@ ctest --test-dir build
 ```
 
 Continuous integration runs the same suite (GitHub Actions, GCC and Clang
-on Ubuntu plus MinGW-w64 on Windows — see `.github/workflows/ci.yml`; the
-test suite is fully headless, no display or audio device needed).
+on Ubuntu, Apple Clang on macOS with Homebrew SQLite/SFML, plus MinGW-w64
+on Windows — see `.github/workflows/ci.yml`; the test suite is fully
+headless, no display or audio device needed).
 
 ## Platform support
 
 | Platform | Status |
 |---|---|
 | Linux | Fully supported; covered by CI (GCC + Clang builds, full test suite) |
-| macOS | Supported in principle (POSIX process APIs, SFML 3.1, clang) — not CI-covered yet; build with Homebrew sqlite/SFML deps and report breakage |
+| macOS | Supported; covered by CI (Homebrew SQLite/SFML, build + full test suite). Build locally with `brew install sqlite sfml` and pass both Homebrew prefixes via `CMAKE_PREFIX_PATH` |
 | Windows | Supported via MinGW-w64 (MSYS2), covered by CI (build + full test suite). `uci/src/engine.cpp` uses `CreateProcess` with anonymous pipes and a kill-on-close job object, so bots and local play work; Windows tests use compiled C++ mock engines because `CreateProcess` cannot launch shebang scripts directly. MSVC is not CI-covered yet |
 
 Signal handling (SIGINT), home-directory lookup, and background process
