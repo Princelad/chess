@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "ui/strings.h"
 
 #include <chess/time_compat.h>
 
@@ -25,7 +26,7 @@ struct ChatEntry {
     std::int64_t epochSec = 0;
 };
 
-inline const char* YouName() { return "You"; }
+inline std::string YouName() { return ui::strings::tr("You"); }
 
 // 15.4: the chat renderer's width estimation, hoisted into the pure chat
 // module. Chat text renders at exactly one size (type::Small, 13 px), so
@@ -169,12 +170,13 @@ inline std::optional<std::string> chatRunCommand(Config& config,
         name.pop_back();
     if ((cmd == "/mute" || cmd == "/unmute") && !name.empty()) {
         if (!chatMuteNamePersistable(name))
-            return std::string("That name can't be muted safely");
+            return ui::strings::tr("That name can't be muted safely");
         const bool muted = chatToggleMute(config, name);
         config.save();
-        return name + (muted ? " muted" : " unmuted");
+        return ui::strings::format(
+            muted ? "{0} muted" : "{0} unmuted", {name});
     }
-    return std::string("Commands: /mute <name>, /unmute <name>");
+    return ui::strings::tr("Commands: /mute <name>, /unmute <name>");
 }
 
 } // namespace chess::client

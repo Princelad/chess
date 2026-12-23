@@ -7,6 +7,7 @@
 #include "puzzle_screen.h"
 #include "rush_screen.h"
 #include "settings_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "version.h"
 #include "widgets/player_card.h"
@@ -17,6 +18,9 @@
 #include <string>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -69,7 +73,7 @@ PlayHubScreen::PlayHubScreen(App& app)
     drawer_->setOnFailure([this] { drawerOpen_ = true; });
 
     for (int i = 0; i < QuickCount; ++i) {
-        quickBtns_[i].setLabel(QuickSpecs[i].label);
+        quickBtns_[i].setLabel(tr(QuickSpecs[i].label));
         quickBtns_[i].setStyle(QuickSpecs[i].style());
         const float col = static_cast<float>(i % 2);
         const float row = static_cast<float>(i / 2);
@@ -82,50 +86,49 @@ PlayHubScreen::PlayHubScreen(App& app)
         });
     }
 
-    variantBtn_.setLabel(app_.config().get("general.variant", "").empty()
-            ? "Variant: Standard"
-            : "Variant: Chess960");
+    const bool chess960 = !app_.config().get("general.variant", "").empty();
+    variantBtn_.setLabel(chess960 ? tr("Variant: Chess960")
+                                  : tr("Variant: Standard"));
     variantBtn_.setStyle(ui::buttonCycle());
     variantBtn_.setRect(
         sf::FloatRect({LeftX, VariantY}, {QuickCardW, 40.f}));
     variantBtn_.setOnClick([this] {
         drawer_->cycleVariant();
-        variantBtn_.setLabel(
-            app_.config().get("general.variant", "").empty()
-                ? "Variant: Standard"
-                : "Variant: Chess960");
+        const bool now960 = !app_.config().get("general.variant", "").empty();
+        variantBtn_.setLabel(now960 ? tr("Variant: Chess960")
+                                    : tr("Variant: Standard"));
     });
 
-    arenaBtn_.setLabel("Arena lobby");
+    arenaBtn_.setLabel(tr("Arena lobby"));
     arenaBtn_.setStyle(ui::buttonBronze());
     arenaBtn_.setRect(sf::FloatRect(
         {LeftX + QuickCardW + QuickGap, VariantY}, {QuickCardW, 40.f}));
     arenaBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Arena); });
 
-    friendBtn_.setLabel("Play a friend");
+    friendBtn_.setLabel(tr("Play a friend"));
     friendBtn_.setStyle(ui::buttonMint());
     friendBtn_.setRect(
         sf::FloatRect({LeftX, 410.f}, {QuickCardW, 40.f}));
     friendBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Challenge); });
 
-    friendsBtn_.setLabel("Friends");
+    friendsBtn_.setLabel(tr("Friends"));
     friendsBtn_.setStyle(ui::buttonSlate());
     friendsBtn_.setRect(sf::FloatRect(
         {LeftX + QuickCardW + QuickGap, 410.f}, {QuickCardW, 40.f}));
     friendsBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Friends); });
 
-    drawerBtn_.setLabel("Connect...");
+    drawerBtn_.setLabel(tr("Connect..."));
     drawerBtn_.setStyle(ui::buttonConnect());
     drawerBtn_.setRect(
         sf::FloatRect({LeftX, DrawerRowY}, {QuickCardW, 40.f}));
     drawerBtn_.setOnClick([this] { toggleDrawer(); });
 
-    sideBtn_.setLabel("Play as White");
+    sideBtn_.setLabel(tr("Play as White"));
     sideBtn_.setStyle(ui::buttonCycle());
     sideBtn_.setRect(sf::FloatRect({RightX, 145.f}, {180.f, 34.f}));
     sideBtn_.setOnClick([this] {
         playBlack_ = !playBlack_;
-        sideBtn_.setLabel(playBlack_ ? "Play as Black" : "Play as White");
+        sideBtn_.setLabel(playBlack_ ? tr("Play as Black") : tr("Play as White"));
     });
 
     layoutPersonaRows();
@@ -142,7 +145,7 @@ PlayHubScreen::PlayHubScreen(App& app)
         ui::buttonPlain(), ui::buttonBlue(), ui::buttonMint(),
         ui::buttonSlate(), ui::buttonSlate(), ui::buttonSlate()};
     for (int i = 0; i < ToolCount; ++i) {
-        toolBtns_[i].setLabel(toolLabels[i]);
+        toolBtns_[i].setLabel(tr(toolLabels[i]));
         toolBtns_[i].setStyle(toolStyles[i]);
         const float col = static_cast<float>(i % static_cast<int>(ToolCols));
         const float row = static_cast<float>(i / static_cast<int>(ToolCols));
@@ -316,17 +319,17 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     drawerBtn_.setEnabled(!drawerOpen_);
 
     // ── Left zone: always visible ───────────────────────────────────────
-    sf::Text title(font, "Chess", ui::type::Display);
+    sf::Text title(font, tr("Chess"), ui::type::Display);
     title.setFillColor(ui::pal::white);
     title.setPosition({LeftX, 30.f});
     window.draw(title);
 
-    sf::Text sub(font, "Play hub", ui::type::Heading);
+    sf::Text sub(font, tr("Play hub"), ui::type::Heading);
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({LeftX, 92.f});
     window.draw(sub);
 
-    sf::Text quickHeader(font, "Quick pair", ui::type::Body);
+    sf::Text quickHeader(font, tr("Quick pair"), ui::type::Body);
     quickHeader.setFillColor(ui::pal::textSecondary);
     quickHeader.setPosition({LeftX, 122.f});
     window.draw(quickHeader);
@@ -339,16 +342,18 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
 
     drawerBtn_.draw(window, font);
     std::string summary = app_.lastHost().empty()
-        ? "Not connected - no server yet"
-        : app_.lastHost() + ":" + app_.lastPort()
-            + (app_.lastName().empty() ? "" : "  -  " + app_.lastName());
+        ? tr("Not connected - no server yet")
+        : (app_.lastName().empty()
+            ? format("{0}:{1}", {app_.lastHost(), app_.lastPort()})
+            : format("{0}:{1}  -  {2}",
+                {app_.lastHost(), app_.lastPort(), app_.lastName()}));
     sf::Text summaryText(font, summary, ui::type::Body);
     summaryText.setFillColor(ui::pal::textGhost);
     summaryText.setPosition(
         {LeftX + QuickCardW + QuickGap, DrawerRowY + 11.f});
     window.draw(summaryText);
 
-    sf::Text version(font, std::string("chess v") + kAppVersion, 12);
+    sf::Text version(font, format("chess v{0}", {kAppVersion}), 12);
     version.setFillColor(ui::pal::textGhost);
     version.setPosition({LeftX, 614.f});
     window.draw(version);
@@ -361,7 +366,7 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     }
 
     // ── Right zone: persona rows + tool cards ───────────────────────────
-    sf::Text botHeader(font, "Play vs Computer", ui::type::Body);
+    sf::Text botHeader(font, tr("Play vs Computer"), ui::type::Body);
     botHeader.setFillColor(ui::pal::textSecondary);
     botHeader.setPosition({RightX, 122.f});
     window.draw(botHeader);

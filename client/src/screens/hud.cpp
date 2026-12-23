@@ -2,6 +2,7 @@
 
 #include "avatars.h"
 #include "ui/icons.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "app.h"
 
@@ -9,6 +10,9 @@
 #include <string>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 constexpr float StatusFontSize = 14;
@@ -43,7 +47,7 @@ Hud::Hud(App& app, const layout::BoardLayout& panelLayout)
     statusLabel_.setFontSize(StatusFontSize);
     statusLabel_.setColor(ui::pal::warn);
 
-    headerLabel_.setText("Moves");
+    headerLabel_.setText(tr("Moves"));
     headerLabel_.setFontSize(HeaderFontSize);
     headerLabel_.setColor(ui::pal::textFaded);
 
@@ -142,7 +146,7 @@ void Hud::refreshOpening()
 {
     opening_ = ecoLookup(navigator_.sans());
     openingLabel_.setText(opening_.has_value()
-        ? opening_->code + " - " + opening_->name
+        ? format("{0} - {1}", {opening_->code, opening_->name})
         : std::string());
 }
 
@@ -202,7 +206,7 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         localCard_.draw(window, font, app_, white);
     } else {
         PlayerCardState opponent;
-        opponent.nameLine = "vs " + opponentName_;
+        opponent.nameLine = format("vs {0}", {opponentName_});
         opponent.rating = opponentRating_;
         opponent.nameColor = ui::pal::textFaded;
         opponent.avatarSeed = nameAvatarSeed(opponentName_);
@@ -219,8 +223,8 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         opponentCard_.draw(window, font, app_, opponent);
 
         PlayerCardState local;
-        local.nameLine = "You - "
-            + std::string(myColor_ == Color::White ? "White" : "Black");
+        local.nameLine = format("You - {0}",
+            {myColor_ == Color::White ? tr("White") : tr("Black")});
         local.rating = localRating_;
         local.nameColor = myTurn_ && !gameOver_ ? ui::pal::okTurn
                                                 : ui::pal::textFaded;

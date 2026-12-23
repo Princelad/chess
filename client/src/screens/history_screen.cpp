@@ -1,5 +1,6 @@
 #include "history_screen.h"
 
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 
@@ -17,6 +18,9 @@
 #include <sstream>
 
 namespace chess::client {
+
+using ui::strings::tr;
+using ui::strings::format;
 
 namespace {
 
@@ -52,7 +56,7 @@ HistoryScreen::HistoryScreen(App& app, bool mineOnlyDefault,
                                  sf::Vector2f(PanelW - 40.f, 330.f)),
                    ui::pal::bgDetail, ui::pal::bgElevated, 1.f)
 {
-    title_.setText("Match archive");
+    title_.setText(tr("Match archive"));
     title_.setFontSize(ui::type::Result);
     title_.setColor(ui::pal::textPrimary);
 
@@ -68,7 +72,7 @@ HistoryScreen::HistoryScreen(App& app, bool mineOnlyDefault,
     detailSans_.setText("");
 
     mineToggleable_ = app_.profile().has_value() && !app_.profile()->isGuest;
-    mineCheck_.setLabel("Only my games");
+    mineCheck_.setLabel(tr("Only my games"));
     mineCheck_.setFontSize(15);
     mineCheck_.setChecked(mineOnly_);
     mineCheck_.setOnToggle([this](bool checked) {
@@ -78,7 +82,7 @@ HistoryScreen::HistoryScreen(App& app, bool mineOnlyDefault,
         }
     });
 
-    backBtn_.setLabel("OK");
+    backBtn_.setLabel(tr("OK"));
     // Audit 9.3: in the detail view "back" is the list, exactly like Esc —
     // the button used to exit the whole archive instead.
     backBtn_.setOnClick([this] {
@@ -88,10 +92,10 @@ HistoryScreen::HistoryScreen(App& app, bool mineOnlyDefault,
             leaveScreen();
     });
 
-    watchBtn_.setLabel("Watch");
+    watchBtn_.setLabel(tr("Watch"));
     watchBtn_.setOnClick([this] { watchGame(); });
 
-    copyBtn_.setLabel("Copy PGN");
+    copyBtn_.setLabel(tr("Copy PGN"));
     copyBtn_.setOnClick([this] { copyPgn(); });
 
     layoutWidgets();
@@ -138,7 +142,7 @@ void HistoryScreen::copyPgn()
     if (!record_.has_value())
         return;
     sf::Clipboard::setString(gameToPgn(*record_));
-    status_.setText("PGN copied to the clipboard.");
+    status_.setText(tr("PGN copied to the clipboard."));
 }
 
 HistoryScreen::Replay HistoryScreen::buildReplay(
@@ -166,10 +170,9 @@ HistoryScreen::Replay HistoryScreen::buildReplay(
         running.makeMove(*move);
     }
 
-    std::ostringstream out;
-    out << archiveResultText(record.result)
-        << " (" << archiveResultToken(record.result) << ")";
-    replay.resultText = out.str();
+    replay.resultText = format("{0} ({1})",
+        {tr(archiveResultText(record.result)),
+         archiveResultToken(record.result)});
     return replay;
 }
 
@@ -206,15 +209,17 @@ void HistoryScreen::layoutWidgets()
         for (std::size_t i = topRow_; i < topRow_ + visible
                 && i < entries_.size(); ++i) {
             const auto& entry = entries_[i];
-            std::ostringstream label;
-            label << entry.whiteName << "  vs  " << entry.blackName
-                  << "    " << archiveResultToken(entry.result);
-            if (!entry.rated)
-                label << "   casual";
+            const std::string label = entry.rated
+                ? format("{0}  vs  {1}    {2}",
+                      {entry.whiteName, entry.blackName,
+                       archiveResultToken(entry.result)})
+                : format("{0}  vs  {1}    {2}   casual",
+                      {entry.whiteName, entry.blackName,
+                       archiveResultToken(entry.result)});
             rowButtons_.emplace_back(
                 sf::FloatRect(sf::Vector2f(PanelX + 20.f, y),
                               sf::Vector2f(PanelW - 40.f, RowH)),
-                label.str());
+                label);
             Button& row = rowButtons_.back();
             const std::int64_t id = entry.id;
             row.setOnClick([this, id] { openDetail(id); });
@@ -321,8 +326,8 @@ void HistoryScreen::update(float)
             topRow_ = 0;
             phase_ = Phase::List;
             if (mineToggleable_ && entries_.empty() && mineOnly_) {
-                status_.setText("No games of yours yet. Uncheck below to see "
-                    "the server archive.");
+                status_.setText(tr("No games of yours yet. Uncheck below to see "
+                    "the server archive."));
                 mineCheck_.setChecked(false);
                 mineOnly_ = false;
                 request(); // fall back to showing something
@@ -343,19 +348,20 @@ void HistoryScreen::update(float)
             watchBtn_.setEnabled(chess::variantEnginePlayable(
                 chess::variantFromTag(record_->variant)
                     .value_or(chess::Variant::Standard)));
-            detailTitle_.setText("Game #" + std::to_string(record_->id)
-                + ": " + record_->whiteName + " vs " + record_->blackName);
-            std::ostringstream meta;
-            meta << archiveResultText(record_->result)
-                 << "  " << formatDate(record_->playedAt);
-            if (record_->rated)
-                meta << "  rated";
-            else
-                meta << "  casual";
-            meta << "  " << replay.sans.size() << " halfmoves";
-            detailMeta_.setText(meta.str());
+            detailTitle_.setText(format("Game #{0}: {1} vs {2}",
+                {std::to_string(record_->id), record_->whiteName,
+                 record_->blackName}));
+            detailMeta_.setText(record_->rated
+                ? format("{0}  {1}  rated  {2} halfmoves",
+                      {tr(archiveResultText(record_->result)),
+                       formatDate(record_->playedAt),
+                       std::to_string(replay.sans.size())})
+                : format("{0}  {1}  casual  {2} halfmoves",
+                      {tr(archiveResultText(record_->result)),
+                       formatDate(record_->playedAt),
+                       std::to_string(replay.sans.size())}));
             detailSans_.setText(record_->sanMoves.empty()
-                ? "(no moves recorded)"
+                ? tr("(no moves recorded)")
                 : wrapSanChain(record_->sanMoves, 76, 12));
             layoutWidgets();
         }
@@ -383,7 +389,7 @@ void HistoryScreen::update(float)
     // The server dropped us while browsing.
     if (app_.connection().state() != ConnectionState::Connected
         && app_.connection().state() != ConnectionState::Connecting) {
-        status_.setText("Not connected. Leave and connect again.");
+        status_.setText(tr("Not connected. Leave and connect again."));
         if (phase_ == Phase::Busy)
             phase_ = Phase::List;
         layoutWidgets();

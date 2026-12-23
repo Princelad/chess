@@ -3,6 +3,7 @@
 #include "asset_paths.h"
 #include "screens/menu_screen.h"
 #include "screens/play_hub_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "version.h"
 
@@ -30,6 +31,7 @@ App::App()
     // screen is constructed (widgets capture colors at construction).
     ui::applyHighContrast(highContrast());
     applyUiScale();
+    ui::strings::setLanguage(language());
     // 17.4: the play hub is the app's home; see createHomeScreen().
     screen_ = createHomeScreen();
 }
@@ -95,6 +97,9 @@ void App::loadAssets()
     if (!config_.has("general.last_host")) config_.set("general.last_host", "localhost");
     if (!config_.has("general.last_port")) config_.set("general.last_port", "5555");
     if (!config_.has("general.last_name")) config_.set("general.last_name", "");
+    if (!config_.has("general.language")) config_.set("general.language", "en");
+    config_.set("general.language",
+        ui::strings::normalizeLanguage(config_.get("general.language", "en")));
     if (!config_.has("animation.duration")) config_.set("animation.duration", "0.3");
     if (!config_.has("accessibility.high_contrast"))
         config_.setBool("accessibility.high_contrast", false);

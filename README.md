@@ -81,6 +81,15 @@ and resumed across logins and server restarts.
   layout scales to fit. Reset to defaults restores every accessibility option.
 - Keyboard focus ring/order across every screen is deferred to a later update.
 
+## Internationalization
+
+- The client ships a string table (`client/src/ui/strings.{h,cpp}`) with English
+  (default) and Spanish (`es`) locales; switch languages in
+  Settings > Gameplay > Language. The choice persists in `general.language`
+  (`en`/`es`; unknown values fall back to English).
+- User-facing client text goes through `ui::strings::tr`/`format`. Server-sent
+  messages and protocol strings remain in server English.
+
 ## Prerequisites
 
 ### CMake and a compiler

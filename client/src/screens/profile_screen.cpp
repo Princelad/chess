@@ -3,6 +3,7 @@
 #include "game_screen.h"
 #include "history_screen.h"
 #include "sparkline.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 
 #include <chess/net/messages.h>
@@ -15,6 +16,9 @@
 #include <vector>
 
 namespace chess::client {
+
+using ui::strings::tr;
+using ui::strings::format;
 
 namespace {
 
@@ -36,11 +40,11 @@ std::string capitalClass(const std::string& cls)
 std::string dateText(std::int64_t epochSec)
 {
     if (epochSec <= 0)
-        return "unknown";
+        return tr("unknown");
     const std::time_t t = static_cast<std::time_t>(epochSec);
     std::tm tm{};
     if (!chess::time_compat::localTime(t, tm))
-        return "unknown";
+        return tr("unknown");
     char buf[16] = {};
     std::strftime(buf, sizeof(buf), "%Y-%m-%d", &tm);
     return buf;
@@ -48,12 +52,12 @@ std::string dateText(std::int64_t epochSec)
 
 std::string classLine(const chess::net::ProfileClassRowMsg& row)
 {
-    std::ostringstream out;
-    out << capitalClass(row.ratingClass)
-        << "    " << std::lround(row.rating)
-        << " (+/-" << std::lround(row.deviation) << ")"
-        << "    " << row.wins << "W " << row.losses << "L " << row.draws << "D";
-    return out.str();
+    return format("{0}    {1} (+/-{2})    {3}W {4}L {5}D",
+        {capitalClass(row.ratingClass),
+         std::to_string(std::lround(row.rating)),
+         std::to_string(std::lround(row.deviation)),
+         std::to_string(row.wins), std::to_string(row.losses),
+         std::to_string(row.draws)});
 }
 
 // One recent game from the profile owner's perspective.
@@ -65,23 +69,21 @@ std::string gameLine(const chess::net::PlayerProfileMsg& profile,
     const int result = game.result;
     std::string outcome;
     if (result == static_cast<int>(chess::net::GameResult::Abort)) {
-        outcome = "aborted";
+        outcome = tr("aborted");
     } else if (result == static_cast<int>(chess::net::GameResult::Draw)) {
-        outcome = "draw";
+        outcome = tr("draw");
     } else if (isWhite || isBlack) {
         const bool whiteWon =
             result == static_cast<int>(chess::net::GameResult::WhiteWins);
-        outcome = (whiteWon == isWhite) ? "win" : "loss";
+        outcome = (whiteWon == isWhite) ? tr("win") : tr("loss");
     } else {
-        outcome = "game";
+        outcome = tr("game");
     }
 
     const std::string opponent = isWhite ? game.blackName : game.whiteName;
-    std::ostringstream out;
-    out << "vs " << (opponent.empty() ? std::string("unknown") : opponent)
-        << "    " << outcome
-        << "    " << dateText(game.playedAt);
-    return out.str();
+    return format("vs {0}    {1}    {2}",
+        {opponent.empty() ? tr("unknown") : opponent, outcome,
+         dateText(game.playedAt)});
 }
 
 bool nameEquals(const std::string& a, const std::string& b)
@@ -98,9 +100,9 @@ bool nameEquals(const std::string& a, const std::string& b)
 std::string friendLine(int status)
 {
     switch (status) {
-        case 1: return "  - friends";
-        case 2: return "  - wants to be friends";
-        case 3: return "  - friend request sent";
+        case 1: return tr("  - friends");
+        case 2: return tr("  - wants to be friends");
+        case 3: return tr("  - friend request sent");
         default: return {};
     }
 }
@@ -127,7 +129,7 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
     status_.setColor(ui::pal::textSoft);
     status_.setPosition({LeftX, PanelY + 84.f});
 
-    classesHeader_.setText("Rating classes");
+    classesHeader_.setText(tr("Rating classes"));
     classesHeader_.setFontSize(ui::type::Caption);
     classesHeader_.setColor(ui::pal::textMuted);
     classesHeader_.setPosition({LeftX, PanelY + 118.f});
@@ -136,7 +138,7 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
     classesLabel_.setColor(ui::pal::textPrimary);
     classesLabel_.setPosition({LeftX, PanelY + 142.f});
 
-    gamesHeader_.setText("Recent games");
+    gamesHeader_.setText(tr("Recent games"));
     gamesHeader_.setFontSize(ui::type::Caption);
     gamesHeader_.setColor(ui::pal::textMuted);
     gamesHeader_.setPosition({LeftX, PanelY + 306.f});
@@ -145,14 +147,14 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
     gamesLabel_.setColor(ui::pal::textSoft);
     gamesLabel_.setPosition({LeftX, PanelY + 330.f});
 
-    okBtn_.setLabel("OK");
+    okBtn_.setLabel(tr("OK"));
     okBtn_.setStyle(ui::buttonPlain());
     okBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 90.f, PanelY + PanelH - 42.f),
         sf::Vector2f(70.f, 30.f)));
     okBtn_.setOnClick([this] { leave(); });
 
-    inviteBtn_.setLabel("Invite");
+    inviteBtn_.setLabel(tr("Invite"));
     inviteBtn_.setStyle(ui::buttonMint());
     inviteBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 190.f, PanelY + PanelH - 42.f),
@@ -166,7 +168,7 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
 void ProfileScreen::request()
 {
     phase_ = Phase::Busy;
-    status_.setText("Loading profile...");
+    status_.setText(tr("Loading profile..."));
     classesLabel_.setText("");
     classes_.clear();
     gamesLabel_.setText("");
@@ -177,12 +179,12 @@ void ProfileScreen::request()
     inviteBtn_.setEnabled(false);
     if (app_.connection().state() != ConnectionState::Connected) {
         phase_ = Phase::Failed;
-        status_.setText("Connection lost");
+        status_.setText(tr("Connection lost"));
         return;
     }
     if (!app_.connection().send(chess::net::PlayerProfileRequestMsg{playerName_})) {
         phase_ = Phase::Failed;
-        status_.setText("Connection lost - profile not loaded");
+        status_.setText(tr("Connection lost - profile not loaded"));
     }
 }
 
@@ -191,21 +193,21 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
     phase_ = Phase::Loaded;
     title_.setText(profile.name);
     if (profile.isGuest) {
-        subtitle_.setText("Guest player  -  no account record");
+        subtitle_.setText(tr("Guest player  -  no account record"));
     } else {
-        subtitle_.setText(std::string(profile.online ? "Online" : "Offline")
-            + "  -  joined " + dateText(profile.joinedAt)
-            + friendLine(profile.friendStatus));
+        subtitle_.setText(format("{0}  -  joined {1}{2}",
+            {profile.online ? tr("Online") : tr("Offline"),
+             dateText(profile.joinedAt),
+             friendLine(profile.friendStatus)}));
     }
     if (profile.isGuest) {
-        status_.setText("Guest games are not rated.");
+        status_.setText(tr("Guest games are not rated."));
     } else {
-        std::ostringstream rating;
-        rating << "Rating " << std::lround(profile.rating)
-               << " (+/-" << std::lround(profile.deviation) << ")"
-               << "    " << profile.wins << "W " << profile.losses << "L "
-               << profile.draws << "D";
-        status_.setText(rating.str());
+        status_.setText(format("Rating {0} (+/-{1})    {2}W {3}L {4}D",
+            {std::to_string(std::lround(profile.rating)),
+             std::to_string(std::lround(profile.deviation)),
+             std::to_string(profile.wins), std::to_string(profile.losses),
+             std::to_string(profile.draws)}));
     }
 
     std::ostringstream classes;
@@ -215,7 +217,7 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
         classes << classLine(profile.classes[i]);
     }
     classesLabel_.setText(profile.classes.empty()
-        ? "No rating classes (guest)." : classes.str());
+        ? tr("No rating classes (guest).") : classes.str());
     classes_ = profile.classes;
 
     std::ostringstream games;
@@ -224,7 +226,7 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
             games << '\n';
         games << gameLine(profile, profile.recentGames[i]);
     }
-    gamesLabel_.setText(games.str().empty() ? "No games yet." : games.str());
+    gamesLabel_.setText(games.str().empty() ? tr("No games yet.") : games.str());
     recentGames_ = profile.recentGames;
     gameHits_.clear();
 
@@ -288,7 +290,7 @@ void ProfileScreen::update(float)
     if (phase_ == Phase::Busy
         && app_.connection().state() != ConnectionState::Connected) {
         phase_ = Phase::Failed;
-        status_.setText("Connection lost");
+        status_.setText(tr("Connection lost"));
     }
 }
 
@@ -332,7 +334,7 @@ void ProfileScreen::invite()
     if (!inviteable_ || inviteSent_)
         return;
     if (app_.connection().state() != ConnectionState::Connected) {
-        status_.setText("Connection lost - invite not sent");
+        status_.setText(tr("Connection lost - invite not sent"));
         return;
     }
     // The terms follow the persisted pickers (the same keys the connect
@@ -344,12 +346,12 @@ void ProfileScreen::invite()
     msg.color = 2;
     msg.name = app_.lastName();
     if (!app_.connection().send(msg)) {
-        status_.setText("Connection lost - invite not sent");
+        status_.setText(tr("Connection lost - invite not sent"));
         return;
     }
     inviteSent_ = true;
     inviteBtn_.setEnabled(false);
-    status_.setText("Invite sent to " + playerName_);
+    status_.setText(format("Invite sent to {0}", {playerName_}));
 }
 
 void ProfileScreen::leave()

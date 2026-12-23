@@ -20,6 +20,7 @@ src/connection.cpp
     src/widgets/move_navigator.cpp
     src/widgets/checkbox.cpp
     src/widgets/player_card.cpp
+    src/ui/strings.cpp
     src/screens/connect_screen.cpp
     src/screens/daily_screen.cpp
     src/screens/challenge_screen.cpp

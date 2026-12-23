@@ -4,6 +4,7 @@
 #include "challenge_screen.h"
 #include "game_screen.h"
 #include "profile_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -11,6 +12,9 @@
 #include <optional>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -26,13 +30,13 @@ constexpr float ActionsY = PanelY + 500.f;
 
 std::string rowLabel(const chess::net::FriendEntryMsg& friend_)
 {
-    std::string out = friend_.online ? "[online]  " : "[offline]  ";
-    out += friend_.name;
+    std::string out = friend_.online ? tr("[online]") : tr("[offline]");
+    out += "  " + friend_.name;
     out += "    " + std::to_string(std::lround(friend_.rating));
     if (friend_.status == 1)
-        out += "    wants to be friends";
+        out += "    " + tr("wants to be friends");
     else if (friend_.status == 2)
-        out += "    request sent";
+        out += "    " + tr("request sent");
     return out;
 }
 
@@ -45,7 +49,7 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
                         sf::Vector2f(PanelW, PanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
 {
-    title_.setText("Friends");
+    title_.setText(tr("Friends"));
     title_.setFontSize(ui::type::Result);
     title_.setColor(ui::pal::textPrimary);
 
@@ -58,53 +62,53 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
 
     addField_.setRect(sf::FloatRect(
         sf::Vector2f(LeftX, PanelY + 52.f), sf::Vector2f(320.f, 34.f)));
-    addField_.setPlaceholder("Account name");
+    addField_.setPlaceholder(tr("Account name"));
     addField_.setOnCommit([this] { addFriend(); });
 
-    addBtn_.setLabel("Add");
+    addBtn_.setLabel(tr("Add"));
     addBtn_.setStyle(ui::buttonMint());
     addBtn_.setRect(sf::FloatRect(
         sf::Vector2f(LeftX + 330.f, PanelY + 52.f),
         sf::Vector2f(90.f, 34.f)));
     addBtn_.setOnClick([this] { addFriend(); });
 
-    acceptBtn_.setLabel("Accept");
+    acceptBtn_.setLabel(tr("Accept"));
     acceptBtn_.setStyle(ui::buttonSuccess());
     acceptBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             sendVerb(chess::net::FriendAcceptMsg{f->name});
     });
 
-    declineBtn_.setLabel("Decline");
+    declineBtn_.setLabel(tr("Decline"));
     declineBtn_.setStyle(ui::buttonPlain());
     declineBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             sendVerb(chess::net::FriendDeclineMsg{f->name});
     });
 
-    removeBtn_.setLabel("Remove");
+    removeBtn_.setLabel(tr("Remove"));
     removeBtn_.setStyle(ui::buttonDangerMuted());
     removeBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             sendVerb(chess::net::FriendRemoveMsg{f->name});
     });
 
-    watchBtn_.setLabel("Watch");
+    watchBtn_.setLabel(tr("Watch"));
     watchBtn_.setStyle(ui::buttonBlue());
     watchBtn_.setOnClick([this] { watchSelected(); });
 
-    challengeBtn_.setLabel("Challenge");
+    challengeBtn_.setLabel(tr("Challenge"));
     challengeBtn_.setStyle(ui::buttonAmber());
     challengeBtn_.setOnClick([this] { challengeSelected(); });
 
-    profileBtn_.setLabel("Profile");
+    profileBtn_.setLabel(tr("Profile"));
     profileBtn_.setStyle(ui::buttonSlate());
     profileBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             app_.pushScreen(std::make_unique<ProfileScreen>(app_, f->name));
     });
 
-    backBtn_.setLabel("Back");
+    backBtn_.setLabel(tr("Back"));
     backBtn_.setStyle(ui::buttonPlain());
     backBtn_.setOnClick([this] { leaveScreen(); });
 
@@ -129,14 +133,14 @@ void FriendsScreen::request()
     if (app_.connection().state() != ConnectionState::Connected)
         return;
     if (!app_.connection().send(chess::net::FriendListRequestMsg{}))
-        status_.setText("Connection lost - friends not refreshed");
+        status_.setText(tr("Connection lost - friends not refreshed"));
 }
 
 void FriendsScreen::rebuildRows()
 {
     rowButtons_.clear();
     if (friends_.empty()) {
-        status_.setText("No friends yet. Add an account by name above.");
+        status_.setText(tr("No friends yet. Add an account by name above."));
         moreLabel_.setText("");
         refreshActions();
         return;
@@ -172,8 +176,8 @@ void FriendsScreen::rebuildRows()
     }
 
     moreLabel_.setText(friends_.size() > MaxVisibleRows
-        ? "+" + std::to_string(friends_.size() - MaxVisibleRows)
-            + " more (scroll with the arrow keys)"
+        ? format("+{0} more (scroll with the arrow keys)",
+            {std::to_string(friends_.size() - MaxVisibleRows)})
         : std::string());
     moreLabel_.setPosition(
         {LeftX, RowsY + RowStep * static_cast<float>(visible) + 3.f});
@@ -201,7 +205,7 @@ const chess::net::FriendEntryMsg* FriendsScreen::selectedFriend() const
 void FriendsScreen::sendVerb(const chess::net::ClientMessage& msg)
 {
     if (!app_.connection().send(msg)) {
-        status_.setText("Connection lost - action not sent");
+        status_.setText(tr("Connection lost - action not sent"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
@@ -212,7 +216,7 @@ void FriendsScreen::addFriend()
 {
     const std::string name = addField_.text();
     if (name.empty()) {
-        status_.setText("Type an account name first");
+        status_.setText(tr("Type an account name first"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
@@ -226,12 +230,12 @@ void FriendsScreen::watchSelected()
     if (f == nullptr || watching_)
         return;
     if (!app_.connection().send(chess::net::SpectateMsg{f->name})) {
-        status_.setText("Connection lost - not watching");
+        status_.setText(tr("Connection lost - not watching"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
     watching_ = true;
-    status_.setText("Joining " + f->name + "'s game...");
+    status_.setText(format("Joining {0}'s game...", {f->name}));
     status_.setColor(ui::pal::textSoft);
 }
 
@@ -368,7 +372,8 @@ void FriendsScreen::update(float dtSec)
     if (app_.connection().state() != ConnectionState::Connected
         && app_.connection().state() != ConnectionState::Connecting) {
         status_.setText(app_.connection().error().empty()
-            ? "Connection lost" : "Connection lost - " + app_.connection().error());
+            ? tr("Connection lost")
+            : format("Connection lost - {0}", {app_.connection().error()}));
         status_.setColor(ui::pal::warnBanner);
     }
 }

@@ -5,6 +5,7 @@
 #include "motion.h"
 #include "move_quality.h"
 #include "ui/rounded_rect.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui/rounded_rect.h"
 #include "game_over_screen.h"
@@ -22,6 +23,9 @@
 
 namespace chess::client {
 
+using ui::strings::tr;
+using ui::strings::format;
+
 namespace {
 constexpr float InputH = 28.f;
 // Reconnect loop timings (11.2): one retry per second, at most ~30 s of
@@ -37,35 +41,35 @@ constexpr std::size_t MaxChatInput = 200;
 std::string spectatorResultText(chess::net::GameResult result,
                                 chess::net::GameOverReason reason)
 {
-    const char* resultStr = "Unknown";
+    std::string resultStr = tr("Unknown");
     switch (result) {
-        case chess::net::GameResult::WhiteWins: resultStr = "White wins"; break;
-        case chess::net::GameResult::BlackWins: resultStr = "Black wins"; break;
-        case chess::net::GameResult::Draw: resultStr = "Draw"; break;
-        case chess::net::GameResult::Resignation: resultStr = "Resignation"; break;
-        case chess::net::GameResult::Abort: return "Game aborted";
+        case chess::net::GameResult::WhiteWins: resultStr = tr("White wins"); break;
+        case chess::net::GameResult::BlackWins: resultStr = tr("Black wins"); break;
+        case chess::net::GameResult::Draw: resultStr = tr("Draw"); break;
+        case chess::net::GameResult::Resignation: resultStr = tr("Resignation"); break;
+        case chess::net::GameResult::Abort: return tr("Game aborted");
         default: break;
     }
-    const char* reasonStr = "Unknown";
+    std::string reasonStr = tr("Unknown");
     switch (reason) {
-        case chess::net::GameOverReason::Checkmate: reasonStr = "Checkmate"; break;
-        case chess::net::GameOverReason::Stalemate: reasonStr = "Stalemate"; break;
-        case chess::net::GameOverReason::FiftyMove: reasonStr = "Fifty-move rule"; break;
-        case chess::net::GameOverReason::Repetition: reasonStr = "Threefold repetition"; break;
-        case chess::net::GameOverReason::InsufficientMaterial: reasonStr = "Insufficient material"; break;
-        case chess::net::GameOverReason::Resignation: reasonStr = "Resignation"; break;
-        case chess::net::GameOverReason::Disconnection: reasonStr = "Disconnection"; break;
-        case chess::net::GameOverReason::Abort: reasonStr = "Aborted"; break;
-        case chess::net::GameOverReason::AgreedDraw: reasonStr = "Draw by agreement"; break;
-        case chess::net::GameOverReason::Timeout: reasonStr = "Won on time"; break;
-        case chess::net::GameOverReason::KingToCenter: reasonStr = "King reached the centre"; break;
-        case chess::net::GameOverReason::ThreeChecks: reasonStr = "Three checks"; break;
-        case chess::net::GameOverReason::AntichessWin: reasonStr = "No material left"; break;
-        case chess::net::GameOverReason::VariantDraw: reasonStr = "Variant draw"; break;
+        case chess::net::GameOverReason::Checkmate: reasonStr = tr("Checkmate"); break;
+        case chess::net::GameOverReason::Stalemate: reasonStr = tr("Stalemate"); break;
+        case chess::net::GameOverReason::FiftyMove: reasonStr = tr("Fifty-move rule"); break;
+        case chess::net::GameOverReason::Repetition: reasonStr = tr("Threefold repetition"); break;
+        case chess::net::GameOverReason::InsufficientMaterial: reasonStr = tr("Insufficient material"); break;
+        case chess::net::GameOverReason::Resignation: reasonStr = tr("Resignation"); break;
+        case chess::net::GameOverReason::Disconnection: reasonStr = tr("Disconnection"); break;
+        case chess::net::GameOverReason::Abort: reasonStr = tr("Aborted"); break;
+        case chess::net::GameOverReason::AgreedDraw: reasonStr = tr("Draw by agreement"); break;
+        case chess::net::GameOverReason::Timeout: reasonStr = tr("Won on time"); break;
+        case chess::net::GameOverReason::KingToCenter: reasonStr = tr("King reached the centre"); break;
+        case chess::net::GameOverReason::ThreeChecks: reasonStr = tr("Three checks"); break;
+        case chess::net::GameOverReason::AntichessWin: reasonStr = tr("No material left"); break;
+        case chess::net::GameOverReason::VariantDraw: reasonStr = tr("Variant draw"); break;
         default: break;
     }
     if (result == chess::net::GameResult::Draw) return reasonStr;
-    return std::string(reasonStr) + " - " + resultStr;
+    return format("{0} - {1}", {reasonStr, resultStr});
 }
 }
 
@@ -126,7 +130,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     chatInput_.setMaxLength(MaxChatInput);
     // Chat accepts full Unicode (audit); names/hosts stay ASCII server-side.
     chatInput_.setInputMode(InputMode::Utf8);
-    chatInput_.setPlaceholder("Type a message...");
+    chatInput_.setPlaceholder(tr("Type a message..."));
     chatInput_.setOnCommit([this] {
         sendChat();
         chatInput_.setFocused(false);
@@ -136,13 +140,14 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
         app_.setAutoQueen(checked);
     });
 
-    chatLabel_.setText("Chat:");
+    chatLabel_.setText(tr("Chat:"));
     chatLabel_.setFontSize(14);
     chatLabel_.setColor(ui::pal::textMuted);
 
     // 15.4 quick-message chips: canned greetings above the input. Zero
     // protocol surface — each is an ordinary ChatMsg ride (sendQuickChat).
-    const char* chips[] = { "Good luck", "Good game", "Thanx for the game" };
+    const std::string chips[] = {
+        tr("Good luck"), tr("Good game"), tr("Thanx for the game") };
     for (int i = 0; i < 3; ++i) {
         chatChips_[i].setLabel(chips[i]);
         chatChips_[i].setStyle(ui::buttonChip());
@@ -153,90 +158,90 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     promptLabel_.setFontSize(14);
     promptLabel_.setColor(ui::pal::warn);
 
-    resignBtn_.setLabel("Resign");
+    resignBtn_.setLabel(tr("Resign"));
     resignBtn_.setIcon(ui::icons::IconKind::Flag);
     resignBtn_.setStyle(ui::buttonDanger());
     resignBtn_.setOnClick([this] {
         if (gameOver_) return;
         if (!app_.connection().send(chess::net::ResignMsg{}))
-            hud_.setStatus("Connection lost - resign not sent", 3.f);
+            hud_.setStatus(tr("Connection lost - resign not sent"), 3.f);
     });
 
-    offerDrawBtn_.setLabel("Draw");
+    offerDrawBtn_.setLabel(tr("Draw"));
     offerDrawBtn_.setIcon(ui::icons::IconKind::HandDraw);
     offerDrawBtn_.setStyle(ui::buttonPlum());
     offerDrawBtn_.setOnClick([this] {
         if (gameOver_) return;
         if (!app_.connection().send(chess::net::DrawOfferMsg{})) {
-            hud_.setStatus("Connection lost - offer not sent", 3.f);
+            hud_.setStatus(tr("Connection lost - offer not sent"), 3.f);
             return;
         }
-        addSystemChat("Draw offer sent");
+        addSystemChat(tr("Draw offer sent"));
     });
 
-    declineBtn_.setLabel("Decline");
+    declineBtn_.setLabel(tr("Decline"));
     declineBtn_.setStyle(ui::buttonDanger());
     declineBtn_.setOnClick([this] {
         if (offer::showsDraw(offerPrompt_)) {
             if (!app_.connection().send(chess::net::DrawDeclineMsg{})) {
-                hud_.setStatus("Connection lost - not sent", 3.f);
+                hud_.setStatus(tr("Connection lost - not sent"), 3.f);
                 return;
             }
             settleOfferPrompt(offer::Event::DrawDeclined);
-            addSystemChat("Draw declined");
+            addSystemChat(tr("Draw declined"));
         } else if (offer::showsTakeback(offerPrompt_)) {
             if (!app_.connection().send(chess::net::TakebackDeclineMsg{})) {
-                hud_.setStatus("Connection lost - not sent", 3.f);
+                hud_.setStatus(tr("Connection lost - not sent"), 3.f);
                 return;
             }
             settleOfferPrompt(offer::Event::TakebackDeclined);
-            addSystemChat("Takeback declined");
+            addSystemChat(tr("Takeback declined"));
         }
     });
 
-    acceptBtn_.setLabel("Accept");
+    acceptBtn_.setLabel(tr("Accept"));
     acceptBtn_.setStyle(ui::buttonSuccessBright());
     acceptBtn_.setOnClick([this] {
         if (offer::showsDraw(offerPrompt_)) {
             if (!app_.connection().send(chess::net::DrawAcceptMsg{})) {
-                hud_.setStatus("Connection lost - not sent", 3.f);
+                hud_.setStatus(tr("Connection lost - not sent"), 3.f);
                 return;
             }
             settleOfferPrompt(offer::Event::DrawDeclined);
         } else if (offer::showsTakeback(offerPrompt_)) {
             if (!app_.connection().send(chess::net::TakebackAcceptMsg{})) {
-                hud_.setStatus("Connection lost - not sent", 3.f);
+                hud_.setStatus(tr("Connection lost - not sent"), 3.f);
                 return;
             }
             settleOfferPrompt(offer::Event::TakebackDeclined);
         }
     });
 
-    takebackBtn_.setLabel("Takeback");
+    takebackBtn_.setLabel(tr("Takeback"));
     takebackBtn_.setStyle(ui::buttonPlum());    takebackBtn_.setOnClick([this] {
         if (gameOver_) return;
         if (!app_.connection().send(chess::net::TakebackRequestMsg{})) {
-            hud_.setStatus("Connection lost - request not sent", 3.f);
+            hud_.setStatus(tr("Connection lost - request not sent"), 3.f);
             return;
         }
-        addSystemChat("Takeback requested");
+        addSystemChat(tr("Takeback requested"));
     });
 
     // Spectator mode (12.4): the action buttons give way to one Leave
     // button; the chat input is disabled (watchers may not talk). 18.4 TV
     // adds a Next-game hop once the watched game ends.
-    leaveBtn_.setLabel("Leave");
+    leaveBtn_.setLabel(tr("Leave"));
     leaveBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     leaveBtn_.setStyle(ui::buttonLeave());
     leaveBtn_.setOnClick([this] { leaveWatch(); });
 
-    nextGameBtn_.setLabel("Next game");
+    nextGameBtn_.setLabel(tr("Next game"));
     nextGameBtn_.setStyle(ui::buttonSuccess());
     nextGameBtn_.setOnClick([this] { watchNextGame(); });
 
     if (spectator_) {
         chatInput_.setEnabled(false);
-        chatInput_.setPlaceholder("Spectators can't chat");
+        chatInput_.setPlaceholder(tr("Spectators can't chat"));
     }
 
     layoutPanel();
@@ -333,7 +338,7 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     hud_.setGameOver(false);
     hud_.syncClocks(msg.whiteRemainingMs, msg.blackRemainingMs,
                     board.sideToMove());
-    hud_.setStatus("Watching " + whiteName_ + " vs " + opponentName_, 4.f);
+    hud_.setStatus(format("Watching {0} vs {1}", {whiteName_, opponentName_}), 4.f);
 }
 
 void GameScreen::leaveWatch()
@@ -353,11 +358,11 @@ void GameScreen::watchNextGame()
     // incoming snapshot rebuilds this screen in place; "No games in
     // progress" just lands in the status line over the final board.
     if (app_.connection().state() != ConnectionState::Connected) {
-        hud_.setStatus("Connection lost", 2.f);
+        hud_.setStatus(tr("Connection lost"), 2.f);
         return;
     }
     app_.connection().spectate("");
-    hud_.setStatus("Looking for a game...", 3.f);
+    hud_.setStatus(tr("Looking for a game..."), 3.f);
 }
 
 void GameScreen::layoutPanel()
@@ -506,7 +511,7 @@ void GameScreen::trySendMove(int targetFile, int targetRank)
     // Crazyhouse drop: the selected pocket piece lands on an empty square.
     if (selectedPocket_) {
         if (!myTurn_) {
-            hud_.setStatus("Pockets wait for your turn", 2.f);
+            hud_.setStatus(tr("Pockets wait for your turn"), 2.f);
             return;
         }
         const Board& live = hud_.navigator().finalBoard();
@@ -517,7 +522,7 @@ void GameScreen::trySendMove(int targetFile, int targetRank)
                 return;
             }
         }
-        hud_.setStatus("Illegal drop", 2.f);
+        hud_.setStatus(tr("Illegal drop"), 2.f);
         deselect();
         return;
     }
@@ -544,7 +549,7 @@ void GameScreen::trySendMove(int targetFile, int targetRank)
     }
 
     if (!found) {
-        hud_.setStatus("Illegal move", 2.0f);
+        hud_.setStatus(tr("Illegal move"), 2.0f);
         deselect();
         return;
     }
@@ -619,10 +624,10 @@ void GameScreen::flushPremove()
 
     auto resolved = resolvePremove(hud_.navigator().finalBoard(), queued);
     if (resolved.has_value()) {
-        hud_.setStatus("Premove played", 1.5f);
+        hud_.setStatus(tr("Premove played"), 1.5f);
         commitMove(*resolved);
     } else {
-        hud_.setStatus("Premove illegal", 2.f);
+        hud_.setStatus(tr("Premove illegal"), 2.f);
         deselect();
     }
 }
@@ -655,7 +660,7 @@ void GameScreen::commitMove(const chess::Move& m)
     // server never got it) while the UI claimed "opponent thinking".
     // Surface it; the reconnect flow restores the truth.
     if (!app_.connection().send(chess::net::MoveMsg{san})) {
-        hud_.setStatus("Connection lost - move not sent", 3.f);
+        hud_.setStatus(tr("Connection lost - move not sent"), 3.f);
         return;
     }
     myTurn_ = false;
@@ -762,7 +767,7 @@ void GameScreen::sendChat()
     }
 
     if (!app_.connection().send(chess::net::ChatMsg{text})) {
-        hud_.setStatus("Connection lost - chat not sent", 3.f);
+        hud_.setStatus(tr("Connection lost - chat not sent"), 3.f);
         return;
     }
     addChatLine(YouName(), text);
@@ -775,7 +780,7 @@ void GameScreen::sendQuickChat(const std::string& phrase)
 {
     if (spectator_ || phrase.empty()) return;
     if (!app_.connection().send(chess::net::ChatMsg{phrase})) {
-        hud_.setStatus("Connection lost - chat not sent", 3.f);
+        hud_.setStatus(tr("Connection lost - chat not sent"), 3.f);
         return;
     }
     addChatLine(YouName(), phrase);
@@ -1011,7 +1016,7 @@ void GameScreen::handleEvent(const sf::Event& event)
                     return;
                 }
                 if (!myTurn_) {
-                    hud_.setStatus("Pockets wait for your turn", 2.f);
+                    hud_.setStatus(tr("Pockets wait for your turn"), 2.f);
                     return;
                 }
                 if (selectedPocket_ && *selectedPocket_ == *type)
@@ -1153,7 +1158,8 @@ void GameScreen::update(float dtSec)
                         hud_.setWatcherCount(spectatorCount_);
                         if (spectatorCount_ > 0)
                             hud_.setStatus(
-                                std::to_string(spectatorCount_) + " watching",
+                                format("{0} watching",
+                                       {std::to_string(spectatorCount_)}),
                                 3.f);
                     }
                 } else {
@@ -1189,21 +1195,21 @@ void GameScreen::update(float dtSec)
         else if (auto* drawOffer = std::get_if<chess::net::ServerDrawOfferMsg>(&msg)) {
             (void)drawOffer;
             settleOfferPrompt(offer::Event::DrawOffered);
-            hud_.setStatus("Opponent offers a draw", 3.0f);
-            addSystemChat("Draw offer received");
+            hud_.setStatus(tr("Opponent offers a draw"), 3.0f);
+            addSystemChat(tr("Draw offer received"));
         }
         else if (std::holds_alternative<chess::net::ServerDrawDeclineMsg>(msg)) {
             settleOfferPrompt(offer::Event::DrawDeclined);
-            hud_.setStatus("Draw offer declined", 2.0f);
-            addSystemChat("Draw offer declined");
+            hud_.setStatus(tr("Draw offer declined"), 2.0f);
+            addSystemChat(tr("Draw offer declined"));
         }
         else if (std::holds_alternative<chess::net::ServerTakebackRequestMsg>(msg)) {
             // The opponent asks to retract the last full move; the same
             // accept/decline prompt row answers it (draw prompt takes
             // precedence only while also showing — both stay pending).
             settleOfferPrompt(offer::Event::TakebackRequested);
-            hud_.setStatus("Opponent asks for a takeback", 3.0f);
-            addSystemChat("Takeback requested by opponent");
+            hud_.setStatus(tr("Opponent asks for a takeback"), 3.0f);
+            addSystemChat(tr("Takeback requested by opponent"));
         }
         else if (auto* takebackOk = std::get_if<chess::net::TakebackAcceptedMsg>(&msg)) {
             // Agreed (or bot-accepted) takeback: roll the board back to the
@@ -1215,8 +1221,8 @@ void GameScreen::update(float dtSec)
         }
         else if (std::holds_alternative<chess::net::ServerTakebackDeclineMsg>(msg)) {
             settleOfferPrompt(offer::Event::TakebackDeclined);
-            hud_.setStatus("Takeback declined", 2.0f);
-            addSystemChat("Takeback declined");
+            hud_.setStatus(tr("Takeback declined"), 2.0f);
+            addSystemChat(tr("Takeback declined"));
         }
         else if (auto* profileMsg = std::get_if<chess::net::ProfileMsg>(&msg)) {
             // Rated game just ended: the server re-sends our fresh profile.
@@ -1242,14 +1248,14 @@ void GameScreen::update(float dtSec)
             // prompt must go with it (10.1) or the survivor is stuck on a
             // dead accept/decline row for the whole grace window.
             settleOfferPrompt(offer::Event::SeatReset);
-            hud_.setStatus("Opponent lost connection",
+            hud_.setStatus(tr("Opponent lost connection"),
                            static_cast<float>(reconn->graceSeconds));
-            addSystemChat("Opponent lost connection");
+            addSystemChat(tr("Opponent lost connection"));
         }
         else if (std::holds_alternative<chess::net::OpponentResumedMsg>(msg)) {
             opponentConnection_ = 1;
-            hud_.setStatus("Opponent reconnected", 3.f);
-            addSystemChat("Opponent reconnected");
+            hud_.setStatus(tr("Opponent reconnected"), 3.f);
+            addSystemChat(tr("Opponent reconnected"));
         }
         else if (auto* chat = std::get_if<chess::net::ServerChatMsg>(&msg)) {
             // Mute is client-local (11.8): the opposite seat never learns
@@ -1305,7 +1311,7 @@ void GameScreen::updateReconnect(float dtSec)
             reconnectElapsed_ = 0.f;
             reconnectWait_ = 0.f;
             reconnectPhase_ = ReconnectPhase::Backoff;
-            hud_.setStatus("Connection lost - reconnecting...",
+            hud_.setStatus(tr("Connection lost - reconnecting..."),
                            ReconnectGiveUpSeconds);
             break;
 
@@ -1444,7 +1450,7 @@ void GameScreen::applyResume(const chess::net::ResumeStateMsg& msg)
     refreshRatingsHud();
     hud_.syncClocks(msg.whiteRemainingMs, msg.blackRemainingMs,
                     board.sideToMove());
-    hud_.setStatus("Reconnected", 2.f);
+    hud_.setStatus(tr("Reconnected"), 2.f);
 }
 
 // Rebuilds the board from the takeback's trimmed SAN list (11.3): the same
@@ -1479,8 +1485,8 @@ void GameScreen::applyTakeback(const std::vector<std::string>& sans)
     annotations_.clear();
     myTurn_ = board.sideToMove() == myColor_ && !gameOver_;
     hud_.setInfo(opponentName_, myColor_, myTurn_, gameOver_);
-    hud_.setStatus("Takeback accepted", 2.f);
-    addSystemChat("Takeback accepted");
+    hud_.setStatus(tr("Takeback accepted"), 2.f);
+    addSystemChat(tr("Takeback accepted"));
 }
 
 void GameScreen::settleOfferPrompt(offer::Event event)
@@ -1494,9 +1500,9 @@ void GameScreen::settleOfferPrompt(offer::Event event)
     if (!silent)
         return;
     if (result.dissolvedDraw)
-        addSystemChat("Draw offer withdrawn");
+        addSystemChat(tr("Draw offer withdrawn"));
     if (result.dissolvedTakeback)
-        addSystemChat("Takeback request withdrawn");
+        addSystemChat(tr("Takeback request withdrawn"));
 }
 
 void GameScreen::finishGameOver()
@@ -1548,11 +1554,11 @@ void GameScreen::drawButtons(sf::RenderWindow& window)
     }
 
     if (offer::showsDraw(offerPrompt_)) {
-        drawPromptBanner(window, "Draw offered:");
+        drawPromptBanner(window, tr("Draw offered:").c_str());
         declineBtn_.draw(window, font);
         acceptBtn_.draw(window, font);
     } else if (offer::showsTakeback(offerPrompt_)) {
-        drawPromptBanner(window, "Takeback asked:");
+        drawPromptBanner(window, tr("Takeback asked:").c_str());
         declineBtn_.draw(window, font);
         acceptBtn_.draw(window, font);
     } else if (!gameOver_) {
@@ -1757,7 +1763,7 @@ void GameScreen::draw(sf::RenderWindow& window)
             }
         }
 
-        autoQueenCheck_.setLabel("Auto-queen");
+        autoQueenCheck_.setLabel(tr("Auto-queen"));
         autoQueenCheck_.setChecked(app_.autoQueen());
         autoQueenCheck_.setRect(autoQueenRect());
         autoQueenCheck_.draw(window, font);
@@ -1780,18 +1786,18 @@ void GameScreen::drawHelpOverlay(sf::RenderWindow& window)
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
-    const char* lines[] = {
-        "Shortcuts",
-        "Arrows - move cursor",
-        "Enter - select / move",
-        "Space - cancel / deselect",
-        "Esc - close help / deselect",
-        "F - flip board",
-        "[ / ] - previous / next move",
-        "Home / End - go to start / end",
-        "Q R B N or 1-4 - pick promotion",
-        "Right-click - cancel premove / annotate",
-        "? - toggle this help",
+    const std::string lines[] = {
+        tr("Shortcuts"),
+        tr("Arrows - move cursor"),
+        tr("Enter - select / move"),
+        tr("Space - cancel / deselect"),
+        tr("Esc - close help / deselect"),
+        tr("F - flip board"),
+        tr("[ / ] - previous / next move"),
+        tr("Home / End - go to start / end"),
+        tr("Q R B N or 1-4 - pick promotion"),
+        tr("Right-click - cancel premove / annotate"),
+        tr("? - toggle this help"),
     };
     constexpr int Count = static_cast<int>(sizeof(lines) / sizeof(lines[0]));
 

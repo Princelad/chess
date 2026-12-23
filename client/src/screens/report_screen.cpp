@@ -3,6 +3,7 @@
 #include "connection_pump.h"
 #include "eco.h"
 #include "screens/ui_helpers.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "widgets/panel.h"
 
@@ -14,6 +15,9 @@
 #include <cstdio>
 
 namespace chess::client {
+
+using ui::strings::tr;
+using ui::strings::format;
 
 namespace {
 // The black accuracy bar rides the window (the white bar uses the shared
@@ -37,8 +41,9 @@ std::string legendLine(const quality::SideQuality& side)
             side.counts[static_cast<std::size_t>(klass)];
         if (count == 0) return;
         if (!line.empty()) line += ", ";
-        line += std::string(quality::moveClassName(klass)) + " x"
-            + std::to_string(count);
+        line += format("{0} x{1}",
+            {tr(quality::moveClassName(klass)),
+             std::to_string(count)});
     };
     appendClass(quality::MoveClass::Book);
     appendClass(quality::MoveClass::Brilliant);
@@ -75,7 +80,7 @@ ReportScreen::ReportScreen(App& app,
     navigator_.setGame(std::move(initialBoard), std::move(moves),
                        std::move(sanMoves));
 
-    reportTitleLabel_.setText("Game report");
+    reportTitleLabel_.setText(tr("Game report"));
     reportTitleLabel_.setFontSize(ui::type::Result);
     reportTitleLabel_.setColor(ui::pal::textHeader);
 
@@ -85,8 +90,8 @@ ReportScreen::ReportScreen(App& app,
 
     // 11.5 lookup: a listed opening labels the header, once per entry.
     if (auto opening = ecoLookup(navigator_.sans())) {
-        openingLabel_.setText("Opening: " + opening->name + " ("
-            + opening->code + ")");
+        openingLabel_.setText(format("Opening: {0} ({1})",
+            {opening->name, opening->code}));
     }
     openingLabel_.setFontSize(ui::type::Body);
     openingLabel_.setColor(ui::pal::textSecondary);
@@ -96,7 +101,7 @@ ReportScreen::ReportScreen(App& app,
 
     statusLabel_.setFontSize(ui::type::Status);
     statusLabel_.setColor(ui::pal::textMuted);
-    hintLabel_.setText("Esc: back");
+    hintLabel_.setText(tr("Esc: back"));
     hintLabel_.setFontSize(ui::type::Small);
     hintLabel_.setColor(ui::pal::textFaded);
 
@@ -120,10 +125,10 @@ ReportScreen::ReportScreen(App& app,
             harness.start(key_, std::move(*nodes), kEvalMovetimeMs);
             statusLabel_.setText("");
         } else {
-            statusLabel_.setText("This game's moves cannot be analyzed");
+            statusLabel_.setText(tr("This game's moves cannot be analyzed"));
         }
     } else {
-        statusLabel_.setText("No chess engine found - report unavailable");
+        statusLabel_.setText(tr("No chess engine found - report unavailable"));
     }
 }
 
@@ -212,7 +217,7 @@ void ReportScreen::buildQuality()
 
     auto report = harness.report(key_);
     if (!report || report->failed) {
-        statusLabel_.setText("Evaluation failed - leave and reopen to retry");
+        statusLabel_.setText(tr("Evaluation failed - leave and reopen to retry"));
         return;
     }
 
@@ -230,7 +235,7 @@ void ReportScreen::buildQuality()
             stream[i].isBook = book[i];
     }
     if (stream.empty()) {
-        statusLabel_.setText("Evaluation failed - leave and reopen to retry");
+        statusLabel_.setText(tr("Evaluation failed - leave and reopen to retry"));
         return;
     }
     quality_ = quality::evaluateGame(stream);
@@ -290,8 +295,9 @@ void ReportScreen::update(float /*dtSec*/)
     EvalHarness& harness = app_.evalHarness();
     const auto progress = harness.progress(key_);
     if (progress.state == EvalState::Running) {
-        statusLabel_.setText("Analyzing " + std::to_string(progress.done)
-            + " / " + std::to_string(progress.total));
+        statusLabel_.setText(format("Analyzing {0} / {1}",
+            {std::to_string(progress.done),
+             std::to_string(progress.total)}));
     }
 }
 
@@ -320,8 +326,8 @@ void ReportScreen::draw(sf::RenderWindow& window)
         - panelLayout_.accuracyLabelW;
     constexpr float kValueGutter = 44.f; // % text right of the track end
 
-    auto drawAccuracyRow = [&](float y, const char* name, float accuracy,
-                               sf::Color fill) {
+    auto drawAccuracyRow = [&](float y, const std::string& name,
+                               float accuracy, sf::Color fill) {
         sf::Text nameText(font, name, ui::type::Small);
         nameText.setFillColor(ui::pal::textSecondary);
         nameText.setPosition({panelLayout_.panelX, y});
@@ -347,9 +353,9 @@ void ReportScreen::draw(sf::RenderWindow& window)
     };
 
     if (quality_) {
-        drawAccuracyRow(panelLayout_.accuracyWhiteY, "White",
+        drawAccuracyRow(panelLayout_.accuracyWhiteY, tr("White"),
                         quality_->white.accuracy, ui::pal::textPrimary);
-        drawAccuracyRow(panelLayout_.accuracyBlackY, "Black",
+        drawAccuracyRow(panelLayout_.accuracyBlackY, tr("Black"),
                         quality_->black.accuracy, kBlackAccuracyBar);
 
         const std::string legend = legendLine(quality_->white) + "  |  "
@@ -362,7 +368,7 @@ void ReportScreen::draw(sf::RenderWindow& window)
             window.draw(legendText);
         }
 
-        sf::Text worstHeader(font, "Worst moves", ui::type::Small);
+        sf::Text worstHeader(font, tr("Worst moves"), ui::type::Small);
         worstHeader.setFillColor(ui::pal::textSecondary);
         worstHeader.setPosition({panelLayout_.panelX,
                                  panelLayout_.worstHeaderY});
@@ -377,8 +383,9 @@ void ReportScreen::draw(sf::RenderWindow& window)
         }
     }
 
-    plyLabel_.setText("Position " + std::to_string(navigator_.currentPly())
-        + " / " + std::to_string(navigator_.totalPlies()));
+    plyLabel_.setText(format("Position {0} / {1}",
+        {std::to_string(navigator_.currentPly()),
+         std::to_string(navigator_.totalPlies())}));
 
     reportTitleLabel_.draw(window, font);
     resultLabel_.draw(window, font);
