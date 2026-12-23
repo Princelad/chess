@@ -3,12 +3,15 @@
 #include "move_quality.h"
 #include "screens/ui_helpers.h"
 #include "ui/rounded_rect.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace chess::client {
+
+using ui::strings::tr;
 
 // 9.3 regression: the four nav buttons used to be labels only — their clicks
 // were consumed with no callback, so the mouse stepper did nothing on every
@@ -426,7 +429,7 @@ void MoveNavigator::drawGrid(sf::RenderWindow& window, const sf::Font& font)
     }
 
     if (totalPlies() == 0) {
-        sf::Text empty(font, "No moves yet", static_cast<unsigned int>(FontSize));
+        sf::Text empty(font, tr("No moves yet"), static_cast<unsigned int>(FontSize));
         empty.setFillColor(ui::pal::textGhost);
         empty.setPosition({px + GridPadLeft, top + 2.f});
         window.draw(empty);

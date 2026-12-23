@@ -3,6 +3,7 @@
 #include "game_screen.h"
 #include "lobby_format.h"
 #include "profile_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 
@@ -11,6 +12,9 @@
 #include <optional>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -45,12 +49,12 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
                         sf::Vector2f(PanelW, PanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
 {
-    title_.setText("Lobby");
+    title_.setText(tr("Lobby"));
     title_.setFontSize(ui::type::Result);
     title_.setColor(ui::pal::textPrimary);
 
-    waitingHeader_.setText("Waiting players");
-    gamesHeader_.setText("Live games");
+    waitingHeader_.setText(tr("Waiting players"));
+    gamesHeader_.setText(tr("Live games"));
     for (auto* label : {&waitingHeader_, &gamesHeader_}) {
         label->setFontSize(ui::type::Heading);
         label->setColor(ui::pal::textSecondary);
@@ -64,7 +68,7 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
     status_.setFontSize(ui::type::Body);
     status_.setColor(ui::pal::textSoft);
 
-    backBtn_.setLabel("Back");
+    backBtn_.setLabel(tr("Back"));
     backBtn_.setStyle(ui::buttonPlain());
     backBtn_.setOnClick([this] { leave(); });
 
@@ -73,13 +77,13 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
     inviteLabel_.setFontSize(ui::type::Body);
     inviteLabel_.setColor(ui::pal::warnBanner);
     inviteLabel_.setPosition({LeftX, PanelY + PanelH - 80.f});
-    inviteAcceptBtn_.setLabel("Accept");
+    inviteAcceptBtn_.setLabel(tr("Accept"));
     inviteAcceptBtn_.setStyle(ui::buttonMint());
     inviteAcceptBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 300.f, PanelY + PanelH - 84.f),
         sf::Vector2f(90.f, 26.f)));
     inviteAcceptBtn_.setOnClick([this] { acceptInvite(); });
-    inviteDeclineBtn_.setLabel("Decline");
+    inviteDeclineBtn_.setLabel(tr("Decline"));
     inviteDeclineBtn_.setStyle(ui::buttonPlain());
     inviteDeclineBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 200.f, PanelY + PanelH - 84.f),
@@ -87,7 +91,7 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
     inviteDeclineBtn_.setOnClick([this] { declineInvite(); });
 
     // 19.5: chat band. The server echo is the only append point.
-    chatHeader_.setText("Lobby chat");
+    chatHeader_.setText(tr("Lobby chat"));
     chatHeader_.setFontSize(ui::type::Heading);
     chatHeader_.setColor(ui::pal::textSecondary);
     chatHeader_.setPosition({LeftX, ChatHeaderY});
@@ -98,7 +102,7 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
                                      sf::Vector2f(ChatW, ChatInputH)));
     chatInput_.setMaxLength(chess::net::MaxLobbyChatLength);
     chatInput_.setInputMode(InputMode::Utf8);
-    chatInput_.setPlaceholder("Message the lobby...");
+    chatInput_.setPlaceholder(tr("Message the lobby..."));
     chatInput_.setOnCommit([this] {
         sendChat();
         // Keep focus so Enter can send several lines in a row.
@@ -121,7 +125,7 @@ void LobbyScreen::request()
     if (app_.connection().state() != ConnectionState::Connected)
         return;
     if (!app_.connection().send(chess::net::LobbyRequestMsg{})) {
-        status_.setText("Connection lost - lobby not refreshed");
+        status_.setText(tr("Connection lost - lobby not refreshed"));
         status_.setColor(ui::pal::warnBanner);
     }
 }
@@ -159,12 +163,12 @@ void LobbyScreen::rebuildRows()
     }
 
     moreWaiting_.setText(waiting_.size() > MaxVisibleRows
-        ? "+" + std::to_string(waiting_.size() - MaxVisibleRows) + " more"
+        ? format("+{0} more", {std::to_string(waiting_.size() - MaxVisibleRows)})
         : std::string());
     moreWaiting_.setPosition(
         {LeftX, RowsY + RowStep * static_cast<float>(waitingVisible) + 3.f});
     moreGames_.setText(games_.size() > MaxVisibleRows
-        ? "+" + std::to_string(games_.size() - MaxVisibleRows) + " more"
+        ? format("+{0} more", {std::to_string(games_.size() - MaxVisibleRows)})
         : std::string());
     moreGames_.setPosition(
         {RightX, RowsY + RowStep * static_cast<float>(gamesVisible) + 3.f});
@@ -176,12 +180,12 @@ void LobbyScreen::pairWith(const chess::net::LobbyPlayerMsg& row)
         return;
     if (!app_.connection().send(chess::net::PairWithMsg{
             row.name, row.timeControl, row.variant, guestName_})) {
-        status_.setText("Connection lost - not paired");
+        status_.setText(tr("Connection lost - not paired"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
     pairing_ = true;
-    status_.setText("Pairing with " + row.name + "...");
+    status_.setText(format("Pairing with {0}...", {row.name}));
     status_.setColor(ui::pal::textSoft);
 }
 
@@ -192,12 +196,12 @@ void LobbyScreen::joinGame(const chess::net::LobbyGameMsg& row)
     // The White seat names the game; the server answers with the same
     // SpectateStateMsg the Watch flow uses.
     if (!app_.connection().send(chess::net::SpectateMsg{row.whiteName})) {
-        status_.setText("Connection lost - not watching");
+        status_.setText(tr("Connection lost - not watching"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
     watching_ = true;
-    status_.setText("Joining " + row.whiteName + " vs " + row.blackName + "...");
+    status_.setText(format("Joining {0} vs {1}...", {row.whiteName, row.blackName}));
     status_.setColor(ui::pal::textSoft);
 }
 
@@ -232,7 +236,7 @@ void LobbyScreen::sendChat()
         return;
     }
     if (!app_.connection().send(chess::net::LobbyChatMsg{text, guestName_})) {
-        status_.setText("Connection lost - chat not sent");
+        status_.setText(tr("Connection lost - chat not sent"));
         status_.setColor(ui::pal::warnBanner);
     }
 }
@@ -244,12 +248,12 @@ void LobbyScreen::acceptInvite()
     const std::string from = invite_->from;
     if (!app_.connection().send(chess::net::InviteAcceptMsg{
             from, guestName_})) {
-        status_.setText("Connection lost - invite not accepted");
+        status_.setText(tr("Connection lost - invite not accepted"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
     invite_.reset();
-    status_.setText("Accepting invite from " + from + "...");
+    status_.setText(format("Accepting invite from {0}...", {from}));
 }
 
 void LobbyScreen::declineInvite()
@@ -259,7 +263,7 @@ void LobbyScreen::declineInvite()
     const std::string from = invite_->from;
     app_.connection().send(chess::net::InviteDeclineMsg{from, guestName_});
     invite_.reset();
-    status_.setText("Invite from " + from + " declined");
+    status_.setText(format("Invite from {0} declined", {from}));
     status_.setColor(ui::pal::textSoft);
 }
 
@@ -362,8 +366,9 @@ void LobbyScreen::update(float dtSec)
             inviteAge_ = 0.f;
             pairing_ = false;
             watching_ = false;
-            inviteLabel_.setText(invite->from + " invites you ("
-                + lobbyfmt::terms(invite->timeControl, invite->variant) + ")");
+            inviteLabel_.setText(format("{0} invites you ({1})",
+                {invite->from,
+                 lobbyfmt::terms(invite->timeControl, invite->variant)}));
             status_.setText("");
             status_.setColor(ui::pal::textSoft);
             continue;
@@ -375,7 +380,7 @@ void LobbyScreen::update(float dtSec)
             if (invite_.has_value()
                 && invite_->from == declined->from)
                 invite_.reset();
-            status_.setText(declined->from + " declined");
+            status_.setText(format("{0} declined", {declined->from}));
             status_.setColor(ui::pal::textSoft);
             continue;
         }
@@ -404,7 +409,8 @@ void LobbyScreen::update(float dtSec)
     if (app_.connection().state() != ConnectionState::Connected
         && app_.connection().state() != ConnectionState::Connecting) {
         status_.setText(app_.connection().error().empty()
-            ? "Connection lost" : "Connection lost - " + app_.connection().error());
+            ? tr("Connection lost")
+            : format("Connection lost - {0}", {app_.connection().error()}));
         status_.setColor(ui::pal::warnBanner);
     }
 

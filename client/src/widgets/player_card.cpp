@@ -5,6 +5,7 @@
 #include "ui/icons.h"
 #include "ui/rounded_rect.h"
 #include "ui/spinner.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "app.h"
 
@@ -12,6 +13,8 @@
 #include <cmath>
 
 namespace chess::client {
+
+using ui::strings::tr;
 
 // Clock display: "m:ss" normally, tenths under a minute ("42.3"), the
 // usual online-chess shape.
@@ -257,7 +260,7 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
     }
 
     if (state.premovePending) {
-        sf::Text badge(font, "premove", BadgeTextSize);
+        sf::Text badge(font, tr("premove"), BadgeTextSize);
         badge.setFillColor(ui::pal::warnSoft);
         badge.setPosition({capX + (state.captured ? 4.f : 0.f), capY - 1.f});
         window.draw(badge);

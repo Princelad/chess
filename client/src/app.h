@@ -11,6 +11,7 @@
 #include <chess/types.h>
 #include "accessibility.h"
 #include "config.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "connection.h"
 #include "eval_harness.h"
@@ -113,6 +114,18 @@ public:
     {
         config_.setBool("general.auto_queen", on);
         config_.save();
+    }
+
+    std::string language() const
+    {
+        return ui::strings::normalizeLanguage(config_.get("general.language", "en"));
+    }
+    void setLanguage(const std::string& tag)
+    {
+        const std::string normalized = ui::strings::normalizeLanguage(tag);
+        config_.set("general.language", normalized);
+        config_.save();
+        ui::strings::setLanguage(normalized);
     }
 
     // 23.3 accessibility settings. Reduced motion lives in config directly

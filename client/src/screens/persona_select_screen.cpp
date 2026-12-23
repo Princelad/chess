@@ -4,12 +4,16 @@
 #include "avatars.h"
 #include "local_game_screen.h"
 #include "menu_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "widgets/player_card.h"
 
 #include <cstdlib>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 constexpr float CardW = 360.f;
@@ -30,15 +34,15 @@ PersonaSelectScreen::PersonaSelectScreen(App& app)
             {CardW, CardH}));
     }
 
-    sideBtn_.setLabel("Play as White");
+    sideBtn_.setLabel(tr("Play as White"));
     sideBtn_.setStyle(ui::buttonConnect());
     sideBtn_.setRect(sf::FloatRect({CardX, 490.f}, {200.f, 44.f}));
     sideBtn_.setOnClick([this] {
         playBlack_ = !playBlack_;
-        sideBtn_.setLabel(playBlack_ ? "Play as Black" : "Play as White");
+        sideBtn_.setLabel(playBlack_ ? tr("Play as Black") : tr("Play as White"));
     });
 
-    backBtn_.setLabel("Menu");
+    backBtn_.setLabel(tr("Menu"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
     backBtn_.setRect(sf::FloatRect({CardX + 216.f, 490.f}, {160.f, 44.f}));
@@ -105,12 +109,12 @@ void PersonaSelectScreen::draw(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::Text title(font, "Play vs Computer", ui::type::Display);
+    sf::Text title(font, tr("Play vs Computer"), ui::type::Display);
     title.setFillColor(ui::pal::textPrimary);
     title.setPosition({40.f, 60.f});
     window.draw(title);
 
-    sf::Text sub(font, "Pick an opponent", ui::type::Body);
+    sf::Text sub(font, tr("Pick an opponent"), ui::type::Body);
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({40.f, 100.f});
     window.draw(sub);
@@ -138,8 +142,8 @@ void PersonaSelectScreen::draw(sf::RenderWindow& window)
         state.avatarName = p.name;
         card.draw(window, font, app_, state);
 
-        std::string blurb = std::string(p.blurb) + "  -  ~"
-            + std::to_string(p.approxElo);
+        std::string blurb = format("{0}  -  ~{1}",
+            {tr(p.blurb), std::to_string(p.approxElo)});
         sf::Text blurbText(font, blurb, 14);
         blurbText.setFillColor(ui::pal::textGhost);
         const auto lb = blurbText.getLocalBounds();

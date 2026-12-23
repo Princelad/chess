@@ -2,6 +2,7 @@
 
 #include "entrance.h"
 #include "motion.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "game_over_screen.h"
 #include "keyboard.h"
@@ -14,6 +15,9 @@
 #include <algorithm>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -80,13 +84,13 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
     hud_.setGame(Board::fromStartPos(), {}, {});
     hud_.setInfo(persona_.name, myColor_, myTurn_, gameOver_);
 
-    backBtn_.setLabel("Menu");
+    backBtn_.setLabel(tr("Menu"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
     backBtn_.setRect(panelLayout_.actionRect(0, 140.f, 8.f));
     backBtn_.setOnClick([this] { returnToMenu(); });
 
-    takebackBtn_.setLabel("Takeback");
+    takebackBtn_.setLabel(tr("Takeback"));
     takebackBtn_.setRect(panelLayout_.actionRect(1, 140.f, 8.f));
     takebackBtn_.setOnClick([this] { takeback(); });
 
@@ -104,7 +108,7 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
         // forever). Mirror the v2.0.3 server rule ("a bot engine that
         // fails to START resigns"): the engine resigns and the game ends.
         // The longer delay keeps the hint readable during the transition.
-        engineResign(2.5f, "Engine not found. Set CHESS_ENGINE_PATH.");
+        engineResign(2.5f, tr("Engine not found. Set CHESS_ENGINE_PATH."));
         return;
     }
 
@@ -119,7 +123,7 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
     if (myColor_ == Color::Black) {
         myTurn_ = false;
         engineThinking_ = true;
-        hud_.setStatus(std::string(persona_.name) + " thinking...", 999.f);
+        hud_.setStatus(format("{0} thinking...", {persona_.name}), 999.f);
         engine_->go(persona_.depth, persona_.movetimeMs);
     }
 }
@@ -162,7 +166,7 @@ void LocalGameScreen::tryMove(int targetFile, int targetRank)
     }
 
     if (!found) {
-        hud_.setStatus("Illegal move", 2.0f);
+        hud_.setStatus(tr("Illegal move"), 2.0f);
         deselect();
         return;
     }
@@ -234,7 +238,7 @@ void LocalGameScreen::applyMove(const chess::Move& m)
 
     myTurn_ = false;
     engineThinking_ = true;
-    hud_.setStatus(std::string(persona_.name) + " thinking...", 999.f);
+    hud_.setStatus(format("{0} thinking...", {persona_.name}), 999.f);
     engine_->position(hud_.navigator().finalBoard().toFen());
     engine_->go(persona_.depth, persona_.movetimeMs);
     hud_.setInfo(persona_.name, myColor_, myTurn_, gameOver_);
@@ -344,7 +348,7 @@ bool LocalGameScreen::applyEngineMove()
 
     if (poll != uci::UciEngine::PollResult::Move) {
         engineResign(gameOverDelaySec(animOn, animDur),
-                     std::string(persona_.name) + " resigns - engine error");
+                     format("{0} resigns - engine error", {persona_.name}));
         return false;
     }
 
@@ -448,7 +452,7 @@ void LocalGameScreen::takeback()
     hl_.lastMoveFrom = nav.lastMoveFrom();
     hl_.lastMoveTo = nav.lastMoveTo();
     syncViewHighlights();
-    hud_.setStatus("Takeback - your move", 2.f);
+    hud_.setStatus(tr("Takeback - your move"), 2.f);
 }
 
 PromoCell LocalGameScreen::promoCell(int index) const
@@ -774,7 +778,7 @@ void LocalGameScreen::draw(sf::RenderWindow& window)
             }
         }
 
-        autoQueenCheck_.setLabel("Auto-queen");
+        autoQueenCheck_.setLabel(tr("Auto-queen"));
         autoQueenCheck_.setChecked(app_.autoQueen());
         autoQueenCheck_.setRect(autoQueenRect());
         autoQueenCheck_.draw(window, font);
@@ -798,18 +802,18 @@ void LocalGameScreen::drawHelpOverlay(sf::RenderWindow& window)
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
-    const char* lines[] = {
-        "Shortcuts",
-        "Arrows - move cursor",
-        "Enter - select / move",
-        "Space - cancel / deselect",
-        "Esc - close help / deselect",
-        "F - flip board",
-        "[ / ] - previous / next move",
-        "Home / End - go to start / end",
-        "Q R B N or 1-4 - pick promotion",
-        "Takeback button - undo your move + the engine's reply",
-        "? - toggle this help",
+    std::string lines[] = {
+        tr("Shortcuts"),
+        tr("Arrows - move cursor"),
+        tr("Enter - select / move"),
+        tr("Space - cancel / deselect"),
+        tr("Esc - close help / deselect"),
+        tr("F - flip board"),
+        tr("[ / ] - previous / next move"),
+        tr("Home / End - go to start / end"),
+        tr("Q R B N or 1-4 - pick promotion"),
+        tr("Takeback button - undo your move + the engine's reply"),
+        tr("? - toggle this help"),
     };
     constexpr int Count = static_cast<int>(sizeof(lines) / sizeof(lines[0]));
 

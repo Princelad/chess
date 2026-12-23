@@ -1,5 +1,6 @@
 #include "settings_screen.h"
 #include "ui/icons.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "widgets/layout.h"
 
@@ -7,6 +8,9 @@
 #include <cmath>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -27,23 +31,23 @@ std::string hexColor(const sf::Color& color)
 SettingsScreen::SettingsScreen(App& app, std::string initialStatus)
     : app_(app)
 {
-    title_.setText("Settings");
+    title_.setText(tr("Settings"));
     title_.setFontSize(ui::type::Big);
     title_.setColor(ui::pal::white);
 
-    hint_.setText("Arrows/Tab: navigate - Space/Enter: activate - Esc: back");
+    hint_.setText(tr("Arrows/Tab: navigate - Space/Enter: activate - Esc: back"));
     hint_.setFontSize(ui::type::Small);
     hint_.setColor(ui::pal::textGhost);
 
-    autoQueenCheck_.setLabel("Auto-queen (skip promotion picker)");
+    autoQueenCheck_.setLabel(tr("Auto-queen (skip promotion picker)"));
     autoQueenCheck_.setChecked(app_.autoQueen());
     autoQueenCheck_.setOnToggle([this](bool on) { app_.setAutoQueen(on); });
 
-    coordsCheck_.setLabel("Show board coordinates");
+    coordsCheck_.setLabel(tr("Show board coordinates"));
     coordsCheck_.setChecked(app_.showCoordinates());
     coordsCheck_.setOnToggle([this](bool on) { app_.setShowCoordinates(on); });
 
-    animCheck_.setLabel("Move animation");
+    animCheck_.setLabel(tr("Move animation"));
     animCheck_.setChecked(app_.config().getBool("animation.enabled", true));
     animCheck_.setOnToggle([this](bool on) {
         app_.config().setBool("animation.enabled", on);
@@ -59,7 +63,16 @@ SettingsScreen::SettingsScreen(App& app, std::string initialStatus)
     animDurPrev_.setOnClick([this] { cycleAnimDur(-1); });
     animDurNext_.setOnClick([this] { cycleAnimDur(1); });
 
-    soundCheck_.setLabel("Enable sounds");
+    languagePrev_.setLabel("");
+    languagePrev_.setIcon(ui::icons::IconKind::ArrowLeft);
+    languageNext_.setLabel("");
+    languageNext_.setIcon(ui::icons::IconKind::ArrowRight);
+    languagePrev_.setFocusable(false);
+    languageNext_.setFocusable(false);
+    languagePrev_.setOnClick([this] { cycleLanguage(-1); });
+    languageNext_.setOnClick([this] { cycleLanguage(1); });
+
+    soundCheck_.setLabel(tr("Enable sounds"));
     soundCheck_.setChecked(!app_.config().getBool("sound.muted", false));
     soundCheck_.setOnToggle([this](bool on) {
         app_.config().setBool("sound.muted", !on);
@@ -86,13 +99,15 @@ SettingsScreen::SettingsScreen(App& app, std::string initialStatus)
         app_.setBoardTheme(nextBoardTheme(nextBoardTheme(app_.boardTheme())));
         updateThemeLabel();
         const auto c = boardColorsFor(app_.boardTheme());
-        setStatus("Theme preview: " + hexColor(c.light) + " / " + hexColor(c.dark));
+        setStatus(format("Theme preview: {0} / {1}",
+            {hexColor(c.light), hexColor(c.dark)}));
     });
     themeNext_.setOnClick([this] {
         app_.setBoardTheme(nextBoardTheme(app_.boardTheme()));
         updateThemeLabel();
         const auto c = boardColorsFor(app_.boardTheme());
-        setStatus("Theme preview: " + hexColor(c.light) + " / " + hexColor(c.dark));
+        setStatus(format("Theme preview: {0} / {1}",
+            {hexColor(c.light), hexColor(c.dark)}));
     });
 
     coordStylePrev_.setLabel("");
@@ -116,14 +131,14 @@ SettingsScreen::SettingsScreen(App& app, std::string initialStatus)
     // 23.3 accessibility. High contrast swaps the runtime palette; widgets
     // capture token colors at construction, so the screen is rebuilt to
     // restyle its chrome in place.
-    highContrastCheck_.setLabel("High contrast UI");
+    highContrastCheck_.setLabel(tr("High contrast UI"));
     highContrastCheck_.setChecked(app_.highContrast());
     highContrastCheck_.setOnToggle([this](bool on) {
         app_.setHighContrast(on);
         app_.replaceScreen(std::make_unique<SettingsScreen>(app_));
     });
 
-    reducedMotionCheck_.setLabel("Reduced motion");
+    reducedMotionCheck_.setLabel(tr("Reduced motion"));
     reducedMotionCheck_.setChecked(
         app_.config().getBool("accessibility.reduced_motion", false));
     reducedMotionCheck_.setOnToggle([this](bool on) {
@@ -140,26 +155,26 @@ SettingsScreen::SettingsScreen(App& app, std::string initialStatus)
     uiScalePrev_.setOnClick([this] { cycleUiScale(-1); });
     uiScaleNext_.setOnClick([this] { cycleUiScale(1); });
 
-    piecesCaption_.setText("Piece set path");
-    piecesField_.setText(app_.config().get("pieces.path", ""));
+    piecesCaption_.setText(tr("Piece set path"));
+    const std::string configured = app_.config().get("pieces.path", "");
+    piecesField_.setText(configured);
     piecesField_.setMaxLength(256);
     // Directory paths may carry non-ASCII characters.
     piecesField_.setInputMode(InputMode::Utf8);
-    piecesField_.setPlaceholder("directory with pieces (empty = bundled)");
-    applyBtn_.setLabel("Apply");
+    piecesField_.setPlaceholder(tr("directory with pieces (empty = bundled)"));
+    applyBtn_.setLabel(tr("Apply"));
     applyBtn_.setOnClick([this] { applyPiecesPath(); });
 
-    resetBtn_.setLabel("Reset to defaults");
+    resetBtn_.setLabel(tr("Reset to defaults"));
     resetBtn_.setOnClick([this] { resetDefaults(); });
 
-    backBtn_.setLabel("Back");
+    backBtn_.setLabel(tr("Back"));
     backBtn_.setOnClick([this] { app_.goBack(); });
 
     status_.setColor(ui::pal::textDimmed);
 
-    const std::string configured = app_.config().get("pieces.path", "");
-    setStatus(configured.empty() ? "Using bundled piece set"
-                                 : "Piece set: " + configured);
+    setStatus(configured.empty() ? tr("Using bundled piece set")
+                                 : format("Piece set: {0}", {configured}));
     if (!initialStatus.empty())
         setStatus(initialStatus);
 
@@ -167,6 +182,7 @@ SettingsScreen::SettingsScreen(App& app, std::string initialStatus)
     updateCoordStyleLabel();
     updatePieceSetLabel();
     updateAnimDurLabel();
+    updateLanguageLabel();
     updateSoundVolLabel();
     updateUiScaleLabel();
     layoutRows();
@@ -190,10 +206,10 @@ void SettingsScreen::layoutRows()
     constexpr float LabelH = 24.f;   // section caption strip above a panel
     constexpr float PanelPad = 12.f; // row inset inside a panel
 
-    // Left column band: Gameplay panel (3 rows) + gap + Sound panel (2
+    // Left column band: Gameplay panel (4 rows) + gap + Sound panel (2
     // rows); the right column holds Board & pieces (4 cycler/checkbox
     // rows + the custom-path field block).
-    constexpr float GameH = 2 * PanelPad + 3 * RowH + 2 * RowGap;
+    constexpr float GameH = 2 * PanelPad + 4 * RowH + 3 * RowGap;
     constexpr float SoundH = 2 * PanelPad + 2 * RowH + RowGap;
     constexpr float LeftTop = 110.f;
     constexpr float SoundTop = LeftTop + LabelH + GameH + 18.f;
@@ -202,7 +218,7 @@ void SettingsScreen::layoutRows()
     constexpr float AccessH = 2 * PanelPad + 3 * RowH + 2 * RowGap;
     const float AccessTop = LeftTop + LabelH + BoardH + 18.f;
 
-    gameplayLabel_.setText("Gameplay");
+    gameplayLabel_.setText(tr("Gameplay"));
     gameplayLabel_.setFontSize(ui::type::Status);
     gameplayLabel_.setColor(ui::pal::textSecondary);
     gameplayLabel_.setPosition({ColLX + PadX,
@@ -211,7 +227,7 @@ void SettingsScreen::layoutRows()
     gameplayPanel_.setRect(sf::FloatRect(
         sf::Vector2f(ColLX, LeftTop + LabelH), sf::Vector2f(ColLW, GameH)));
 
-    soundLabel_.setText("Sound");
+    soundLabel_.setText(tr("Sound"));
     soundLabel_.setFontSize(ui::type::Status);
     soundLabel_.setColor(ui::pal::textSecondary);
     soundLabel_.setPosition({ColLX + PadX,
@@ -220,7 +236,7 @@ void SettingsScreen::layoutRows()
     soundPanel_.setRect(sf::FloatRect(
         sf::Vector2f(ColLX, SoundTop + LabelH), sf::Vector2f(ColLW, SoundH)));
 
-    boardLabel_.setText("Board & pieces");
+    boardLabel_.setText(tr("Board & pieces"));
     boardLabel_.setFontSize(ui::type::Status);
     boardLabel_.setColor(ui::pal::textSecondary);
     boardLabel_.setPosition({ColRX + PadX,
@@ -229,7 +245,7 @@ void SettingsScreen::layoutRows()
     boardPanel_.setRect(sf::FloatRect(
         sf::Vector2f(ColRX, LeftTop + LabelH), sf::Vector2f(ColRW, BoardH)));
 
-    accessibilityLabel_.setText("Accessibility");
+    accessibilityLabel_.setText(tr("Accessibility"));
     accessibilityLabel_.setFontSize(ui::type::Status);
     accessibilityLabel_.setColor(ui::pal::textSecondary);
     accessibilityLabel_.setPosition({ColRX + PadX,
@@ -267,6 +283,7 @@ void SettingsScreen::layoutRows()
         });
     };
     placeCycler(leftRowRect(2), animDurPrev_, animDurNext_, animDurName_);
+    placeCycler(leftRowRect(3), languagePrev_, languageNext_, languageName_);
 
     const float soundRowY = SoundTop + LabelH + PanelPad;
     const auto soundRowRect = [&](int row) {
@@ -330,7 +347,7 @@ void SettingsScreen::layoutRows()
 
 void SettingsScreen::updateThemeLabel()
 {
-    themeName_.setText(boardThemeName(app_.boardTheme()));
+    themeName_.setText(tr(boardThemeName(app_.boardTheme())));
     themeName_.setFontSize(15);
     themeName_.setColor(ui::pal::textBright);
 }
@@ -339,7 +356,7 @@ void SettingsScreen::updateThemeLabel()
 // colors as hex, so the cycler shows what landed without a live board.
 void SettingsScreen::updateCoordStyleLabel()
 {
-    coordStyleName_.setText(coordinateStyleName(app_.coordinateStyle()));
+    coordStyleName_.setText(tr(coordinateStyleName(app_.coordinateStyle())));
     coordStyleName_.setFontSize(15);
     coordStyleName_.setColor(ui::pal::textBright);
 }
@@ -353,13 +370,13 @@ void SettingsScreen::cycleCoordStyle(int dir)
     updateCoordStyleLabel();
     setStatus(coordinateStyleName(app_.coordinateStyle())
                   == coordinateStyleName(CoordinateStyle::Inside)
-          ? "Coordinates inside the squares (chess.com style)"
-          : "Coordinates at the square corners");
+          ? tr("Coordinates inside the squares (chess.com style)")
+          : tr("Coordinates at the square corners"));
 }
 
 void SettingsScreen::updatePieceSetLabel()
 {
-    pieceSetName_.setText(pieceSetDirName(app_.pieceSet()));
+    pieceSetName_.setText(tr(pieceSetDirName(app_.pieceSet())));
     pieceSetName_.setFontSize(15);
     pieceSetName_.setColor(ui::pal::textBright);
 }
@@ -371,12 +388,12 @@ void SettingsScreen::cyclePieceSet(int dir)
     if (idx < 0) idx += static_cast<int>(PieceSet::Count);
     app_.setPieceSet(static_cast<PieceSet>(idx));
     if (!app_.config().get("pieces.path", "").empty()) {
-        setStatus("Custom piece path overrides the named set");
+        setStatus(tr("Custom piece path overrides the named set"));
     } else if (app_.reloadPieces()) {
-        setStatus(std::string(pieceSetDirName(app_.pieceSet()))
-            + " piece set loaded");
+        setStatus(format("{0} piece set loaded",
+            {pieceSetDirName(app_.pieceSet())}));
     } else {
-        setStatus("Piece set unavailable - kept previous pieces");
+        setStatus(tr("Piece set unavailable - kept previous pieces"));
     }
     updatePieceSetLabel();
     layoutRows();
@@ -398,16 +415,17 @@ void SettingsScreen::applyPiecesPath()
     piecesField_.setText(path);
 
     if (app_.reloadPieces())
-        setStatus(path.empty() ? "Using bundled piece set"
-                               : "Loaded piece set: " + path);
+        setStatus(path.empty() ? tr("Using bundled piece set")
+                               : format("Loaded piece set: {0}", {path}));
     else
-        setStatus(path.empty() ? "Bundled set unavailable"
-                               : "Path not found - kept previous pieces");
+        setStatus(path.empty() ? tr("Bundled set unavailable")
+                               : tr("Path not found - kept previous pieces"));
 }
 
 void SettingsScreen::resetDefaults()
 {
     const bool hadHighContrast = app_.highContrast();
+    const bool hadLanguage = app_.language() != "en";
     app_.config().setBool("general.auto_queen", true);
     app_.config().set("board.colors", "classic");
     app_.config().setBool("board.show_coordinates", true);
@@ -421,18 +439,20 @@ void SettingsScreen::resetDefaults()
     app_.config().setBool("accessibility.high_contrast", false);
     app_.config().setBool("accessibility.reduced_motion", false);
     app_.config().setInt("accessibility.ui_scale", 100);
+    app_.config().set("general.language", "en");
     app_.config().save();
 
     app_.sounds().setEnabled(true);
     app_.sounds().setVolume(100);
     app_.setUiScale(100);
+    app_.setLanguage("en");
 
-    if (hadHighContrast) {
-        app_.setHighContrast(false);
+    if (hadHighContrast || hadLanguage) {
+        if (hadHighContrast) app_.setHighContrast(false);
         const bool piecesOk = app_.reloadPieces();
         app_.replaceScreen(std::make_unique<SettingsScreen>(app_,
-            piecesOk ? "Defaults restored"
-                     : "Defaults restored (pieces unavailable)"));
+            piecesOk ? tr("Defaults restored")
+                     : tr("Defaults restored (pieces unavailable)")));
         return;
     }
 
@@ -441,6 +461,7 @@ void SettingsScreen::resetDefaults()
     animCheck_.setChecked(true);
     reducedMotionCheck_.setChecked(false);
     updateAnimDurLabel();
+    updateLanguageLabel();
     soundCheck_.setChecked(true);
     updateSoundVolLabel();
     updateCoordStyleLabel();
@@ -451,8 +472,8 @@ void SettingsScreen::resetDefaults()
     updateThemeLabel();
     updatePieceSetLabel();
     layoutRows();
-    setStatus(app_.reloadPieces() ? "Defaults restored"
-                                  : "Defaults restored (pieces unavailable)");
+    setStatus(app_.reloadPieces() ? tr("Defaults restored")
+                                  : tr("Defaults restored (pieces unavailable)"));
 }
 
 void SettingsScreen::setStatus(const std::string& text)
@@ -478,7 +499,7 @@ void SettingsScreen::updateAnimDurLabel()
             break;
         }
     }
-    animDurName_.setText(kAnimDurLabels[idx]);
+    animDurName_.setText(tr(kAnimDurLabels[idx]));
     animDurName_.setFontSize(15);
     animDurName_.setColor(ui::pal::textBright);
 }
@@ -501,13 +522,33 @@ void SettingsScreen::cycleAnimDur(int dir)
     layoutRows();
 }
 
+void SettingsScreen::updateLanguageLabel()
+{
+    languageName_.setText(ui::strings::languageName(app_.language()));
+    languageName_.setFontSize(15);
+    languageName_.setColor(ui::pal::textBright);
+}
+
+void SettingsScreen::cycleLanguage(int dir)
+{
+    const auto langs = ui::strings::languages();
+    int idx = 0;
+    for (int i = 0; i < static_cast<int>(langs.size()); ++i)
+        if (langs[i] == app_.language()) idx = i;
+    idx = (idx + dir) % static_cast<int>(langs.size());
+    if (idx < 0) idx += static_cast<int>(langs.size());
+    app_.setLanguage(langs[idx]);
+    app_.replaceScreen(std::make_unique<SettingsScreen>(app_,
+        format("Language: {0}", {ui::strings::languageName(app_.language())})));
+}
+
 void SettingsScreen::updateSoundVolLabel()
 {
     const int v = std::clamp(app_.config().getInt("sound.volume", 100), 0, 100);
     int idx = 2;
     if (v <= 25) idx = 0;
     else if (v <= 60) idx = 1;
-    soundVolName_.setText(kVolLabels[idx]);
+    soundVolName_.setText(tr(kVolLabels[idx]));
     soundVolName_.setFontSize(15);
     soundVolName_.setColor(ui::pal::textBright);
 }
@@ -540,7 +581,7 @@ void SettingsScreen::cycleUiScale(int dir)
     app_.setUiScale(next);
     updateUiScaleLabel();
     layoutRows();
-    setStatus("UI scale: " + std::to_string(next) + "%");
+    setStatus(format("UI scale: {0}%", {std::to_string(next)}));
 }
 
 void SettingsScreen::focusNext(bool down)
@@ -554,6 +595,7 @@ void SettingsScreen::focusNext(bool down)
             next == FocusCoordStylePrev || next == FocusCoordStyleNext ||
             next == FocusPieceSetPrev || next == FocusPieceSetNext ||
             next == FocusAnimDurPrev || next == FocusAnimDurNext ||
+            next == FocusLanguagePrev || next == FocusLanguageNext ||
             next == FocusSoundVolPrev || next == FocusSoundVolNext ||
             next == FocusUiScalePrev || next == FocusUiScaleNext)
             continue;
@@ -598,6 +640,8 @@ void SettingsScreen::handleEvent(const sf::Event& event)
     if (animCheck_.handleEvent(event, local)) return;
     if (animDurPrev_.handleEvent(event, local)) return;
     if (animDurNext_.handleEvent(event, local)) return;
+    if (languagePrev_.handleEvent(event, local)) return;
+    if (languageNext_.handleEvent(event, local)) return;
     if (highContrastCheck_.handleEvent(event, local)) return;
     if (reducedMotionCheck_.handleEvent(event, local)) return;
     if (soundCheck_.handleEvent(event, local)) return;
@@ -654,6 +698,9 @@ void SettingsScreen::draw(sf::RenderWindow& window)
     animDurPrev_.draw(window, font);
     animDurNext_.draw(window, font);
     animDurName_.draw(window, font);
+    languagePrev_.draw(window, font);
+    languageNext_.draw(window, font);
+    languageName_.draw(window, font);
     soundCheck_.draw(window, font);
     soundVolPrev_.draw(window, font);
     soundVolNext_.draw(window, font);

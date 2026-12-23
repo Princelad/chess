@@ -5,6 +5,7 @@
 #include "explorer_format.h"
 #include "move_quality.h"
 #include "study.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 #include "widgets/layout.h"
@@ -25,6 +26,9 @@
 
 namespace chess::client {
 
+using ui::strings::format;
+using ui::strings::tr;
+
 namespace {
 float evalToBarFraction(int cp)
 {
@@ -36,9 +40,10 @@ float evalToBarFraction(int cp)
 std::string formatEval(const PlyEval& e)
 {
     if (e.isMate) {
-        if (e.mateIn == 0) return "M0";
-        if (e.mateIn > 0) return "M+" + std::to_string(e.mateIn);
-        return "M" + std::to_string(e.mateIn);
+        if (e.mateIn == 0) return tr("M0");
+        if (e.mateIn > 0)
+            return format("M+{0}", {std::to_string(e.mateIn)});
+        return format("M{0}", {std::to_string(e.mateIn)});
     }
     float pawns = static_cast<float>(e.score_cp) / 100.f;
     char buf[32];
@@ -79,7 +84,7 @@ AnalysisScreen::AnalysisScreen(App& app,
     resultLabel_.setFontSize(14);
     resultLabel_.setColor(ui::pal::textMuted);
 
-    analysisLabel_.setText("Analysis");
+    analysisLabel_.setText(tr("Analysis"));
     analysisLabel_.setFontSize(18);
     analysisLabel_.setColor(ui::pal::textSecondary);
 
@@ -87,7 +92,7 @@ AnalysisScreen::AnalysisScreen(App& app,
     plyLabel_.setFontSize(14);
     plyLabel_.setColor(ui::pal::textFaded);
 
-    hint_.setText("Esc: back");
+    hint_.setText(tr("Esc: back"));
     hint_.setFontSize(12);
     hint_.setColor(ui::pal::stroke);
 
@@ -98,7 +103,7 @@ AnalysisScreen::AnalysisScreen(App& app,
 
     // 16.4 PV-arrows toggle: full principal-variation arrows on, the single
     // best-move arrow off. Persisted via the 9.5 config file.
-    pvToggle_.setLabel("PV arrows");
+    pvToggle_.setLabel(tr("PV arrows"));
     pvToggle_.setChecked(app.config().getBool("analysis.pv_arrows", false));
     pvToggle_.setOnToggle([this](bool on) {
         app_.config().set("analysis.pv_arrows", on ? "true" : "false");
@@ -108,7 +113,7 @@ AnalysisScreen::AnalysisScreen(App& app,
     // 21.1 explorer toggle: swaps the move list for archive statistics of
     // the shown position (server answers only when a live connection has an
     // archive, so an offline replay simply finds nothing).
-    explorerToggle_.setLabel("Explorer");
+    explorerToggle_.setLabel(tr("Explorer"));
     explorerToggle_.setChecked(app.config().getBool("analysis.explorer", false));
     explorerToggle_.setOnToggle([this](bool on) {
         app_.config().set("analysis.explorer", on ? "true" : "false");
@@ -122,18 +127,18 @@ AnalysisScreen::AnalysisScreen(App& app,
 
     // 21.3: PGN import / study controls. One field serves both roles — a
     // file path for Import, a study name for Save/Open; Enter imports.
-    pathField_.setPlaceholder("PGN path or study name");
+    pathField_.setPlaceholder(tr("PGN path or study name"));
     pathField_.setMaxLength(200);
     pathField_.setInputMode(InputMode::Utf8);
     pathField_.setOnCommit([this] { importPgnFile(pathField_.text()); });
 
-    importBtn_.setLabel("Import");
+    importBtn_.setLabel(tr("Import"));
     importBtn_.setStyle(ui::buttonCompact());
     importBtn_.setOnClick([this] { importPgnFile(pathField_.text()); });
-    saveStudyBtn_.setLabel("Save");
+    saveStudyBtn_.setLabel(tr("Save"));
     saveStudyBtn_.setStyle(ui::buttonCompact());
     saveStudyBtn_.setOnClick([this] { saveStudy(pathField_.text()); });
-    openStudyBtn_.setLabel("Open");
+    openStudyBtn_.setLabel(tr("Open"));
     openStudyBtn_.setStyle(ui::buttonCompact());
     openStudyBtn_.setOnClick([this] { openStudy(pathField_.text()); });
 
@@ -298,7 +303,7 @@ void AnalysisScreen::loadGame(Board initialBoard, std::vector<chess::Move> moves
 void AnalysisScreen::importPgnFile(const std::string& path)
 {
     if (path.empty()) {
-        setStatus("Type a PGN file path first");
+        setStatus(tr("Type a PGN file path first"));
         return;
     }
     // Audit 13: stat before reading — the old 2 MB cap ran after the whole
@@ -307,18 +312,18 @@ void AnalysisScreen::importPgnFile(const std::string& path)
     std::error_code sizeEc;
     const auto size = std::filesystem::file_size(path, sizeEc);
     if (!sizeEc && size > 2u * 1024u * 1024u) {
-        setStatus("PGN file too large");
+        setStatus(tr("PGN file too large"));
         return;
     }
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        setStatus("Can't open that file");
+        setStatus(tr("Can't open that file"));
         return;
     }
     std::string text((std::istreambuf_iterator<char>(in)),
                      std::istreambuf_iterator<char>());
     if (text.size() > 2u * 1024u * 1024u) {
-        setStatus("PGN file too large");
+        setStatus(tr("PGN file too large"));
         return;
     }
 
@@ -326,17 +331,17 @@ void AnalysisScreen::importPgnFile(const std::string& path)
     if (!game) {
         auto games = chess::parsePgnMulti(text);
         if (games.empty()) {
-            setStatus("That file is not a readable PGN");
+            setStatus(tr("That file is not a readable PGN"));
             return;
         }
         game = std::move(games.front());
     }
     if (game->moves.empty()) {
-        setStatus("That PGN has no moves");
+        setStatus(tr("That PGN has no moves"));
         return;
     }
     if (game->moves.size() > study::kMaxMoves) {
-        setStatus("That PGN is too long");
+        setStatus(tr("That PGN is too long"));
         return;
     }
 
@@ -344,7 +349,7 @@ void AnalysisScreen::importPgnFile(const std::string& path)
     if (!game->startPosition.empty()) {
         auto parsedStart = Board::fromFen(game->startPosition);
         if (!parsedStart) {
-            setStatus("That PGN has a bad FEN");
+            setStatus(tr("That PGN has a bad FEN"));
             return;
         }
         startBoard = *parsedStart;
@@ -369,14 +374,14 @@ void AnalysisScreen::importPgnFile(const std::string& path)
     const std::string count = std::to_string(sans.size());
     loadGame(std::move(startBoard), std::move(game->moves), std::move(sans),
              game->result);
-    setStatus("Imported " + count + " moves");
+    setStatus(format("Imported {0} moves", {count}));
 }
 
 void AnalysisScreen::saveStudy(const std::string& name)
 {
     const std::string path = study::pathFor(name);
     if (path.empty()) {
-        setStatus("Study name: 1-48 letters, digits, space, - or _");
+        setStatus(tr("Study name: 1-48 letters, digits, space, - or _"));
         return;
     }
 
@@ -397,47 +402,47 @@ void AnalysisScreen::saveStudy(const std::string& name)
         std::filesystem::path(path).parent_path(), ec);
     std::ofstream out(path, std::ios::trunc | std::ios::binary);
     if (!out) {
-        setStatus("Couldn't write the study file");
+        setStatus(tr("Couldn't write the study file"));
         return;
     }
     out << study::serialize(studyToSave);
-    setStatus("Saved study '" + name + "'");
+    setStatus(format("Saved study '{0}'", {name}));
 }
 
 void AnalysisScreen::openStudy(const std::string& name)
 {
     const std::string path = study::pathFor(name);
     if (path.empty()) {
-        setStatus("Study name: 1-48 letters, digits, space, - or _");
+        setStatus(tr("Study name: 1-48 letters, digits, space, - or _"));
         return;
     }
     // Audit 13: same pre-read size guard as importPgnFile.
     std::error_code sizeEc;
     const auto size = std::filesystem::file_size(path, sizeEc);
     if (!sizeEc && size > 2u * 1024u * 1024u) {
-        setStatus("Study file too large");
+        setStatus(tr("Study file too large"));
         return;
     }
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        setStatus("No study named '" + name + "'");
+        setStatus(format("No study named '{0}'", {name}));
         return;
     }
     std::string text((std::istreambuf_iterator<char>(in)),
                      std::istreambuf_iterator<char>());
     if (text.size() > 2u * 1024u * 1024u) {
-        setStatus("Study file too large");
+        setStatus(tr("Study file too large"));
         return;
     }
     auto parsed = study::parse(text);
     if (!parsed) {
-        setStatus("That file is not a study");
+        setStatus(tr("That file is not a study"));
         return;
     }
 
     auto startBoard = Board::fromFen(parsed->startFen);
     if (!startBoard) {
-        setStatus("That study has a bad FEN");
+        setStatus(tr("That study has a bad FEN"));
         return;
     }
     startBoard->setVariant(study::variantForTag(parsed->variant));
@@ -447,7 +452,7 @@ void AnalysisScreen::openStudy(const std::string& name)
     for (const std::string& san : parsed->sans) {
         auto move = san::fromSan(board, san);
         if (!move) {
-            setStatus("That study has an illegal move");
+            setStatus(tr("That study has an illegal move"));
             return;
         }
         moves.push_back(*move);
@@ -469,7 +474,7 @@ void AnalysisScreen::openStudy(const std::string& name)
             studyNotes[ply]);
     }
     app_.config().save();
-    setStatus("Opened study '" + name + "'");
+    setStatus(format("Opened study '{0}'", {name}));
 }
 
 void AnalysisScreen::refreshClassLayer()
@@ -539,7 +544,7 @@ void AnalysisScreen::refreshExplorer()
     explorerNote_.clear();
     explorerReplyFen_.clear();
     if (app_.connection().state() != ConnectionState::Connected) {
-        explorerNote_ = "Connect to a server to browse the archive";
+        explorerNote_ = tr("Connect to a server to browse the archive");
         explorerReplyFen_ = fen; // don't re-note every frame
         return;
     }
@@ -551,7 +556,7 @@ void AnalysisScreen::refreshExplorer()
         explorerWaiting_ = false;
         explorerRequestFen_.clear();
         explorerReplyFen_ = fen; // don't re-note every frame
-        explorerNote_ = "Connection lost - explorer not sent";
+        explorerNote_ = tr("Connection lost - explorer not sent");
     }
 }
 
@@ -831,12 +836,14 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     analysisLabel_.draw(window, font);
 
     plyLabel_.setText(exploreBoard_
-        ? "Exploring - Esc: return"
-        : "Position " + std::to_string(navigator_.currentPly())
-            + " / " + std::to_string(navigator_.totalPlies()));
+        ? tr("Exploring - Esc: return")
+        : format("Position {0} / {1}",
+                 {std::to_string(navigator_.currentPly()),
+                  std::to_string(navigator_.totalPlies())}));
     plyLabel_.draw(window, font);
 
-    hint_.setText(statusSec_ > 0.f ? safeTruncate(statusText_, 48) : "Esc: back");
+    hint_.setText(statusSec_ > 0.f
+        ? safeTruncate(statusText_, 48) : tr("Esc: back"));
     hint_.setColor(statusSec_ > 0.f ? ui::pal::textMuted : ui::pal::stroke);
     hint_.draw(window, font);
 }
@@ -980,12 +987,13 @@ void AnalysisScreen::drawEvalText(sf::RenderWindow& window)
             std::lock_guard<std::mutex> lock(evalMutex_);
             evalStr = formatEval(evals_[ply]);
         }
-        evalTextLabel_.setText("Eval: " + evalStr);
+        evalTextLabel_.setText(format("Eval: {0}", {evalStr}));
     }
     evalTextLabel_.draw(window, font);
 
     Color sideToMove = navigator_.board().sideToMove();
-    turnLabel_.setText(sideToMove == Color::White ? "White to move" : "Black to move");
+    turnLabel_.setText(sideToMove == Color::White
+        ? tr("White to move") : tr("Black to move"));
     turnLabel_.draw(window, font);
 }
 
@@ -1000,7 +1008,7 @@ void AnalysisScreen::drawExplorer(sf::RenderWindow& window)
     bg.draw(window);
 
     auto& font = app_.font();
-    sf::Text header(font, "Opening explorer", 14);
+    sf::Text header(font, tr("Opening explorer"), 14);
     header.setFillColor(ui::pal::textSecondary);
     header.setPosition({list.position.x + 6.f, list.position.y + 2.f});
     window.draw(header);
@@ -1009,10 +1017,10 @@ void AnalysisScreen::drawExplorer(sf::RenderWindow& window)
     constexpr float RowH = 18.f;
     std::string note;
     if (explorerWaiting_)
-        note = "Loading...";
+        note = tr("Loading...");
     else if (explorerRows_.empty())
         note = explorerNote_.empty()
-            ? "No archived games for this position" : explorerNote_;
+            ? tr("No archived games for this position") : explorerNote_;
     if (!note.empty()) {
         sf::Text noteText(font, safeTruncate(note, 62), 13);
         noteText.setFillColor(ui::pal::textMuted);

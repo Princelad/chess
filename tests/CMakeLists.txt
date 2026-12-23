@@ -70,6 +70,7 @@ if(BUILD_TESTING)
         client/game_over_transition_test.cpp
         client/screen_graveyard_test.cpp
         client/offer_prompt_test.cpp
+        client/strings_test.cpp
         uci/engine_test.cpp
         e2e/e2e_test.cpp
         e2e/rated_test.cpp
@@ -109,7 +110,8 @@ if(BUILD_TESTING)
 
     target_link_libraries(chess-tests PRIVATE chesscore chessnet chessclient chessserver chessuci chessdb GTest::gtest_main)
     target_compile_definitions(chess-tests PRIVATE
-        CHESS_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
+        CHESS_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets"
+        CHESS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
     if(WIN32)
         add_executable(mock_engine uci/mock_engine_main.cpp)

@@ -1,6 +1,7 @@
 #include "rush_screen.h"
 
 #include "ui/rounded_rect.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 #include "widgets/player_card.h"
@@ -11,6 +12,9 @@
 
 namespace chess::client {
 
+using ui::strings::format;
+using ui::strings::tr;
+
 RushScreen::RushScreen(App& app)
     : PuzzleScreen(app)
 {
@@ -18,10 +22,11 @@ RushScreen::RushScreen(App& app)
     // 0 as the backdrop; the mode-select overlay rides on top of it.
     const int width = App::WindowWidth;
     const float cardX = static_cast<float>((width - 280) / 2);
-    const char* labels[3];
-    labels[0] = "3 min";
-    labels[1] = "5 min";
-    labels[2] = "Survival";
+    const std::string labels[3] = {
+        tr("3 min"),
+        tr("5 min"),
+        tr("Survival"),
+    };
     const ui::ButtonStyle styles[3] = {
         ui::buttonConnect(), ui::buttonBlue(), ui::buttonPlum()};
     for (int i = 0; i < 3; ++i) {
@@ -36,7 +41,7 @@ RushScreen::RushScreen(App& app)
 
     // Repurpose the base's action column: Skip replaces Hint, Show solution
     // stays, Next is hidden while a run is live ("Play again" at the end).
-    hintBtn_.setLabel("Skip");
+    hintBtn_.setLabel(tr("Skip"));
     hintBtn_.setIcon(std::nullopt);
     hintBtn_.setStyle(ui::buttonAmber());
     hintBtn_.setOnClick([this] {
@@ -48,7 +53,7 @@ RushScreen::RushScreen(App& app)
             return;
         }
         rateAttempt(false);
-        setStatus("Skipped - streak reset.", 3.f);
+        setStatus(tr("Skipped - streak reset."), 3.f);
         armAdvance(0.5f);
     });
 }
@@ -76,7 +81,7 @@ void RushScreen::startRun(rush::Mode mode)
     advanceTimer_ = -1.f;
     run_ = rush::Run::start(mode, app_.config().getInt(rush::bestKey(mode), 0));
 
-    nextBtn_.setLabel("Next puzzle");
+    nextBtn_.setLabel(tr("Next puzzle"));
     loadPuzzle(filtered_[order_[0]]);
 }
 
@@ -94,16 +99,16 @@ void RushScreen::finishRun()
 
     std::string msg;
     if (rush::timed(run_.mode))
-        msg = "Time! Solved " + std::to_string(run_.score);
+        msg = format("Time! Solved {0}", {std::to_string(run_.score)});
     else
-        msg = "Run over. Solved " + std::to_string(run_.score);
+        msg = format("Run over. Solved {0}", {std::to_string(run_.score)});
     if (run_.beatBest)
-        msg += " - new best!";
+        msg = format("{0} - new best!", {msg});
     else
-        msg += " (best " + std::to_string(run_.best) + ")";
+        msg = format("{0} (best {1})", {msg, std::to_string(run_.best)});
     setStatus(msg, 999.f);
 
-    nextBtn_.setLabel("Play again");
+    nextBtn_.setLabel(tr("Play again"));
     nextBtn_.setEnabled(true);
 }
 
@@ -170,10 +175,10 @@ void RushScreen::onWrongMove()
         return;
     }
     if (rush::timed(run_.mode))
-        setStatus("Wrong - next puzzle. Streak reset to 0.", 4.f);
+        setStatus(tr("Wrong - next puzzle. Streak reset to 0."), 4.f);
     else
-        setStatus("Wrong - strike " + std::to_string(run_.strikes)
-                      + " of 3. Next puzzle.", 4.f);
+        setStatus(format("Wrong - strike {0} of 3. Next puzzle.",
+                         {std::to_string(run_.strikes)}), 4.f);
     armAdvance(0.8f);
 }
 
@@ -188,7 +193,7 @@ void RushScreen::revealSolution()
         finishRun();
         return;
     }
-    setStatus("Solution shown - streak reset.", 3.f);
+    setStatus(tr("Solution shown - streak reset."), 3.f);
     armAdvance(1.2f);
 }
 
@@ -258,7 +263,7 @@ void RushScreen::update(float dtSec)
     // solverTurn() guard covers a stall mid-animation).
     run_.tick(dtSec);
     if (run_.over) {
-        if (nextBtn_.label() != "Play again")
+        if (nextBtn_.label() != tr("Play again"))
             finishRun();
         return;
     }
@@ -303,12 +308,12 @@ void RushScreen::drawSelectPanel(sf::RenderWindow& window)
 
     const float px = panelLayout_.panelX + panelLayout_.buttonInsetX;
 
-    sf::Text title(font, "Puzzle Rush", 16);
+    sf::Text title(font, tr("Puzzle Rush"), 16);
     title.setFillColor(ui::pal::textPrimary);
     title.setPosition({px, panelLayout_.puzzleTitleY});
     window.draw(title);
 
-    sf::Text sub(font, "Solve as many as you can", 14);
+    sf::Text sub(font, tr("Solve as many as you can"), 14);
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({px, panelLayout_.puzzleStreakY});
     window.draw(sub);
@@ -316,9 +321,9 @@ void RushScreen::drawSelectPanel(sf::RenderWindow& window)
     for (int i = 0; i < 3; ++i) {
         const auto mode = static_cast<rush::Mode>(i);
         const int best = app_.config().getInt(rush::bestKey(mode), 0);
-        std::string text = rush::label(mode);
+        std::string text = tr(rush::label(mode));
         if (best > 0)
-            text += "  -  best " + std::to_string(best);
+            text = format("{0}  -  best {1}", {text, std::to_string(best)});
         modeBtns_[i].setLabel(text);
         modeBtns_[i].draw(window, font);
     }
@@ -332,7 +337,7 @@ void RushScreen::drawRunPanel(sf::RenderWindow& window)
     const auto* puzzle = current();
 
     sf::Text title(font,
-                   std::string("Puzzle Rush - ") + rush::label(run_.mode),
+                   format("Puzzle Rush - {0}", {tr(rush::label(run_.mode))}),
                    15);
     title.setFillColor(ui::pal::textPrimary);
     title.setPosition({px, panelLayout_.puzzleTitleY});
@@ -361,11 +366,11 @@ void RushScreen::drawRunPanel(sf::RenderWindow& window)
         window.draw(clockText);
     }
 
-    std::string runLine = "Solved " + std::to_string(run_.score)
-        + "   streak " + std::to_string(run_.streak)
-        + "   best " + std::to_string(run_.best);
+    std::string runLine = format("Solved {0}   streak {1}   best {2}",
+        {std::to_string(run_.score), std::to_string(run_.streak),
+         std::to_string(run_.best)});
     if (run_.beatBest)
-        runLine += "   NEW BEST!";
+        runLine = format("{0}   NEW BEST!", {runLine});
     sf::Text runText(font, runLine, 14);
     runText.setFillColor(run_.beatBest ? ui::pal::warnBanner
                                        : ui::pal::streakSage);

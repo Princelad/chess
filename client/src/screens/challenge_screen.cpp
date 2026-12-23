@@ -1,6 +1,7 @@
 #include "challenge_screen.h"
 
 #include "game_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 
 #include <SFML/Window/Clipboard.hpp>
@@ -9,6 +10,9 @@
 #include <optional>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -19,12 +23,12 @@ constexpr std::array<const char*, 7> TimeControlPresets = {
 constexpr std::array<const char*, 2> VariantPresets = {
     "", chess::net::Chess960Variant};
 
-const char* colorLabel(int index)
+std::string colorLabel(int index)
 {
     switch (index) {
-        case 0:  return "White";
-        case 1:  return "Black";
-        default: return "Random";
+        case 0:  return tr("White");
+        case 1:  return tr("Black");
+        default: return tr("Random");
     }
 }
 
@@ -42,12 +46,12 @@ ChallengeScreen::ChallengeScreen(App& app, std::string timeControl,
     for (std::size_t i = 0; i < VariantPresets.size(); ++i)
         if (variant_ == VariantPresets[i]) variantIndex_ = i;
 
-    title_.setText("Play a friend");
+    title_.setText(tr("Play a friend"));
     title_.setFontSize(ui::type::Display);
     title_.setColor(ui::pal::white);
 
-    hint_.setText("Create a code and share it, or join a friend's code. "
-                  "Esc to go back.");
+    hint_.setText(tr("Create a code and share it, or join a friend's code. "
+                     "Esc to go back."));
     hint_.setFontSize(ui::type::Body);
     hint_.setColor(ui::pal::textFaded);
 
@@ -57,10 +61,10 @@ ChallengeScreen::ChallengeScreen(App& app, std::string timeControl,
     codeLabel_.setFontSize(ui::type::Result);
     codeLabel_.setColor(ui::pal::ok);
 
-    tcLabel_.setText("Time control:");
-    variantLabel_.setText("Variant:");
-    colorLabel_.setText("Seat:");
-    joinLabel_.setText("Code:");
+    tcLabel_.setText(tr("Time control:"));
+    variantLabel_.setText(tr("Variant:"));
+    colorLabel_.setText(tr("Seat:"));
+    joinLabel_.setText(tr("Code:"));
     for (auto* label : {&tcLabel_, &variantLabel_, &colorLabel_, &joinLabel_}) {
         label->setFontSize(ui::type::Heading);
         label->setColor(ui::pal::textSecondary);
@@ -73,28 +77,28 @@ ChallengeScreen::ChallengeScreen(App& app, std::string timeControl,
     colorBtn_.setStyle(ui::buttonCycle());
     colorBtn_.setOnClick([this] { cycleColor(); });
 
-    createBtn_.setLabel("Create code");
+    createBtn_.setLabel(tr("Create code"));
     createBtn_.setStyle(ui::buttonConnect());
     createBtn_.setOnClick([this] { createChallenge(); });
 
-    joinBtn_.setLabel("Join");
+    joinBtn_.setLabel(tr("Join"));
     joinBtn_.setStyle(ui::buttonInfo());
     joinBtn_.setOnClick([this] { joinChallenge(); });
 
-    copyBtn_.setLabel("Copy");
+    copyBtn_.setLabel(tr("Copy"));
     copyBtn_.setStyle(ui::buttonMint());
     copyBtn_.setOnClick([this] {
         sf::Clipboard::setString(code_);
-        status_.setText("Code copied.");
+        status_.setText(tr("Code copied."));
         status_.setColor(ui::pal::ok);
     });
 
-    cancelBtn_.setLabel("Cancel");
+    cancelBtn_.setLabel(tr("Cancel"));
     cancelBtn_.setStyle(ui::buttonDangerMuted());
     cancelBtn_.setOnClick([this] { cancelChallenge(); });
 
     joinField_.setMaxLength(16);
-    joinField_.setPlaceholder("ABC123");
+    joinField_.setPlaceholder(tr("ABC123"));
     joinField_.setOnCommit([this] { joinChallenge(); });
 
     updateLabels();
@@ -128,12 +132,12 @@ void ChallengeScreen::layoutWidgets()
 void ChallengeScreen::updateLabels()
 {
     tcBtn_.setLabel(TimeControlPresets[tcIndex_][0] == '\0'
-        ? "Time control: unlimited"
-        : std::string("Time control: ") + TimeControlPresets[tcIndex_]);
+        ? tr("Time control: unlimited")
+        : format("Time control: {0}", {std::string(TimeControlPresets[tcIndex_])}));
     variantBtn_.setLabel(VariantPresets[variantIndex_][0] == '\0'
-        ? "Variant: Standard"
-        : std::string("Variant: ") + VariantPresets[variantIndex_]);
-    colorBtn_.setLabel(std::string("Seat: ") + colorLabel(colorIndex_));
+        ? tr("Variant: Standard")
+        : format("Variant: {0}", {std::string(VariantPresets[variantIndex_])}));
+    colorBtn_.setLabel(format("Seat: {0}", {colorLabel(colorIndex_)}));
 }
 
 void ChallengeScreen::cycleTimeControl()
@@ -162,11 +166,11 @@ void ChallengeScreen::createChallenge()
         return;
     if (!app_.connection().send(chess::net::ChallengeCreateMsg{
             timeControl_, variant_, colorIndex_, guestName_})) {
-        status_.setText("Connection lost - challenge not created");
+        status_.setText(tr("Connection lost - challenge not created"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
-    status_.setText("Creating...");
+    status_.setText(tr("Creating..."));
     status_.setColor(ui::pal::textSoft);
 }
 
@@ -176,11 +180,11 @@ void ChallengeScreen::joinChallenge()
         return;
     if (!app_.connection().send(chess::net::ChallengeAcceptMsg{
             joinField_.text(), guestName_})) {
-        status_.setText("Connection lost - challenge not joined");
+        status_.setText(tr("Connection lost - challenge not joined"));
         status_.setColor(ui::pal::warnBanner);
         return;
     }
-    status_.setText("Joining...");
+    status_.setText(tr("Joining..."));
     status_.setColor(ui::pal::textSoft);
 }
 
@@ -191,7 +195,7 @@ void ChallengeScreen::cancelChallenge()
     app_.connection().send(chess::net::ChallengeCancelMsg{code_});
     code_.clear();
     codeLabel_.setText("");
-    status_.setText("Challenge cancelled.");
+    status_.setText(tr("Challenge cancelled."));
     status_.setColor(ui::pal::textSoft);
 }
 
@@ -257,8 +261,8 @@ void ChallengeScreen::update(float dtSec)
                 std::get_if<chess::net::ChallengeCreatedMsg>(&msg)) {
             code_ = created->code;
             codeLabel_.setText(code_);
-            status_.setText(
-                "Waiting for your friend - share this code. 10 minutes left.");
+            status_.setText(tr(
+                "Waiting for your friend - share this code. 10 minutes left."));
             status_.setColor(ui::pal::textSoft);
             continue;
         }
@@ -275,7 +279,8 @@ void ChallengeScreen::update(float dtSec)
 
     if (app_.connection().state() == ConnectionState::Disconnected) {
         status_.setText(app_.connection().error().empty()
-            ? "Connection lost" : "Connection lost - " + app_.connection().error());
+            ? tr("Connection lost")
+            : format("Connection lost - {0}", {app_.connection().error()}));
         status_.setColor(ui::pal::warnBanner);
     }
 }

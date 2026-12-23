@@ -6,6 +6,7 @@
 #include "puzzle_screen.h"
 #include "rush_screen.h"
 #include "settings_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "version.h"
 #include "widgets/layout.h"
@@ -13,6 +14,9 @@
 #include <cstdlib>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 constexpr float TitleY = 80.f;
@@ -31,7 +35,7 @@ MenuScreen::MenuScreen(App& app)
         "Settings"
     };
     for (int i = 0; i < EntryCount; ++i) {
-        entries_[i].setLabel(Labels[i]);
+        entries_[i].setLabel(tr(Labels[i]));
         entries_[i].setEnabled(true);
         entries_[i].setOnClick([this, i] {
             if (i == 0) {
@@ -52,16 +56,16 @@ MenuScreen::MenuScreen(App& app)
     }
     entries_[0].setFocused(true);
 
-    title_.setText("Chess");
+    title_.setText(tr("Chess"));
     title_.setFontSize(ui::type::Display);
     title_.setColor(ui::pal::textPrimary);
 
-    hint_.setText("Mouse or arrow keys + Enter");
+    hint_.setText(tr("Mouse or arrow keys + Enter"));
     hint_.setFontSize(ui::type::Body);
     hint_.setColor(ui::pal::textGhost);
 
     // 14.5 runtime chrome: version badge, bottom right corner.
-    version_.setText(std::string("v") + kAppVersion);
+    version_.setText(format("v{0}", {kAppVersion}));
     version_.setFontSize(ui::type::Caption);
     version_.setColor(ui::pal::textGhost);
 

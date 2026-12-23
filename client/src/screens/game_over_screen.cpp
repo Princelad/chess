@@ -1,5 +1,6 @@
 #include "game_over_screen.h"
 
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "analysis_screen.h"
 #include "game_screen.h"
@@ -10,6 +11,9 @@
 #include "widgets/layout.h"
 
 namespace chess::client {
+
+using ui::strings::tr;
+using ui::strings::format;
 
 namespace {
 constexpr float BtnW = 200.f;
@@ -52,31 +56,31 @@ GameOverScreen::GameOverScreen(App& app,
 {
     std::string reasonStr;
     switch (reason) {
-        case net::GameOverReason::Checkmate:          reasonStr = "Checkmate"; break;
-        case net::GameOverReason::Stalemate:          reasonStr = "Stalemate"; break;
-        case net::GameOverReason::FiftyMove:          reasonStr = "Fifty-move rule"; break;
-        case net::GameOverReason::Repetition:         reasonStr = "Threefold repetition"; break;
-        case net::GameOverReason::InsufficientMaterial: reasonStr = "Insufficient material"; break;
-        case net::GameOverReason::Resignation:        reasonStr = "Resignation"; break;
-        case net::GameOverReason::Disconnection:      reasonStr = "Disconnection"; break;
-        case net::GameOverReason::Abort:              reasonStr = "Aborted"; break;
-        case net::GameOverReason::AgreedDraw:         reasonStr = "Draw by agreement"; break;
-        case net::GameOverReason::Timeout:            reasonStr = "Won on time"; break;
-        case net::GameOverReason::KingToCenter:       reasonStr = "King reached the centre"; break;
-        case net::GameOverReason::ThreeChecks:        reasonStr = "Three checks"; break;
-        case net::GameOverReason::AntichessWin:       reasonStr = "No material left"; break;
-        case net::GameOverReason::VariantDraw:        reasonStr = "Variant draw"; break;
-        default:                                      reasonStr = "Unknown"; break;
+        case net::GameOverReason::Checkmate:          reasonStr = tr("Checkmate"); break;
+        case net::GameOverReason::Stalemate:          reasonStr = tr("Stalemate"); break;
+        case net::GameOverReason::FiftyMove:          reasonStr = tr("Fifty-move rule"); break;
+        case net::GameOverReason::Repetition:         reasonStr = tr("Threefold repetition"); break;
+        case net::GameOverReason::InsufficientMaterial: reasonStr = tr("Insufficient material"); break;
+        case net::GameOverReason::Resignation:        reasonStr = tr("Resignation"); break;
+        case net::GameOverReason::Disconnection:      reasonStr = tr("Disconnection"); break;
+        case net::GameOverReason::Abort:              reasonStr = tr("Aborted"); break;
+        case net::GameOverReason::AgreedDraw:         reasonStr = tr("Draw by agreement"); break;
+        case net::GameOverReason::Timeout:            reasonStr = tr("Won on time"); break;
+        case net::GameOverReason::KingToCenter:       reasonStr = tr("King reached the centre"); break;
+        case net::GameOverReason::ThreeChecks:        reasonStr = tr("Three checks"); break;
+        case net::GameOverReason::AntichessWin:       reasonStr = tr("No material left"); break;
+        case net::GameOverReason::VariantDraw:        reasonStr = tr("Variant draw"); break;
+        default:                                      reasonStr = tr("Unknown"); break;
     }
 
     std::string resultStr;
     switch (result) {
-        case net::GameResult::WhiteWins:   resultStr = "White wins"; break;
-        case net::GameResult::BlackWins:   resultStr = "Black wins"; break;
-        case net::GameResult::Draw:        resultStr = "Draw"; break;
-        case net::GameResult::Resignation: resultStr = "Resignation"; break;
-        case net::GameResult::Abort:       resultStr = "Game aborted"; break;
-        default:                           resultStr = "Unknown"; break;
+        case net::GameResult::WhiteWins:   resultStr = tr("White wins"); break;
+        case net::GameResult::BlackWins:   resultStr = tr("Black wins"); break;
+        case net::GameResult::Draw:        resultStr = tr("Draw"); break;
+        case net::GameResult::Resignation: resultStr = tr("Resignation"); break;
+        case net::GameResult::Abort:       resultStr = tr("Game aborted"); break;
+        default:                           resultStr = tr("Unknown"); break;
     }
 
     switch (result) {
@@ -88,7 +92,7 @@ GameOverScreen::GameOverScreen(App& app,
             resultText_ = resultStr;
             break;
         default:
-            resultText_ = reasonStr + " - " + resultStr;
+            resultText_ = format("{0} - {1}", {reasonStr, resultStr});
             break;
     }
 
@@ -96,18 +100,18 @@ GameOverScreen::GameOverScreen(App& app,
     resultLabel_.setFontSize(ui::type::Result);
     resultLabel_.setColor(ui::pal::white);
 
-    reasonLabel_.setText("(" + reasonText_ + ")");
+    reasonLabel_.setText(format("({0})", {reasonText_}));
     reasonLabel_.setFontSize(ui::type::Heading);
     reasonLabel_.setColor(ui::pal::textMuted);
 
     statusLabel_.setFontSize(ui::type::Body);
     statusLabel_.setColor(ui::pal::warnSoft);
 
-    hint_.setText("Tab to switch, Enter to select");
+    hint_.setText(tr("Tab to switch, Enter to select"));
     hint_.setFontSize(ui::type::Body);
     hint_.setColor(ui::pal::textGhost);
 
-    rematchBtn_.setLabel("Rematch");
+    rematchBtn_.setLabel(tr("Rematch"));
     rematchBtn_.setStyle(ui::buttonSuccess());
     rematchBtn_.setOnClick([this] { activateRematch(); });
 
@@ -116,20 +120,20 @@ GameOverScreen::GameOverScreen(App& app,
     // arena pairing is the "again" channel and arrives in the lobby (or
     // right here, pulling this seat back into GameScreen automatically).
     if (arena_) {
-        rematchBtn_.setLabel(arenaRounds_ > 0 ? "Return to Swiss"
-                                              : "Return to arena");
+        rematchBtn_.setLabel(arenaRounds_ > 0 ? tr("Return to Swiss")
+                                              : tr("Return to arena"));
         rematchBtn_.setOnClick([this] { activateArenaLobby(); });
     }
 
-    offerAcceptBtn_.setLabel("Accept");
+    offerAcceptBtn_.setLabel(tr("Accept"));
     offerAcceptBtn_.setStyle(ui::buttonSuccess());
     offerAcceptBtn_.setOnClick([this] { acceptRematch(); });
 
-    offerDeclineBtn_.setLabel("Decline");
+    offerDeclineBtn_.setLabel(tr("Decline"));
     offerDeclineBtn_.setStyle(ui::buttonDangerMuted());
     offerDeclineBtn_.setOnClick([this] { declineRematch(); });
 
-    analyzeBtn_.setLabel("Analyze");
+    analyzeBtn_.setLabel(tr("Analyze"));
     analyzeBtn_.setStyle(ui::buttonInfo());
     analyzeBtn_.setOnClick([this] { activateAnalyze(); });
 
@@ -140,33 +144,33 @@ GameOverScreen::GameOverScreen(App& app,
     const bool enginePlayable = chess::variantEnginePlayable(
         chess::variantFromTag(arenaVariant_).value_or(chess::Variant::Standard));
     analyzeBtn_.setEnabled(!moves_.empty() && enginePlayable);
-    reportBtn_.setLabel("Report");
+    reportBtn_.setLabel(tr("Report"));
     reportBtn_.setStyle(ui::buttonInfo());
     reportBtn_.setOnClick([this] { activateReport(); });
     reportBtn_.setEnabled(!sanMoves_.empty() && enginePlayable
         && app_.evalHarness().ensureEngine()
         && app_.evalHarness().hasEngine());
 
-    archiveBtn_.setLabel("Match archive");
+    archiveBtn_.setLabel(tr("Match archive"));
     archiveBtn_.setStyle(ui::buttonBlue());
     archiveBtn_.setOnClick([this] { activateArchive(); });
     // Browsing needs the live socket of the just-finished game.
     archiveBtn_.setEnabled(
         app_.connection().state() == ConnectionState::Connected);
 
-    profileBtn_.setLabel("Profile");
+    profileBtn_.setLabel(tr("Profile"));
     profileBtn_.setStyle(ui::buttonBlue());
     profileBtn_.setOnClick([this] { activateProfile(); });
     profileBtn_.setEnabled(!opponentName_.empty()
         && app_.connection().state() == ConnectionState::Connected);
 
-    reportPlayerBtn_.setLabel("Report player");
+    reportPlayerBtn_.setLabel(tr("Report player"));
     reportPlayerBtn_.setStyle(ui::buttonDangerMuted());
     reportPlayerBtn_.setOnClick([this] { activateReportPlayer(); });
     reportPlayerBtn_.setEnabled(!opponentName_.empty()
         && app_.connection().state() == ConnectionState::Connected);
 
-    menuBtn_.setLabel("Menu");
+    menuBtn_.setLabel(tr("Menu"));
     menuBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     menuBtn_.setStyle(ui::buttonPlain());
     menuBtn_.setOnClick([this] { activateMenu(); });
@@ -293,13 +297,13 @@ void GameOverScreen::activateRematch()
 {
     if (rematchPhase_ != RematchPhase::Idle) return;
     if (app_.connection().state() != ConnectionState::Connected) {
-        setStatusText("Not connected - no rematch");
+        setStatusText(tr("Not connected - no rematch"));
         return;
     }
     if (app_.connection().send(chess::net::RematchRequestMsg{})) {
         rematchPhase_ = RematchPhase::Sent;
         rematchBtn_.setEnabled(false);
-        setStatusText("Rematch offered - waiting for the opponent...");
+        setStatusText(tr("Rematch offered - waiting for the opponent..."));
     }
 }
 
@@ -311,8 +315,8 @@ void GameOverScreen::activateArenaLobby()
     // refuse with a note instead of opening a dead lobby.
     if (app_.connection().state() != ConnectionState::Connected) {
         setStatusText(arenaRounds_ > 0
-            ? "Not connected - return to the Swiss event from the menu"
-            : "Not connected - return to the arena from the menu");
+            ? tr("Not connected - return to the Swiss event from the menu")
+            : tr("Not connected - return to the arena from the menu"));
         return;
     }
     // The join name rides along for guests (the server ignores it on
@@ -346,7 +350,7 @@ void GameOverScreen::acceptRematch()
         rematchPhase_ = RematchPhase::Sent;
         offerAcceptBtn_.setEnabled(false);
         offerDeclineBtn_.setEnabled(false);
-        setStatusText("Starting the rematch...");
+        setStatusText(tr("Starting the rematch..."));
     }
 }
 
@@ -355,7 +359,7 @@ void GameOverScreen::declineRematch()
     if (rematchPhase_ != RematchPhase::Offered) return;
     if (app_.connection().send(chess::net::RematchDeclineMsg{})) {
         // No echo comes back for a plain decline (it is not the request).
-        enterIdleRematch("Rematch declined");
+        enterIdleRematch(tr("Rematch declined"));
     }
 }
 
@@ -405,9 +409,9 @@ void GameOverScreen::activateReportPlayer()
     if (app_.connection().send(chess::net::ReportPlayerMsg{
             opponentName_, "Suspected fair play"})) {
         reportPlayerBtn_.setEnabled(false);
-        setStatusText("Report sent");
+        setStatusText(tr("Report sent"));
     } else {
-        setStatusText("Connection lost - report not sent");
+        setStatusText(tr("Connection lost - report not sent"));
     }
 }
 
@@ -499,7 +503,7 @@ void GameOverScreen::update(float /*dtSec*/)
             rematchBtn_.setEnabled(false);
             offerAcceptBtn_.setEnabled(true);
             offerDeclineBtn_.setEnabled(true);
-            setStatusText("Opponent offers a rematch");
+            setStatusText(tr("Opponent offers a rematch"));
             offerAcceptBtn_.setFocused(true);
             rematchBtn_.setFocused(false);
             offerDeclineBtn_.setFocused(false);
@@ -509,8 +513,8 @@ void GameOverScreen::update(float /*dtSec*/)
         if (auto* decline = std::get_if<chess::net::ServerRematchDeclineMsg>(
                 &msg)) {
             enterIdleRematch(decline->withdrawn
-                                 ? "Rematch offer withdrawn"
-                                 : "Rematch declined");
+                                 ? tr("Rematch offer withdrawn")
+                                 : tr("Rematch declined"));
             continue;
         }
         if (auto* profileMsg = std::get_if<chess::net::ProfileMsg>(&msg)) {

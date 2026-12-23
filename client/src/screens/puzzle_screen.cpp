@@ -3,6 +3,7 @@
 #include "daily.h"
 #include "motion.h"
 #include "puzzle_tactics.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "asset_paths.h"
 #include "keyboard.h"
@@ -17,6 +18,9 @@
 #include <ctime>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 PuzzleScreen::PuzzleScreen(App& app, bool daily)
     : app_(app)
@@ -39,7 +43,7 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
     if (!puzzles_.empty())
         loadPuzzle(filtered_.empty() ? 0 : filtered_.front());
     else
-        setStatus("No puzzles found (missing puzzles.pgn)", 999.f);
+        setStatus(tr("No puzzles found (missing puzzles.pgn)"), 999.f);
 
     // 17.2: session day + the Daily button (normal mode only).
     {
@@ -47,7 +51,7 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
             std::chrono::system_clock::now().time_since_epoch());
         today_ = static_cast<int>(hours.count() / 24);
     }
-    dailyBtn_.setLabel("Daily puzzle");
+    dailyBtn_.setLabel(tr("Daily puzzle"));
     dailyBtn_.setIcon(std::nullopt);
     dailyBtn_.setStyle(ui::buttonInfo());
     dailyBtn_.setRect(sf::FloatRect(
@@ -71,23 +75,23 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
             {panelLayout_.buttonWidth, panelLayout_.buttonHeight}));
     };
 
-    hintBtn_.setLabel("Hint");
+    hintBtn_.setLabel(tr("Hint"));
     hintBtn_.setIcon(ui::icons::IconKind::Bulb);
     hintBtn_.setStyle(ui::buttonHint());
     place(hintBtn_, 3);
     hintBtn_.setOnClick([this] { hint(); });
 
-    solutionBtn_.setLabel("Show solution");
+    solutionBtn_.setLabel(tr("Show solution"));
     solutionBtn_.setStyle(ui::buttonAmber());
     place(solutionBtn_, 2);
     solutionBtn_.setOnClick([this] { revealSolution(); });
 
-    nextBtn_.setLabel("Next puzzle");
+    nextBtn_.setLabel(tr("Next puzzle"));
     nextBtn_.setStyle(ui::buttonGreen());
     place(nextBtn_, 1);
     nextBtn_.setOnClick([this] { nextPuzzle(); });
 
-    backBtn_.setLabel("Menu");
+    backBtn_.setLabel(tr("Menu"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
     place(backBtn_, 0);
@@ -112,8 +116,8 @@ void PuzzleScreen::rebuildThemeFilter()
             == themes.end())
         themeFilter_.clear(); // stale hand-edited / removed tag -> All
     filtered_ = puzzleIndicesForTheme(puzzles_, themeFilter_);
-    themeBtn_.setLabel(themeFilter_.empty() ? "Theme: All"
-                                            : "Theme: " + themeFilter_);
+    themeBtn_.setLabel(format("Theme: {0}",
+        {themeFilter_.empty() ? tr("All") : themeFilter_}));
 }
 
 void PuzzleScreen::cycleThemeFilter()
@@ -176,14 +180,13 @@ std::string PuzzleScreen::themeAccuracyLine() const
         attempts = cfg.getInt(base + ".attempts", 0);
         solved = cfg.getInt(base + ".solved", 0);
     }
+    const std::string label = themeFilter_.empty() ? tr("Themes") : themeFilter_;
     if (attempts <= 0)
-        return (themeFilter_.empty() ? std::string("Themes")
-                                     : themeFilter_)
-            + ": no attempts yet";
+        return format("{0}: no attempts yet", {label});
     const int pct = tactics::accuracyPercent(solved, attempts);
-    return (themeFilter_.empty() ? std::string("Themes") : themeFilter_)
-        + ": " + std::to_string(solved) + "/" + std::to_string(attempts)
-        + " (" + std::to_string(pct) + "%)";
+    return format("{0}: {1}/{2} ({3}%)", {label, std::to_string(solved),
+                                         std::to_string(attempts),
+                                         std::to_string(pct)});
 }
 
 void PuzzleScreen::loadPuzzle(int index)
@@ -276,7 +279,7 @@ void PuzzleScreen::tryMove(int targetFile, int targetRank)
     }
 
     if (!found) {
-        setStatus("Illegal move", 2.f);
+        setStatus(tr("Illegal move"), 2.f);
         deselect();
         return;
     }
@@ -416,7 +419,8 @@ void PuzzleScreen::onSolved()
     streak_.onSolved();
     app_.config().setInt("puzzle.best_streak", streak_.best);
     app_.config().save();
-    setStatus("Solved! Streak " + std::to_string(streak_.current), 5.f);
+    setStatus(format("Solved! Streak {0}",
+                     {std::to_string(streak_.current)}), 5.f);
 
     // 17.2: every solve counts toward all-time; the daily also marks its
     // day + streak (a skipped day resets via daily::solveStreak).
@@ -429,8 +433,8 @@ void PuzzleScreen::onSolved()
         app_.config().setInt("puzzle.daily_last", today_);
         app_.config().setInt("puzzle.daily_streak", streak);
         dailyStreak_ = streak;
-        setStatus("Daily solved! Streak " + std::to_string(streak)
-                      + " - come back tomorrow.", 999.f);
+        setStatus(format("Daily solved! Streak {0} - come back tomorrow.",
+                         {std::to_string(streak)}), 999.f);
     }
     app_.config().save();
 }
@@ -439,7 +443,7 @@ void PuzzleScreen::onWrongMove()
 {
     rateAttempt(false);
     streak_.onFail();
-    setStatus("Not the move - puzzle restarted. Streak reset to 0.", 4.f);
+    setStatus(tr("Not the move - puzzle restarted. Streak reset to 0."), 4.f);
     deselect();
     clearBoardInput();
     const std::string text = status_;
@@ -466,7 +470,7 @@ void PuzzleScreen::hint()
         annotations_.clear();
         annotations_.toggleCircle(static_cast<int>(chess::fileOf(m.from)),
                                   static_cast<int>(chess::rankOf(m.from)));
-        setStatus("Hint: the mouse may circle the piece", 4.f);
+        setStatus(tr("Hint: the mouse may circle the piece"), 4.f);
     } else if (hintLevel_ == 1) {
         ++hintLevel_;
         const auto& m = puzzle->solution[solutionPly_];
@@ -474,9 +478,9 @@ void PuzzleScreen::hint()
                               static_cast<int>(chess::rankOf(m.from)),
                               static_cast<int>(chess::fileOf(m.to)),
                               static_cast<int>(chess::rankOf(m.to)));
-        setStatus("Arrow shows the full move", 4.f);
+        setStatus(tr("Arrow shows the full move"), 4.f);
     } else {
-        setStatus("The move is marked - play it!", 2.f);
+        setStatus(tr("The move is marked - play it!"), 2.f);
     }
 }
 
@@ -521,9 +525,9 @@ void PuzzleScreen::revealSolution()
     revealLine();
 
     if (daily_)
-        setStatus("Solution shown - come back tomorrow for a new daily.", 6.f);
+        setStatus(tr("Solution shown - come back tomorrow for a new daily."), 6.f);
     else
-        setStatus("Solution shown - streak reset. Press Next.", 6.f);
+        setStatus(tr("Solution shown - streak reset. Press Next."), 6.f);
 }
 
 void PuzzleScreen::nextPuzzle()
@@ -549,7 +553,7 @@ void PuzzleScreen::enterDailyMode()
     daily_ = true;
     refreshDailyStats();
     loadPuzzle(daily::dailyIndex(today_, static_cast<int>(puzzles_.size())));
-    nextBtn_.setLabel("Back to puzzles");
+    nextBtn_.setLabel(tr("Back to puzzles"));
 
     if (daily::solvedToday(app_.config().getInt("puzzle.daily_last", -1),
                            today_)) {
@@ -557,9 +561,8 @@ void PuzzleScreen::enterDailyMode()
         revealed_ = true;
         hintLevel_ = 2;
         revealLine();
-        setStatus("Daily solved - streak "
-                      + std::to_string(dailyStreak_)
-                      + ". Come back tomorrow!", 999.f);
+        setStatus(format("Daily solved - streak {0}. Come back tomorrow!",
+                         {std::to_string(dailyStreak_)}), 999.f);
     } else {
         refreshStatus();
     }
@@ -568,7 +571,7 @@ void PuzzleScreen::enterDailyMode()
 void PuzzleScreen::leaveDailyMode()
 {
     daily_ = false;
-    nextBtn_.setLabel("Next puzzle");
+    nextBtn_.setLabel(tr("Next puzzle"));
     if (!filtered_.empty())
         loadPuzzle(filtered_.front());
 }
@@ -623,33 +626,32 @@ void PuzzleScreen::refreshStatus()
 {
     const auto* puzzle = current();
     if (!puzzle) {
-        setStatus("No puzzles found (missing puzzles.pgn)", 999.f);
+        setStatus(tr("No puzzles found (missing puzzles.pgn)"), 999.f);
         return;
     }
     if (daily_) {
         refreshDailyStats();
         if (daily::solvedToday(app_.config().getInt("puzzle.daily_last", -1),
                                today_))
-            setStatus("Daily solved - streak "
-                          + std::to_string(dailyStreak_)
-                          + ". Come back tomorrow!", 999.f);
+            setStatus(format("Daily solved - streak {0}. Come back tomorrow!",
+                             {std::to_string(dailyStreak_)}), 999.f);
         else {
-            const char* side =
-                puzzle->solverColor == chess::Color::White ? "White" : "Black";
-            setStatus(std::string(side) + " to move - mate in " +
-                          std::to_string(puzzle->mateIn()), 999.f);
+            const std::string side = tr(
+                puzzle->solverColor == chess::Color::White ? "White" : "Black");
+            setStatus(format("{0} to move - mate in {1}",
+                             {side, std::to_string(puzzle->mateIn())}), 999.f);
         }
         return;
     }
     if (solved_) {
-        setStatus("Solved! Streak " + std::to_string(streak_.current) +
-                      "  -  next puzzle?", 999.f);
+        setStatus(format("Solved! Streak {0}  -  next puzzle?",
+                         {std::to_string(streak_.current)}), 999.f);
         return;
     }
-    const char* side =
-        puzzle->solverColor == chess::Color::White ? "White" : "Black";
-    setStatus(std::string(side) + " to move - mate in " +
-                  std::to_string(puzzle->mateIn()), 999.f);
+    const std::string side = tr(
+        puzzle->solverColor == chess::Color::White ? "White" : "Black");
+    setStatus(format("{0} to move - mate in {1}",
+                     {side, std::to_string(puzzle->mateIn())}), 999.f);
 }
 
 PromoCell PuzzleScreen::promoCell(int index) const
@@ -963,16 +965,16 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
 
     auto& font = app_.font();
     const auto* puzzle = current();
-    std::string title = "Puzzles";
+    std::string title = tr("Puzzles");
     if (daily_) {
-        title = "Daily puzzle";
+        title = tr("Daily puzzle");
         std::time_t t = std::chrono::system_clock::to_time_t(
             std::chrono::system_clock::now());
         std::tm tm{};
         chess::time_compat::localTime(t, tm);
         char buf[32];
         if (std::strftime(buf, sizeof(buf), "%b %d", &tm) > 0)
-            title += std::string("  -  ") + buf;
+            title = format("{0}  -  {1}", {title, std::string(buf)});
     } else if (puzzle) {
         // Position within the active filtered set (All keeps absolute order).
         const auto it = std::find(filtered_.begin(), filtered_.end(), index_);
@@ -980,11 +982,11 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
             ? index_ + 1
             : static_cast<int>(it - filtered_.begin()) + 1;
         const int count = static_cast<int>(filtered_.size());
-        const char* side =
-            puzzle->solverColor == chess::Color::White ? "White" : "Black";
-        title = "Puzzle " + std::to_string(pos) + " of " +
-                std::to_string(count) + "  -  " + side +
-                " mates in " + std::to_string(puzzle->mateIn());
+        const std::string side = tr(
+            puzzle->solverColor == chess::Color::White ? "White" : "Black");
+        title = format("Puzzle {0} of {1}  -  {2} mates in {3}",
+                       {std::to_string(pos), std::to_string(count), side,
+                        std::to_string(puzzle->mateIn())});
     }
     sf::Text titleText(font, title, 15);
     titleText.setFillColor(ui::pal::textPrimary);
@@ -993,8 +995,9 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
     window.draw(titleText);
 
     sf::Text streakText(font,
-                        "Streak " + std::to_string(streak_.current) +
-                            "   best " + std::to_string(streak_.best),
+                        format("Streak {0}   best {1}",
+                               {std::to_string(streak_.current),
+                                std::to_string(streak_.best)}),
                         14);
     streakText.setFillColor(ui::pal::streakSage);
     streakText.setPosition({px + panelLayout_.buttonInsetX,
@@ -1025,8 +1028,9 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
     {
         const int allTime = app_.config().getInt("puzzle.solved_total", 0);
         sf::Text dailyText(font,
-                           "Daily streak " + std::to_string(dailyStreak_)
-                               + "  -  all-time " + std::to_string(allTime),
+                           format("Daily streak {0}  -  all-time {1}",
+                                  {std::to_string(dailyStreak_),
+                                   std::to_string(allTime)}),
                            13);
         dailyText.setFillColor(ui::pal::textGhost);
         dailyText.setPosition({px + panelLayout_.buttonInsetX,
@@ -1039,8 +1043,9 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
         const int rating =
             app_.config().getInt("puzzle.rating", tactics::kInitialRating);
         sf::Text ratingText(font,
-                            "Rating " + std::to_string(rating) + "  -  "
-                                + themeAccuracyLine(),
+                            format("Rating {0}  -  {1}",
+                                   {std::to_string(rating),
+                                    themeAccuracyLine()}),
                             13);
         ratingText.setFillColor(ui::pal::textGhost);
         ratingText.setPosition({px + panelLayout_.buttonInsetX,
@@ -1073,16 +1078,16 @@ void PuzzleScreen::drawHelpOverlay(sf::RenderWindow& window)
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
-    const char* lines[] = {
-        "Puzzle shortcuts",
-        "Drag or click - play the winning move",
-        "Arrows - move cursor, Enter - play",
-        "Space - deselect",
-        "F - flip board",
-        "Q R B N or 1-4 - choose promotion",
-        "Right drag - draw arrows",
-        "Hint (twice) / Show solution - assist",
-        "? - toggle this help",
+    const std::string lines[] = {
+        tr("Puzzle shortcuts"),
+        tr("Drag or click - play the winning move"),
+        tr("Arrows - move cursor, Enter - play"),
+        tr("Space - deselect"),
+        tr("F - flip board"),
+        tr("Q R B N or 1-4 - choose promotion"),
+        tr("Right drag - draw arrows"),
+        tr("Hint (twice) / Show solution - assist"),
+        tr("? - toggle this help"),
     };
     constexpr int Count = static_cast<int>(sizeof(lines) / sizeof(lines[0]));
 

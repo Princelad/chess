@@ -2,6 +2,7 @@
 
 #include "avatars.h"
 #include "profile_screen.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 
 #include "game_screen.h"
@@ -12,6 +13,9 @@
 #include <sstream>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -32,11 +36,12 @@ std::string toLower(const std::string& text)
 // One leaderboard row: rank, name, rating with deviation, rated-game record.
 std::string rowLabel(std::size_t rank, const chess::net::LeaderboardEntryMsg& entry)
 {
-    std::ostringstream out;
-    out << (rank + 1) << ".  " << entry.name
-        << "    " << std::lround(entry.rating) << " ±" << std::lround(entry.deviation)
-        << "    " << entry.wins << "W " << entry.losses << "L " << entry.draws << "D";
-    return out.str();
+    return format("{0}.  {1}    {2} ±{3}    {4}W {5}L {6}D",
+        {std::to_string(rank + 1), entry.name,
+         std::to_string(std::lround(entry.rating)),
+         std::to_string(std::lround(entry.deviation)),
+         std::to_string(entry.wins), std::to_string(entry.losses),
+         std::to_string(entry.draws)});
 }
 
 } // namespace
@@ -50,14 +55,14 @@ LeaderboardScreen::LeaderboardScreen(App& app)
     if (const auto& profile = app_.profile(); profile.has_value() && !profile->isGuest)
         ownName_ = toLower(profile->name);
 
-    title_.setText("Leaderboard");
+    title_.setText(tr("Leaderboard"));
     title_.setFontSize(ui::type::Result);
     title_.setColor(ui::pal::textPrimary);
 
     status_.setFontSize(15);
     status_.setColor(ui::pal::textSoft);
 
-    backBtn_.setLabel("OK");
+    backBtn_.setLabel(tr("OK"));
     backBtn_.setOnClick([this] { leaveScreen(); });
 
     layoutRows();
@@ -70,7 +75,7 @@ void LeaderboardScreen::request()
     entries_.clear();
     topRow_ = 0;
     layoutRows();
-    status_.setText("Loading the leaderboard...");
+    status_.setText(tr("Loading the leaderboard..."));
     app_.connection().send(chess::net::LeaderboardRequestMsg{50 + PageRows});
 }
 
@@ -105,7 +110,7 @@ void LeaderboardScreen::layoutRows()
         const bool own = !ownName_.empty()
             && toLower(entries_[i].name) == ownName_;
         if (own)
-            label += "  (you)";
+            label += tr("  (you)");
         rowButtons_.emplace_back(
             sf::FloatRect(sf::Vector2f(PanelX + 20.f, y),
                           sf::Vector2f(PanelW - 40.f, RowH)),
@@ -127,7 +132,7 @@ void LeaderboardScreen::layoutRows()
     }
 
     if (entries_.empty())
-        status_.setText("No rated games on this server yet.");
+        status_.setText(tr("No rated games on this server yet."));
 }
 
 void LeaderboardScreen::handleEvent(const sf::Event& event)
@@ -222,7 +227,7 @@ void LeaderboardScreen::update(float)
     // The server dropped us while browsing.
     if (app_.connection().state() != ConnectionState::Connected
         && app_.connection().state() != ConnectionState::Connecting) {
-        status_.setText("Not connected. Leave and connect again.");
+        status_.setText(tr("Not connected. Leave and connect again."));
         if (phase_ == Phase::Busy)
             phase_ = Phase::List;
         layoutRows();

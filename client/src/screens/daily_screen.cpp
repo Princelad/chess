@@ -3,6 +3,7 @@
 #include "daily_games.h"
 #include "game_screen.h"
 #include "keyboard.h"
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 
@@ -15,6 +16,9 @@
 #include <utility>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 
@@ -66,7 +70,7 @@ DailyScreen::DailyScreen(App& app)
         }
     }
 
-    title_.setText("Daily games");
+    title_.setText(tr("Daily games"));
     title_.setFontSize(ui::type::Result);
     title_.setColor(ui::pal::textPrimary);
 
@@ -82,19 +86,19 @@ DailyScreen::DailyScreen(App& app)
     daysBtn_.setOnClick([this] { cycleDays(); });
     updateCycleLabels();
 
-    createBtn_.setLabel("Create game");
+    createBtn_.setLabel(tr("Create game"));
     createBtn_.setStyle(ui::buttonGreen());
     createBtn_.setOnClick([this] { createGame(); });
 
     joinField_.setMaxLength(18);
-    joinField_.setPlaceholder("Game id");
+    joinField_.setPlaceholder(tr("Game id"));
     joinField_.setOnCommit([this] { joinById(); });
 
-    joinBtn_.setLabel("Join");
+    joinBtn_.setLabel(tr("Join"));
     joinBtn_.setStyle(ui::buttonBlue());
     joinBtn_.setOnClick([this] { joinById(); });
 
-    backBtn_.setLabel("OK");
+    backBtn_.setLabel(tr("OK"));
     backBtn_.setStyle(ui::buttonPlain());
     backBtn_.setOnClick([this] { leaveScreen(); });
 
@@ -125,9 +129,11 @@ DailyScreen::DailyScreen(App& app)
 
 void DailyScreen::updateCycleLabels()
 {
-    variantBtn_.setLabel("Variant: " + std::string(chess::variantDisplayName(
-        VariantPresets[variantIndex_])));
-    daysBtn_.setLabel("Days: " + std::to_string(DayPresets[daysIndex_]) + "d");
+    variantBtn_.setLabel(format("Variant: {0}",
+        {tr(std::string(chess::variantDisplayName(
+            VariantPresets[variantIndex_])))}));
+    daysBtn_.setLabel(format("Days: {0}d",
+        {std::to_string(DayPresets[daysIndex_])}));
 }
 
 void DailyScreen::cycleVariant()
@@ -153,9 +159,9 @@ void DailyScreen::request()
     rows_.clear();
     topRow_ = 0;
     rebuildRows();
-    status_.setText("Loading your daily games...");
+    status_.setText(tr("Loading your daily games..."));
     if (!app_.connection().send(chess::net::DailyListRequestMsg{}))
-        status_.setText("Connection lost - leave and connect again.");
+        status_.setText(tr("Connection lost - leave and connect again."));
 }
 
 void DailyScreen::rebuildRows()
@@ -199,33 +205,33 @@ void DailyScreen::createGame()
     if (!app_.connection().send(chess::net::DailyCreateMsg{
             std::string(chess::variantTag(VariantPresets[variantIndex_])),
             DayPresets[daysIndex_]})) {
-        status_.setText("Connection lost - game not created.");
+        status_.setText(tr("Connection lost - game not created."));
         return;
     }
-    status_.setText("Creating a new daily game...");
+    status_.setText(tr("Creating a new daily game..."));
 }
 
 void DailyScreen::joinById()
 {
     const auto id = dailygames::parseGameId(joinField_.text());
     if (!id.has_value()) {
-        status_.setText("Enter a numeric game id.");
+        status_.setText(tr("Enter a numeric game id."));
         return;
     }
     if (!app_.connection().send(chess::net::DailyJoinMsg{*id})) {
-        status_.setText("Connection lost - not joined.");
+        status_.setText(tr("Connection lost - not joined."));
         return;
     }
-    status_.setText("Joining game " + std::to_string(*id) + "...");
+    status_.setText(format("Joining game {0}...", {std::to_string(*id)}));
 }
 
 void DailyScreen::openRow(std::int64_t id)
 {
     if (!app_.connection().send(chess::net::DailyOpenMsg{id})) {
-        status_.setText("Connection lost - game not opened.");
+        status_.setText(tr("Connection lost - game not opened."));
         return;
     }
-    status_.setText("Opening game " + std::to_string(id) + "...");
+    status_.setText(format("Opening game {0}...", {std::to_string(id)}));
 }
 
 void DailyScreen::handleEvent(const sf::Event& event)
@@ -312,7 +318,7 @@ void DailyScreen::update(float dtSec)
             phase_ = Phase::List;
             topRow_ = 0;
             status_.setText(rows_.empty()
-                ? "No daily games yet - create one or join by id." : "");
+                ? tr("No daily games yet - create one or join by id.") : "");
             rebuildRows();
         } else if (auto* state = std::get_if<chess::net::DailyStateMsg>(&msg)) {
             needsRefresh_ = true;
@@ -347,7 +353,7 @@ void DailyScreen::update(float dtSec)
     const auto state = app_.connection().state();
     if (state != ConnectionState::Connected
         && state != ConnectionState::Connecting) {
-        status_.setText("Not connected. Leave and connect again.");
+        status_.setText(tr("Not connected. Leave and connect again."));
         if (phase_ == Phase::Busy)
             phase_ = Phase::List;
         rebuildRows();
@@ -367,7 +373,7 @@ void DailyScreen::draw(sf::RenderWindow& window)
     joinField_.draw(window, font);
     joinBtn_.draw(window, font);
 
-    sf::Text header(font, "My games - click to open", 14);
+    sf::Text header(font, tr("My games - click to open"), 14);
     header.setFillColor(ui::pal::textMuted);
     header.setPosition({ListLeftX, ListRowsY - 24.f});
     window.draw(header);
@@ -394,43 +400,43 @@ DailyGameScreen::DailyGameScreen(App& app,
 {
     navigator_.setLayout(panelLayout_.moveList, panelLayout_.navRowA);
 
-    resignBtn_.setLabel("Resign");
+    resignBtn_.setLabel(tr("Resign"));
     resignBtn_.setStyle(ui::buttonDanger());
     resignBtn_.setOnClick([this] { sendResign(); });
     resignBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyActionY, 0, 92.f));
 
-    drawBtn_.setLabel("Draw");
+    drawBtn_.setLabel(tr("Draw"));
     drawBtn_.setStyle(ui::buttonPlum());
     drawBtn_.setOnClick([this] { sendDrawOffer(); });
     drawBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyActionY, 1, 92.f));
 
-    acceptBtn_.setLabel("Accept");
+    acceptBtn_.setLabel(tr("Accept"));
     acceptBtn_.setStyle(ui::buttonGreen());
     acceptBtn_.setOnClick([this] { sendDrawAnswer(true); });
     acceptBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyActionY, 1, 92.f));
 
-    declineBtn_.setLabel("Decline");
+    declineBtn_.setLabel(tr("Decline"));
     declineBtn_.setStyle(ui::buttonDanger());
     declineBtn_.setOnClick([this] { sendDrawAnswer(false); });
     declineBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyActionY, 2, 92.f));
 
-    confirmBtn_.setLabel("Confirm");
+    confirmBtn_.setLabel(tr("Confirm"));
     confirmBtn_.setStyle(ui::buttonGreen());
     confirmBtn_.setOnClick([this] { sendPendingMove(); });
     confirmBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyAction2Y, 0, 140.f));
 
-    cancelBtn_.setLabel("Cancel");
+    cancelBtn_.setLabel(tr("Cancel"));
     cancelBtn_.setStyle(ui::buttonPlain());
     cancelBtn_.setOnClick([this] { cancelPendingMove(); });
     cancelBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyAction2Y, 1, 140.f));
 
-    confirmCheck_.setLabel("Confirm moves");
+    confirmCheck_.setLabel(tr("Confirm moves"));
     confirmCheck_.setFontSize(14);
     confirmCheck_.setRect(sf::FloatRect(
         sf::Vector2f(panelLayout_.panelX + panelLayout_.dailyInsetX,
@@ -442,7 +448,7 @@ DailyGameScreen::DailyGameScreen(App& app,
         app_.config().save();
     });
 
-    backBtn_.setLabel("Back");
+    backBtn_.setLabel(tr("Back"));
     backBtn_.setStyle(ui::buttonPlain());
     backBtn_.setOnClick([this] { app_.goBack(); });
     backBtn_.setRect(panelLayout_.actionRectAt(
@@ -477,7 +483,7 @@ void DailyGameScreen::applyState(const chess::net::DailyStateMsg& state,
     auto replay = dailygames::buildReplay(state);
     if (!replay) {
         hasState_ = false;
-        setStatus("Could not replay this game.", true);
+        setStatus(tr("Could not replay this game."), true);
         return;
     }
     hasState_ = true;
@@ -501,47 +507,48 @@ void DailyGameScreen::applyState(const chess::net::DailyStateMsg& state,
 void DailyGameScreen::refreshStatus()
 {
     if (!hasState_) {
-        setStatus("Could not replay this game.", true);
+        setStatus(tr("Could not replay this game."), true);
         return;
     }
     if (row_.finished) {
-        setStatus("Finished - " + dailygames::resultText(row_), false);
+        setStatus(format("Finished - {0}",
+            {dailygames::resultText(row_)}), false);
         return;
     }
     if (!liveConn()) {
-        setStatus("Connection lost - press Back.", true);
+        setStatus(tr("Connection lost - press Back."), true);
         return;
     }
     if (dailygames::isWaiting(row_)) {
-        setStatus("Waiting for opponent - game id "
-                      + std::to_string(row_.id), false);
+        setStatus(format("Waiting for opponent - game id {0}",
+            {std::to_string(row_.id)}), false);
         return;
     }
     if (dailygames::isOwnDrawOffer(row_)) {
-        setStatus("Draw offered - waiting for reply.", false);
+        setStatus(tr("Draw offered - waiting for reply."), false);
         return;
     }
     if (dailygames::isOpponentDrawOffer(row_)) {
-        setStatus("Opponent offered a draw.", false);
+        setStatus(tr("Opponent offered a draw."), false);
         return;
     }
     if (pendingMove_) {
-        setStatus("Move pending - press Confirm to send.", false);
+        setStatus(tr("Move pending - press Confirm to send."), false);
         return;
     }
     if (moveSent_) {
-        setStatus("Move sent - waiting for server...", false);
+        setStatus(tr("Move sent - waiting for server..."), false);
         return;
     }
     if (!navigator_.atEnd()) {
-        setStatus("Viewing history - press End or Back to live.", false);
+        setStatus(tr("Viewing history - press End or Back to live."), false);
         return;
     }
     if (dailygames::isYourMove(row_)) {
-        setStatus("Your move.", false);
+        setStatus(tr("Your move."), false);
         return;
     }
-    setStatus("Opponent's move.", false);
+    setStatus(tr("Opponent's move."), false);
 }
 
 bool DailyGameScreen::canPlay() const
@@ -629,7 +636,7 @@ void DailyGameScreen::commitMove(const chess::Move& move)
         sendPendingMove();
         return;
     }
-    setStatus("Move pending - press Confirm to send.", false);
+    setStatus(tr("Move pending - press Confirm to send."), false);
 }
 
 void DailyGameScreen::sendPendingMove()
@@ -638,12 +645,12 @@ void DailyGameScreen::sendPendingMove()
         return;
     const auto msg = *pendingMove_;
     if (!liveConn() || !app_.connection().send(msg)) {
-        setStatus("Connection lost - move not sent.", true);
+        setStatus(tr("Connection lost - move not sent."), true);
         return;
     }
     pendingMove_.reset();
     moveSent_ = true;
-    setStatus("Move sent - waiting for server...", false);
+    setStatus(tr("Move sent - waiting for server..."), false);
 }
 
 void DailyGameScreen::cancelPendingMove()
@@ -717,45 +724,45 @@ DailyGameScreen::promoTypeForKey(sf::Keyboard::Key key) const
 void DailyGameScreen::sendResign()
 {
     if (!liveConn()) {
-        setStatus("Connection lost - not sent.", true);
+        setStatus(tr("Connection lost - not sent."), true);
         return;
     }
     if (!app_.connection().send(chess::net::DailyResignMsg{row_.id})) {
-        setStatus("Connection lost - not sent.", true);
+        setStatus(tr("Connection lost - not sent."), true);
         return;
     }
     clearBoardInput();
     deselect();
     promo_.reset();
     pendingMove_.reset();
-    setStatus("Resignation sent.", false);
+    setStatus(tr("Resignation sent."), false);
 }
 
 void DailyGameScreen::sendDrawOffer()
 {
     if (!liveConn()) {
-        setStatus("Connection lost - not sent.", true);
+        setStatus(tr("Connection lost - not sent."), true);
         return;
     }
     if (!app_.connection().send(chess::net::DailyDrawOfferMsg{row_.id})) {
-        setStatus("Connection lost - not sent.", true);
+        setStatus(tr("Connection lost - not sent."), true);
         return;
     }
-    setStatus("Draw offered - waiting for reply.", false);
+    setStatus(tr("Draw offered - waiting for reply."), false);
 }
 
 void DailyGameScreen::sendDrawAnswer(bool accept)
 {
     if (!liveConn()) {
-        setStatus("Connection lost - not sent.", true);
+        setStatus(tr("Connection lost - not sent."), true);
         return;
     }
     if (!app_.connection().send(
             dailygames::drawAnswerMessage(row_.id, accept))) {
-        setStatus("Connection lost - not sent.", true);
+        setStatus(tr("Connection lost - not sent."), true);
         return;
     }
-    setStatus(accept ? "Draw accepted." : "Draw declined.", false);
+    setStatus(accept ? tr("Draw accepted.") : tr("Draw declined."), false);
 }
 
 void DailyGameScreen::requestRefresh()
@@ -789,7 +796,7 @@ void DailyGameScreen::update(float)
     const auto state = app_.connection().state();
     if (state != ConnectionState::Connected
         && state != ConnectionState::Connecting) {
-        setStatus("Connection lost - press Back.", true);
+        setStatus(tr("Connection lost - press Back."), true);
         clearBoardInput();
     }
 }
@@ -1129,15 +1136,14 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
     auto& font = app_.font();
     const float tx = px + panelLayout_.dailyInsetX;
 
-    std::string title = "Daily game";
+    std::string title = tr("Daily game");
     if (hasState_) {
-        title = "Daily " + std::to_string(row_.daysPerMove) + "d - "
-            + row_.whiteName + " vs "
-            + (row_.blackName.empty() ? std::string("open seat")
-                                      : row_.blackName);
+        title = format("Daily {0}d - {1} vs {2}",
+            {std::to_string(row_.daysPerMove), row_.whiteName,
+             row_.blackName.empty() ? tr("open seat") : row_.blackName});
         if (variant_ != chess::Variant::Standard)
-            title += std::string(" [")
-                + std::string(chess::variantDisplayName(variant_)) + "]";
+            title += format(" [{0}]",
+                {tr(std::string(chess::variantDisplayName(variant_)))});
     }
     sf::Text titleText(font, safeTruncate(title, 46), 15);
     titleText.setFillColor(ui::pal::textPrimary);
@@ -1150,19 +1156,19 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
     statusText.setPosition({tx, panelLayout_.dailyStatusY});
     window.draw(statusText);
 
-    std::string plyLine = "No game loaded";
+    std::string plyLine = tr("No game loaded");
     if (hasState_) {
-        plyLine = "Ply " + std::to_string(navigator_.currentPly())
-            + " of " + std::to_string(navigator_.totalPlies());
+        plyLine = format("Ply {0} of {1}",
+            {std::to_string(navigator_.currentPly()),
+             std::to_string(navigator_.totalPlies())});
         if (row_.finished)
-            plyLine += "  -  final";
+            plyLine += tr("  -  final");
         else if (navigator_.atEnd())
-            plyLine += std::string("  -  ")
-                + (navigator_.board().sideToMove() == Color::White
-                       ? "White" : "Black")
-                + " to move";
+            plyLine += format("  -  {0} to move",
+                {navigator_.board().sideToMove() == Color::White
+                     ? tr("White") : tr("Black")});
         else
-            plyLine += "  -  viewing history";
+            plyLine += tr("  -  viewing history");
     }
     sf::Text plyText(font, safeTruncate(plyLine, 46), 13);
     plyText.setFillColor(ui::pal::textGhost);
@@ -1203,17 +1209,17 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
-    const char* lines[] = {
-        "Daily game shortcuts",
-        "Click or drag - make a move",
-        "Arrows - move cursor, Enter - play",
-        "Space - cancel / deselect",
-        "Esc - close help / deselect",
-        "F - flip board",
-        "[ / ] - previous / next move",
-        "Home / End - go to start / end",
-        "Q R B N or 1-4 - pick promotion",
-        "? - toggle this help",
+    const std::string lines[] = {
+        tr("Daily game shortcuts"),
+        tr("Click or drag - make a move"),
+        tr("Arrows - move cursor, Enter - play"),
+        tr("Space - cancel / deselect"),
+        tr("Esc - close help / deselect"),
+        tr("F - flip board"),
+        tr("[ / ] - previous / next move"),
+        tr("Home / End - go to start / end"),
+        tr("Q R B N or 1-4 - pick promotion"),
+        tr("? - toggle this help"),
     };
     constexpr int Count = static_cast<int>(sizeof(lines) / sizeof(lines[0]));
 

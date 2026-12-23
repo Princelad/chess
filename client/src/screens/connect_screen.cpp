@@ -1,5 +1,6 @@
 #include "connect_screen.h"
 
+#include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 #include "challenge_screen.h"
@@ -14,6 +15,9 @@
 #include <chess/net/messages.h>
 
 namespace chess::client {
+
+using ui::strings::format;
+using ui::strings::tr;
 
 namespace {
 constexpr float StartX = 500.f;
@@ -45,7 +49,8 @@ void drawClippedLabel(Label& label, sf::RenderWindow& window,
 ConnectScreen::ConnectScreen(App& app)
     : app_(app)
 {
-    static const char* FieldLabels[FieldCount] = { "Host:", "Port:", "Name:", "Password:" };
+    const std::string FieldLabels[FieldCount] = {
+        tr("Host:"), tr("Port:"), tr("Name:"), tr("Password:") };
     fields_[0].setText(app.lastHost());
     fields_[1].setText(app.lastPort());
     fields_[2].setText(app.lastName());
@@ -69,7 +74,7 @@ ConnectScreen::ConnectScreen(App& app)
             break;
         }
     }
-    tcLabel_.setText("Time control:");
+    tcLabel_.setText(tr("Time control:"));
     tcLabel_.setFontSize(ui::type::Heading);
     tcLabel_.setColor(ui::pal::textSecondary);
     tcBtn_.setStyle(ui::buttonCycle());
@@ -98,7 +103,7 @@ ConnectScreen::ConnectScreen(App& app)
         app_.config().set("general.variant", variants_[0]);
         app_.config().save();
     }
-    variantLabel_.setText("Variant:");
+    variantLabel_.setText(tr("Variant:"));
     variantLabel_.setFontSize(ui::type::Heading);
     variantLabel_.setColor(ui::pal::textSecondary);
     variantBtn_.setStyle(ui::buttonCycle());
@@ -107,7 +112,7 @@ ConnectScreen::ConnectScreen(App& app)
     // Password: masked input, longer allowed than names, guest by default.
     fields_[3].setMasked(true);
     fields_[3].setMaxLength(64);
-    fields_[3].setPlaceholder("empty = guest");
+    fields_[3].setPlaceholder(tr("empty = guest"));
     for (auto& field : fields_) field.setOnCommit([this] { tryConnectOrRetry(); });
     if (app.lastName().empty())
         activeField_ = 0;
@@ -115,48 +120,48 @@ ConnectScreen::ConnectScreen(App& app)
         activeField_ = 3;
     fields_[activeField_].setFocused(true);
 
-    connectBtn_.setLabel("Connect");
+    connectBtn_.setLabel(tr("Connect"));
     connectBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, BtnY),
                                       sf::Vector2f(200.f, 40.f)));
     connectBtn_.setStyle(ui::buttonConnect());
     connectBtn_.setOnClick([this] { tryConnectOrRetry(); });
 
-    archiveBtn_.setLabel("Match archive");
+    archiveBtn_.setLabel(tr("Match archive"));
     archiveBtn_.setStyle(ui::buttonBlue());
     archiveBtn_.setOnClick([this] { startBrowse(BrowseTarget::Archive); });
 
-    leaderboardBtn_.setLabel("Leaderboard");
+    leaderboardBtn_.setLabel(tr("Leaderboard"));
     leaderboardBtn_.setStyle(ui::buttonMint());
     leaderboardBtn_.setOnClick([this] { startBrowse(BrowseTarget::Leaderboard); });
 
     // Arena (12.3): a third browse-style entry — connect, optionally log
     // in, then switch into the tournament lobby for this tc/variant.
-    arenaBtn_.setLabel("Arena");
+    arenaBtn_.setLabel(tr("Arena"));
     arenaBtn_.setStyle(ui::buttonBronze());
     arenaBtn_.setOnClick([this] { startBrowse(BrowseTarget::Arena); });
 
     // Watch TV (18.4): connect then spectate the highest-rated live game —
     // the empty sentinel. No name/login needed (watching is anonymous);
     // by-name watching stays on the Lobby's live-game rows.
-    watchBtn_.setLabel("Watch TV");
+    watchBtn_.setLabel(tr("Watch TV"));
     watchBtn_.setStyle(ui::buttonSlate());
     watchBtn_.setOnClick([this] { startBrowse(BrowseTarget::Watch); });
 
     // Play a friend (18.1): a browse-style entry like the arena — the name
     // field is the guest display name, TC/variant come from the cyclers.
-    challengeBtn_.setLabel("Play a friend");
+    challengeBtn_.setLabel(tr("Play a friend"));
     challengeBtn_.setStyle(ui::buttonMint());
     challengeBtn_.setOnClick([this] { startBrowse(BrowseTarget::Challenge); });
 
-    title_.setText("Chess");
+    title_.setText(tr("Chess"));
     title_.setFontSize(ui::type::Display);
     title_.setColor(ui::pal::white);
 
-    hint_.setText("Tab to switch fields, Enter to connect, Esc to go back");
+    hint_.setText(tr("Tab to switch fields, Enter to connect, Esc to go back"));
     hint_.setFontSize(ui::type::Body);
     hint_.setColor(ui::pal::textFaded);
 
-    status_.setText("Enter your name (password optional) and press Enter to connect.");
+    status_.setText(tr("Enter your name (password optional) and press Enter to connect."));
     status_.setFontSize(18);
     status_.setColor(ui::pal::textFaded);
 
@@ -265,8 +270,8 @@ void ConnectScreen::selectTimeControl()
 void ConnectScreen::updateTimeControlLabel()
 {
     tcBtn_.setLabel(timeControls_[tcIndex_].empty()
-        ? "Time control: unlimited"
-        : "Time control: " + timeControls_[tcIndex_]);
+        ? tr("Time control: unlimited")
+        : format("Time control: {0}", {timeControls_[tcIndex_]}));
 }
 
 // Cycles Standard <-> Chess960 and stamps the choice into the config, like
@@ -281,9 +286,9 @@ void ConnectScreen::selectVariant()
 
 void ConnectScreen::updateVariantLabel()
 {
-    variantBtn_.setLabel("Variant: " + std::string(chess::variantDisplayName(
+    variantBtn_.setLabel(format("Variant: {0}", {tr(std::string(chess::variantDisplayName(
         chess::variantFromTag(variants_[variantIndex_])
-            .value_or(chess::Variant::Standard))));
+            .value_or(chess::Variant::Standard))))}));
 }
 
 void ConnectScreen::cycleField(bool backward){
@@ -305,7 +310,7 @@ void ConnectScreen::tryConnectOrRetry()
 
         const auto portNum = parsePort(fields_[1].text());
         if (!portNum) {
-            error_.setText("Port must be 1-65535");
+            error_.setText(tr("Port must be 1-65535"));
             return;
         }
 
@@ -313,7 +318,7 @@ void ConnectScreen::tryConnectOrRetry()
         app_.clearProfile();
         error_.setText("");
         phase_ = ConnectPhase::Connecting;
-        status_.setText("Connecting...");
+        status_.setText(tr("Connecting..."));
         for (auto& field : fields_) field.setEnabled(false);
         app_.connection().connect(fields_[0].text(), *portNum);
         return;
@@ -324,7 +329,7 @@ void ConnectScreen::tryConnectOrRetry()
     if (phase_ == ConnectPhase::AwaitingProfile) {
         error_.setText("");
         if (!password().empty()) {
-            status_.setText("Logging in...");
+            status_.setText(tr("Logging in..."));
             app_.connection().send(chess::net::LoginMsg{name(), password()});
         } else if (browseTarget_ != BrowseTarget::None) {
             // Switched to guest-mode browsing after an error.
@@ -332,7 +337,7 @@ void ConnectScreen::tryConnectOrRetry()
         } else {
             // Switched to guest play after an account error.
             phase_ = ConnectPhase::WaitingForOpponent;
-            status_.setText("Waiting for opponent...");
+            status_.setText(tr("Waiting for opponent..."));
             for (auto& field : fields_) field.setEnabled(false);
             app_.clearProfile();
             app_.connection().join(name(), timeControl(), variant());
@@ -422,7 +427,7 @@ void ConnectScreen::startBrowse(BrowseTarget target)
 
     const auto portNum = parsePort(fields_[1].text());
     if (!portNum) {
-        error_.setText("Port must be 1-65535");
+        error_.setText(tr("Port must be 1-65535"));
         return;
     }
 
@@ -434,7 +439,7 @@ void ConnectScreen::startBrowse(BrowseTarget target)
     error_.setText("");
     browseTarget_ = target;
     phase_ = ConnectPhase::ConnectingBrowse;
-    status_.setText("Connecting...");
+    status_.setText(tr("Connecting..."));
     for (auto& field : fields_) field.setEnabled(false);
     app_.connection().connect(fields_[0].text(), *portNum);
 }
@@ -529,7 +534,7 @@ void ConnectScreen::update(float dtSec)
                     return;
                 } else {
                     phase_ = ConnectPhase::WaitingForOpponent;
-                    status_.setText("Waiting for opponent...");
+                    status_.setText(tr("Waiting for opponent..."));
                     app_.connection().join(name(), timeControl(), variant());
                 }
             }
@@ -540,7 +545,7 @@ void ConnectScreen::update(float dtSec)
                 // Bad password / unknown name with empty password: keep the
                 // connection so the user can fix the fields and retry.
                 error_.setText(err->message);
-                status_.setText("Fix the fields and press Enter to retry.");
+                status_.setText(tr("Fix the fields and press Enter to retry."));
                 status_.setColor(ui::pal::textFaded);
                 for (auto& field : fields_) field.setEnabled(true);
                 notifyFailure(); // a collapsed drawer must show this
@@ -556,7 +561,7 @@ void ConnectScreen::update(float dtSec)
         }
         if (std::holds_alternative<chess::net::OpponentLeftMsg>(msg)) {
             phase_ = ConnectPhase::Idle;
-            status_.setText("Opponent left. Try again.");
+            status_.setText(tr("Opponent left. Try again."));
             for (auto& field : fields_) field.setEnabled(true);
             app_.connection().disconnect();
             notifyFailure();
@@ -569,12 +574,12 @@ void ConnectScreen::update(float dtSec)
     {
         if (!password().empty()) {
             phase_ = ConnectPhase::AwaitingProfile;
-            status_.setText("Logging in...");
+            status_.setText(tr("Logging in..."));
             app_.connection().send(
                 chess::net::LoginMsg{name(), password()});
         } else {
             phase_ = ConnectPhase::WaitingForOpponent;
-            status_.setText("Waiting for opponent...");
+            status_.setText(tr("Waiting for opponent..."));
             app_.connection().join(name(), timeControl(), variant());
         }
     }
@@ -586,7 +591,7 @@ void ConnectScreen::update(float dtSec)
         // TV never logs in (18.4): watching is anonymous.
         if (browseTarget_ != BrowseTarget::Watch && !password().empty()) {
             phase_ = ConnectPhase::AwaitingProfile;
-            status_.setText("Logging in...");
+            status_.setText(tr("Logging in..."));
             app_.connection().send(
                 chess::net::LoginMsg{name(), password()});
         } else {
@@ -603,7 +608,7 @@ void ConnectScreen::update(float dtSec)
             || phase_ == ConnectPhase::AwaitingProfile
             || phase_ == ConnectPhase::WaitingForOpponent) {
             error_.setText(app_.connection().error().empty()
-                ? "Connection failed" : app_.connection().error());
+                ? tr("Connection failed") : app_.connection().error());
             phase_ = ConnectPhase::Idle;
             status_.setText("");
             for (auto& field : fields_) field.setEnabled(true);

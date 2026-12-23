@@ -26,6 +26,8 @@ private:
         FocusReducedMotion,
         FocusAnimDurPrev,
         FocusAnimDurNext,
+        FocusLanguagePrev,
+        FocusLanguageNext,
         FocusSoundToggle,
         FocusSoundVolPrev,
         FocusSoundVolNext,
@@ -54,6 +56,8 @@ private:
     void cyclePieceSet(int dir);
     void updateAnimDurLabel();
     void cycleAnimDur(int dir);
+    void updateLanguageLabel();
+    void cycleLanguage(int dir);
     void updateSoundVolLabel();
     void cycleSoundVol(int dir);
     void updateUiScaleLabel();
@@ -90,6 +94,10 @@ private:
     Button animDurPrev_;
     Button animDurNext_;
     Label animDurName_;
+
+    Button languagePrev_;
+    Button languageNext_;
+    Label languageName_;
 
     Checkbox soundCheck_;
     Button soundVolPrev_;

@@ -1175,9 +1175,10 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
   - [ ] Keyboard focus ring/order across every screen - deferred by decision; Settings keeps its existing arrow/Tab focus ring, other screens keep their pre-23.3 focus behavior
   - Tests: palette contrast floors (normal, HC and appended board themes), reduced-motion gate helpers, UI-scale normalize/cycle/extent (headless)
 
-- [ ] **23.4 Internationalization**
-  - [ ] String table module (`ui::strings`) replacing user-facing literals; `general.language` config key + Settings cycler; English default, one translated locale shipped as the proof
-  - Tests: key-completeness test (every key present in every locale), no literal leaks in the new screens
+- [x] **23.4 Internationalization**
+  - [x] String table module (`ui::strings`) replacing user-facing literals; `general.language` config key + Settings cycler; English default, one translated locale shipped as the proof
+  - [x] English-source keys with Spanish (`es`) catalog; `tr`/`format` placeholders; all client screens/widgets/helper labels migrated; server-supplied protocol/error strings remain server English
+  - Tests: key-completeness + placeholder-count test, source-key scan against catalog, raw-literal leak scan, `general.language` normalization/config round-trip (suite 1235 green)
 
 - [x] **23.5 Fair play + moderation**
   - [x] `reports(player_id, target, game_id, reason, created_at)` and `bans(player_id, until, reason)` (shipped as schema rev 10 — rev 9 was already daily draw offers; `games.flagged` added with a guarded ALTER); `ReportPlayerMsg` (client tag 48) sent from the game-over screen's "Report player" button
@@ -1199,7 +1200,7 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
 Re-checked after 22.4 (1203 tests) and 22.5 (1204 tests). Phases 0–22 are
 implemented; the partials, drift and never-started items are listed below.
-Phases 23.1, 23.2, 23.3 and 23.5 are implemented; 23.4, 23.6 and 23.7 are
+Phases 23.1, 23.2, 23.3, 23.4 and 23.5 are implemented; 23.6 and 23.7 are
 not started.
 
 ### Still open
@@ -1208,9 +1209,9 @@ not started.
       profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **23.4, 23.6, 23.7** — internationalization, the performance revisit
-      and the release pass: not started (23.1 Windows engine bridge, 23.2
-      macOS CI, 23.3 accessibility and 23.5 fair play/moderation are done).
+- [ ] **23.6, 23.7** — the performance revisit and the release pass: not
+      started (23.1 Windows engine bridge, 23.2 macOS CI, 23.3 accessibility,
+      23.4 internationalization and 23.5 fair play/moderation are done).
 
 ### Skipped / deferred tasks
 
@@ -1228,6 +1229,10 @@ work (details in the sections below and in the phase notes):
       is added and its workflow YAML syntax-checked, but no local macOS
       runner was available; the first GitHub Actions run is the runtime
       proof.
+- [ ] **23.4 i18n coverage limits** — client UI text is translated (`en`/`es`);
+      server-supplied messages (chat/system notices, protocol errors) stay
+      server English, and Spanish text width/layout was not visually verified
+      on every screen (headless suite only).
 - [ ] **21.4 Bundled lesson PGNs + lesson browser** — deferred for v2.4.0;
       the analysis study loop is the substitute.
 - [ ] **22.2 Weekend/holiday pauses** — out of scope for v2.5.0; daily
