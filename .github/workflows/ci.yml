@@ -62,6 +62,35 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  macos-build-and-test:
+    name: macOS (Homebrew SFML) build + test
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Homebrew ships SFML 3; SQLite is keg-only, so both prefixes feed
+      # CMAKE_PREFIX_PATH below (alongside the main prefix for SFML's deps).
+      - name: Install SQLite and SFML
+        run: brew install sqlite sfml
+
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-appleclang-gtest1.17.0
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_PREFIX_PATH=$(brew --prefix);$(brew --prefix sqlite);$(brew --prefix sfml)"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
   windows-build-and-test:
     name: MinGW-w64 build + test
     runs-on: windows-latest

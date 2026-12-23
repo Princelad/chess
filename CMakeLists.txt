@@ -49,7 +49,7 @@ set(CHESS_SQLITE_TARGET SQLite::SQLite3)
 # process API on Unix and CreateProcess + anonymous pipes + a kill-on-close
 # job object on Windows (see README "Platform support"); server bots and the
 # GUI's local-play screen link it, so all targets build on both. Windows is
-# CI-covered via MinGW-w64; macOS is documented but not CI-covered yet.
+# CI-covered via MinGW-w64 and macOS via Homebrew SQLite/SFML.
 add_subdirectory(core)
 add_subdirectory(uci)
 add_subdirectory(net)
