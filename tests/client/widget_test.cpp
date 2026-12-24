@@ -41,12 +41,6 @@ sf::Event mouseMoveInto(const sf::FloatRect& rect)
     return sf::Event::MouseMoved{ pos };
 }
 
-sf::Event mouseMoveTo(float x, float y)
-{
-    return sf::Event::MouseMoved{ sf::Vector2i{ static_cast<int>(x),
-                                                static_cast<int>(y) } };
-}
-
 TEST(WidgetButton, ClickActivatesOnPressThenReleaseInside)
 {
     Button btn(sf::FloatRect({10.f, 10.f}, {80.f, 30.f}), "OK");
@@ -565,7 +559,9 @@ TEST(PocketStrip, SlotsSitInsideTheBandWithoutOverlap)
         EXPECT_LE(slot.position.x + slot.size.x, band.position.x + band.size.x);
         EXPECT_GE(slot.position.y, band.position.y);
         EXPECT_LE(slot.position.y + slot.size.y, band.position.y + band.size.y);
-        if (i > 0) EXPECT_GE(slot.position.x, prev.position.x + prev.size.x);
+        if (i > 0) {
+            EXPECT_GE(slot.position.x, prev.position.x + prev.size.x);
+        }
         prev = slot;
     }
 }

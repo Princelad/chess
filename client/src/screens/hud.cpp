@@ -264,7 +264,7 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         openingLabel_.draw(window, font);
     }
 
-    navigator_.draw(window, font, app_);
+    navigator_.draw(window, font);
 }
 
 } // namespace chess::client

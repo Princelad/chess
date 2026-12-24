@@ -72,8 +72,8 @@ std::string sanitizeVariant(std::string_view variant);
 // Pairing only matches clients equal on both strings.
 struct JoinMsg {
     std::string name;
-    std::string timeControl;
-    std::string variant;  // empty = standard (12.1; trailing, append-only)
+    std::string timeControl = {};
+    std::string variant = {};  // empty = standard (12.1; trailing, append-only)
 };
 
 struct MoveMsg {
@@ -421,16 +421,16 @@ struct WelcomeMsg {
     double rating = 1500.0;   // opponent's pre-game rating
     double deviation = 350.0;
     bool rated = false;       // both players registered and the game counts
-    std::string timeControl;  // "5+3" or empty = unlimited (11.1)
+    std::string timeControl = {};  // "5+3" or empty = unlimited (11.1)
     // Per-seat rejoin credential (11.2): a mid-game drop is recovered on a
     // fresh connection by sending it back in ResumeMsg.
-    std::string resumeToken;
+    std::string resumeToken = {};
     // Game variant (12.1, sanitizeVariant form) and the Chess960 start
     // position the server rolled at pairing; both empty = standard start.
     // Trailing appended fields — legacy-shaped packets fail to deserialize
     // as intended.
-    std::string variant;
-    std::string startFen;
+    std::string variant = {};
+    std::string startFen = {};
     // Arena game (12.3): the pairing came from a tournament lobby rather
     // than the matchmaking queue. Arena games never rate; the client's
     // game-over screen swaps its rematch controls for "return to arena".
@@ -518,7 +518,7 @@ struct ArchiveGameMsg {
     bool rated = false;
     // Rules variant of the archive row (20.x): exact tag, empty = standard.
     // Trailing appended field — legacy-shaped packets fail as intended.
-    std::string variant;
+    std::string variant = {};
 };
 
 // One row of the leaderboard (10.4): a registered account as stored in the

@@ -514,7 +514,6 @@ std::optional<Player> PlayerStore::applyIdleGrowth(
         row.draws = query.columnInt(7);
 
         const bool isUnlimited = row.ratingClass == "unlimited";
-        double afterRating = row.rating;
         if (row.lastRatedAt > 0) {
             std::int64_t elapsed = now - row.lastRatedAt;
             if (elapsed > 0) {
@@ -530,7 +529,6 @@ std::optional<Player> PlayerStore::applyIdleGrowth(
                     for (int i = 0; i < periods && glicko.deviation < 350.0;
                          ++i)
                         glicko = applyGames(glicko, {});
-                    afterRating = glicko.rating;
                     if (glicko.deviation != row.ratingDeviation
                         || glicko.rating != row.rating
                         || glicko.volatility != row.volatility) {

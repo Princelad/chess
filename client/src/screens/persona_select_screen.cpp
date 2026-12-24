@@ -81,7 +81,7 @@ void PersonaSelectScreen::handleEvent(const sf::Event& event)
 
     // Card rows: hover + click pick the persona (manual hit-testing — the
     // rows are PlayerCard bands, not Buttons).
-    if (const auto* mm = event.getIf<sf::Event::MouseMoved>()) {
+    if (event.getIf<sf::Event::MouseMoved>()) {
         picked_ = -1;
         for (std::size_t i = 0; i < cards_.size(); ++i)
             if (cards_[i].rect().contains(local)) {

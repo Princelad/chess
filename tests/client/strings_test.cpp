@@ -283,8 +283,7 @@ void checkLiteralLeaks(const std::filesystem::path& path,
     }
 }
 
-void collectLiteralKeys(const std::filesystem::path& path,
-                        const std::string& src,
+void collectLiteralKeys(const std::string& src,
                         std::set<std::string>& keys)
 {
     const std::string code = stripComments(src);
@@ -399,14 +398,14 @@ TEST(Strings, EverySourceKeyIsInCatalog)
         for (const auto& path : sourceFiles(dir)) {
             if (path.extension() != ".cpp" && path.extension() != ".h")
                 continue;
-            collectLiteralKeys(path, readText(path), used);
+            collectLiteralKeys(readText(path), used);
         }
     }
     for (const char* header : { "chat_log.h", "lobby_format.h",
                                 "explorer_format.h", "daily_games.h" }) {
         const auto path = std::filesystem::path(CHESS_SOURCE_DIR)
             / "client" / "src" / header;
-        collectLiteralKeys(path, readText(path), used);
+        collectLiteralKeys(readText(path), used);
     }
 
     std::vector<std::string> missing;

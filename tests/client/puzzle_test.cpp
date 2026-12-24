@@ -107,8 +107,9 @@ TEST(PuzzlePgn, MateInCountsSolverMoves)
     // Solver owns even plies; the reply ply belongs to the defender.
     Board b = *Board::fromFen(puzzles.front().startFen);
     for (std::size_t i = 0; i < puzzles.front().solution.size(); ++i) {
-        if (i % 2 == 0)
+        if (i % 2 == 0) {
             EXPECT_EQ(b.sideToMove(), puzzles.front().solverColor) << "ply " << i;
+        }
         b.makeMove(puzzles.front().solution[i]);
     }
     EXPECT_EQ(evaluateGameState(b), GameState::Checkmate);
@@ -266,8 +267,9 @@ TEST(PuzzleAsset, BundledSetLoadsAndIsSound)
         EXPECT_EQ(board->sideToMove(), p.solverColor);
         // Odd plies belong to the defender, even plies to the solver.
         for (std::size_t i = 0; i < p.solution.size(); ++i) {
-            if (i % 2 == 0)
+            if (i % 2 == 0) {
                 EXPECT_EQ(board->sideToMove(), p.solverColor);
+            }
             board->makeMove(p.solution[i]);
         }
         // Final mover must be the solver: side to move flipped.

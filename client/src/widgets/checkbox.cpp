@@ -20,7 +20,7 @@ bool Checkbox::handleEvent(const sf::Event& event, const sf::Vector2f& localMous
 {
     if (!enabled_) return false;
 
-    if (const auto* mm = event.getIf<sf::Event::MouseMoved>())
+    if (event.getIf<sf::Event::MouseMoved>())
         hovered_ = rect_.contains(localMouse);
 
     if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {

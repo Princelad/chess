@@ -55,7 +55,7 @@ TEST(ChatNameColor, DeterministicAndInPalette)
     // and non-empty names and that every queried color is light enough to
     // read on the dark panel (each channel > 100 keeps it out of the
     // background's value range).
-    for (const std::string& name : {"", "A", "Bot-1", "a-very-long-name-00"}) {
+    for (const std::string name : {"", "A", "Bot-1", "a-very-long-name-00"}) {
         const sf::Color c = chatNameColor(name);
         EXPECT_GE(c.r, 100);
         EXPECT_GE(c.g, 100);

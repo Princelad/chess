@@ -487,7 +487,7 @@ void ConnectScreen::handleEvent(const sf::Event& event)
         }
     }
 
-    if (phase_ == ConnectPhase::Idle && !name().empty()
+    if ((phase_ == ConnectPhase::Idle && !name().empty())
         || phase_ == ConnectPhase::AwaitingProfile)
         connectBtn_.handleEvent(event, local);
     if (phase_ == ConnectPhase::Idle && !name().empty()) {

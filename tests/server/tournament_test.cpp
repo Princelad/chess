@@ -99,7 +99,7 @@ TEST(TournamentJoin, EndedArenaReopensWithFreshRows)
     Tournament t("", 1);
     std::string err;
     auto first = *t.join("Alice", err);
-    auto other = *t.join("Bruno", err);
+    ASSERT_TRUE(t.join("Bruno", err).has_value());
     t.entrant(first)->wins = 1;
     ASSERT_TRUE(t.applyResult("Alice", "Bruno", GameResult::WhiteWins));
     EXPECT_TRUE(t.everyoneFinished());

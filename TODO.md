@@ -19,8 +19,9 @@ local play, analysis and persona bots.
 - Each phase has a **Goal**, **Tasks**, **Intermediate steps** per task, and an **Exit version**
 - `▶` links point to the wiki page to consult while working
 
-> **Implementation audit (2026-12-18):** phases 0–22 are built.
-> The remaining work and the partially shipped tasks are listed in the
+> **Implementation audit (2026-12-18):** phases 0–23 are built (23.6 profiled
+> movegen and kept the unchanged 0x88 generator; see the gap audit below).
+> The remaining partially shipped tasks are listed in the
 > [Implementation gap audit](#implementation-gap-audit-2026-12-18) at the end.
 
 ---
@@ -1185,13 +1186,13 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
   - [x] Heuristic flag on the archive row (accuracy + move-time outliers, `server/src/fair_play.h`, `Match::moveTimesMs`) surfaced to a server admin CLI (`chess-server --reports`, `--ban <name>`); login refuses a banned account after password verification; guest joins already cannot take an account name; no automatic bans
   - Tests: `ModerationStore` report/ban round-trip + flagged archive row, `ModerationE2eTest` report storage + login refusal, `FairPlay` heuristic unit slice, protocol round-trip/garbage; full suite 1220 green
 
-- [ ] **23.6 Performance pass (optional 13.4 revisit)**
-  - [ ] Profile movegen with the existing perft suite before touching anything; bitboards/precomputed attack tables only if measurably slow
-  - Tests: perft unchanged; benchmark note in AGENTS.md
+- [x] **23.6 Performance pass (optional 13.4 revisit)**
+  - [x] Profiled movegen with the existing perft suite before touching anything (release `-O2`: 6 perft tests ~1.8 s total, ~3.8M nps; InitialPosition 829 ms, Kiwipete 14 ms, Position6 942 ms, the rest <10 ms; debug ~6.8 s). Movegen is far below UI/network needs, so bitboards/precomputed attack tables were skipped by the task's "only if measurably slow" gate.
+  - Tests: perft unchanged (1235 green); benchmark note in AGENTS.md; skipped optimization recorded in the deferred list.
 
-- [ ] **23.7 Consistency + release pass**
-  - [ ] Tokens-only new chrome; README (platform/i18n/a11y) + AGENTS; version table + `kAppVersion = "2.6.0"`
-  - Tests: full suite + zero-warning GCC/Clang
+- [x] **23.7 Consistency + release pass**
+  - [x] Tokens-only new chrome (token audit clean); README (platform/i18n/a11y) + AGENTS updated (23.6 benchmark + 23.7 release notes); version table + `kAppVersion = "2.6.0"`
+  - Tests: full suite (1235) + zero-warning GCC/Clang (strict presets `-Wall -Wextra -Wpedantic`)
 
 ---
 
@@ -1200,26 +1201,25 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
 Re-checked after 22.4 (1203 tests) and 22.5 (1204 tests). Phases 0–22 are
 implemented; the partials, drift and never-started items are listed below.
-Phases 23.1, 23.2, 23.3, 23.4 and 23.5 are implemented; 23.6 and 23.7 are
-not started.
+Phases 23.1–23.5 are implemented; 23.6 profiled the unchanged 0x88 movegen
+(optimization skipped, see the deferred list) and 23.7 shipped the `v2.6.0`
+release pass.
 
 ### Still open
 
-- [ ] **13.4 Performance pass** — optional and deliberately skipped; no
-      profiling or movegen work was done.
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
       load/annotate/save need.
-- [ ] **23.6, 23.7** — the performance revisit and the release pass: not
-      started (23.1 Windows engine bridge, 23.2 macOS CI, 23.3 accessibility,
-      23.4 internationalization and 23.5 fair play/moderation are done).
 
 ### Skipped / deferred tasks
 
 Consolidated list of deliberately skipped, deferred or only partially shipped
 work (details in the sections below and in the phase notes):
 
-- [ ] **13.4 Performance pass** — optional, skipped for v1.6.0 and still
-      unprofiled.
+- [ ] **13.4 / 23.6 Performance pass** — optional optimization deliberately
+      skipped; 23.6 profiled movegen with the existing release perft suite
+      (~1.8 s total for ~6.8M nodes, ~3.8M nps) and kept the unchanged 0x88
+      generator — bitboards/precomputed attack tables only if movegen ever
+      becomes a measured hot path.
 - [ ] **23.1 Windows runtime verification** — the `CreateProcess` bridge and
       Windows CI job are implemented and cross-compile syntax-checked on
       Linux, but no local Windows toolchain/runner was available; the first

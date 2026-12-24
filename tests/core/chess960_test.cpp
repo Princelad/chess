@@ -237,7 +237,9 @@ TEST(Chess960, ExoticCastleGeometry)
     ASSERT_TRUE(kingCorner.has_value());
     EXPECT_TRUE(hasCastleMove(*kingCorner));
     for (const auto& m : generateLegalMoves(*kingCorner)) {
-        if (m.isCastle()) EXPECT_EQ(m, castleMove(squareOf(1, 0), squareOf(2, 0)));
+        if (m.isCastle()) {
+            EXPECT_EQ(m, castleMove(squareOf(1, 0), squareOf(2, 0)));
+        }
     }
     // Same layout with a kingside right but no kingside rook: nothing generated.
     auto noRook = fromFen("8/8/8/8/8/8/8/RK6 w K - 0 1");
@@ -253,7 +255,9 @@ TEST(Chess960, ExoticCastleGeometry)
     auto gKing = fromFen("8/8/8/8/8/8/8/6KR w K - 0 1");
     ASSERT_TRUE(gKing.has_value());
     for (const auto& m : generateLegalMoves(*gKing)) {
-        if (m.isCastle()) EXPECT_EQ(m, castleMove(squareOf(6, 0), squareOf(6, 0)));
+        if (m.isCastle()) {
+            EXPECT_EQ(m, castleMove(squareOf(6, 0), squareOf(6, 0)));
+        }
     }
 
     // King on e1, kingside rook on g1: the king lands on the rook's square.

@@ -1957,7 +1957,7 @@ TEST(ProtocolRoundTrip, ClientFriendRequest)
 
 TEST(ProtocolRoundTrip, ClientFriendAcceptDeclineRemove)
 {
-    for (const ClientMessage msg : std::initializer_list<ClientMessage>{
+    for (const ClientMessage& msg : std::initializer_list<ClientMessage>{
              FriendAcceptMsg{"Bob"}, FriendDeclineMsg{"Bob"},
              FriendRemoveMsg{"Bob"}}) {
         sf::Packet p = freshPacket(serializeClient(msg));

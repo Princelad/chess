@@ -180,8 +180,9 @@ TEST(PgnTest, ToPgnLineWrap)
     std::istringstream iss(pgn);
     std::string line;
     while (std::getline(iss, line)) {
-        if (!line.empty() && line.front() != '[')
+        if (!line.empty() && line.front() != '[') {
             EXPECT_LE(line.size(), 81u);
+        }
     }
 }
 
@@ -207,7 +208,7 @@ TEST(PgnTest, RoundTrip)
             ? Board::fromStartPos()
             : *Board::fromFen(game1->startPosition);
         for (std::size_t i = 0; i < game1->moves.size(); ++i) {
-            if (i == (&move - &game1->moves[0])) {
+            if (static_cast<std::size_t>(&move - &game1->moves[0]) == i) {
                 sanMoves.push_back(chess::san::toSan(board, move));
                 break;
             }
