@@ -174,6 +174,7 @@ void DailyScreen::rebuildRows()
         PageRows, rows_.size() - topRow_);
     rowButtons_.reserve(visible);
     const std::int64_t now = nowSeconds();
+    lastTickSec_ = now;
     for (std::size_t i = topRow_; i < topRow_ + visible; ++i) {
         const auto& row = rows_[i];
         rowButtons_.emplace_back(
@@ -190,6 +191,16 @@ void DailyScreen::rebuildRows()
         button.setStyle(style);
         const std::int64_t id = row.id;
         button.setOnClick([this, id] { openRow(id); });
+    }
+}
+
+void DailyScreen::refreshRowLabels(std::int64_t now)
+{
+    lastTickSec_ = now;
+    for (std::size_t i = 0; i < rowButtons_.size()
+         && topRow_ + i < rows_.size(); ++i) {
+        rowButtons_[i].setLabel(safeTruncate(
+            dailygames::rowLabel(rows_[topRow_ + i], now), 70));
     }
 }
 
@@ -349,6 +360,10 @@ void DailyScreen::update(float dtSec)
             return;
         }
     }
+
+    const std::int64_t now = nowSeconds();
+    if (phase_ == Phase::List && now != lastTickSec_)
+        refreshRowLabels(now);
 
     const auto state = app_.connection().state();
     if (state != ConnectionState::Connected
