@@ -85,7 +85,7 @@ public:
     // Returns true when the event was consumed by the navigator (nav keys,
     // grid click, or nav-button click).
     bool handleEvent(const sf::Event& event, const sf::Vector2f& local);
-    void draw(sf::RenderWindow& window, const sf::Font& font, const App& app);
+    void draw(sf::RenderWindow& window, const sf::Font& font);
 
 private:
     void rebuildFromMoves();

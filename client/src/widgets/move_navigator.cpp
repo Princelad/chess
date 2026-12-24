@@ -238,7 +238,6 @@ int MoveNavigator::cellPlyAt(sf::Vector2f local) const
     float colW = (gridRect_.size.x - GridPadLeft - NumColW - ColGap) / 2.f;
     float whiteX = px + GridPadLeft + NumColW + CellPad;
     float blackX = whiteX + colW + ColGap;
-    float yTop = top + static_cast<float>(row) * RowH;
 
     if (local.x >= whiteX && local.x < whiteX + colW)
         return whitePly;
@@ -301,7 +300,7 @@ bool MoveNavigator::handleEvent(const sf::Event& event, const sf::Vector2f& loca
     return false;
 }
 
-void MoveNavigator::draw(sf::RenderWindow& window, const sf::Font& font, const App& app)
+void MoveNavigator::draw(sf::RenderWindow& window, const sf::Font& font)
 {
     drawGrid(window, font);
     drawNavButtons(window, font);

@@ -484,7 +484,7 @@ TEST(SAN, FromSanPromotionCaptureCheckmateSuffix)
 TEST(SAN, FromSanStripsAnnotationGlyphs)
 {
     auto board = Board::fromStartPos();
-    for (const std::string& annotated : {"e4!", "e4?", "e4!?", "e4?!"}) {
+    for (const std::string annotated : {"e4!", "e4?", "e4!?", "e4?!"}) {
         auto m = san::fromSan(board, annotated);
         ASSERT_TRUE(m.has_value()) << annotated;
         EXPECT_EQ(*m, *san::fromSan(board, "e4")) << annotated;

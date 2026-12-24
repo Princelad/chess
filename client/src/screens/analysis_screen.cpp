@@ -697,7 +697,7 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
             return;
         }
     }
-    if (const auto* mm = event.getIf<sf::Event::MouseMoved>()) {
+    if (event.getIf<sf::Event::MouseMoved>()) {
         if (rightDrag_.isActive()) {
             rightDrag_.move(local.x, local.y);
             return;
@@ -820,7 +820,7 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
         drawEvalBar(window);
         drawBestMoveArrows(window);
     }
-    navigator_.draw(window, font, app_);
+    navigator_.draw(window, font);
     drawExplorer(window);
     if (!exploreBoard_)
         drawEvalText(window);

@@ -35,7 +35,7 @@ TEST(PasswordHash, FreshSaltEveryCall)
 
 TEST(PasswordHash, RejectsMalformedStoredHashes)
 {
-    for (const std::string& stored : {
+    for (const std::string stored : {
              "",                                  // empty
              "shasomething",                      // no prefix
              "pbkdf2-sha256$",                    // no parts

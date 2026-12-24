@@ -27,7 +27,6 @@ using ui::strings::tr;
 using ui::strings::format;
 
 namespace {
-constexpr float InputH = 28.f;
 // Reconnect loop timings (11.2): one retry per second, at most ~30 s of
 // trying — the server side grace is as long, so an unresponsive server
 // window naturally outlives the token's validity.
@@ -82,15 +81,6 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
                        const std::string& variant)
     : app_(app)
     , myColor_(myColor)
-    , opponentName_(opponentName)
-    , opponentRating_(std::move(opponentRating))
-    , rated_(rated)
-    , resumeToken_(resumeToken)
-    , startFen_(startFen)
-    , variant_(chess::variantFromTag(variant).value_or(chess::Variant::Standard))
-    , arena_(arena)
-    , arenaRounds_(arenaRounds)
-    , spectator_(spectator)
     , boardView_(static_cast<float>(App::WindowWidth),
                  static_cast<float>(App::WindowHeight),
                  myColor,
@@ -103,6 +93,15 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
           layout::BoardLayoutOptions{true, false, true}))
     , hud_(app_, panelLayout_)
     , myTurn_(myColor == Color::White)
+    , opponentName_(opponentName)
+    , opponentRating_(std::move(opponentRating))
+    , rated_(rated)
+    , spectator_(spectator)
+    , resumeToken_(resumeToken)
+    , startFen_(startFen)
+    , variant_(chess::variantFromTag(variant).value_or(chess::Variant::Standard))
+    , arena_(arena)
+    , arenaRounds_(arenaRounds)
 {
     // 15.5 board entrance: opt-in config key (default off). Armed only
     // here — resume/takeback rebuilds never replay the fade.

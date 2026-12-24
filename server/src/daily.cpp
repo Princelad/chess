@@ -187,8 +187,7 @@ DailyMoveResult DailyManager::playMove(std::int64_t id, std::int64_t playerId,
                 *error = store_.errorMessage();
             return DailyMoveResult::Error;
         }
-        finishGame(it, chess::net::GameResult::Draw,
-                   chess::net::GameOverReason::AgreedDraw);
+        finishGame(it, chess::net::GameResult::Draw);
         return DailyMoveResult::Ok;
     };
     if (sanCount(live.row.sanMoves)
@@ -255,7 +254,7 @@ DailyMoveResult DailyManager::playMove(std::int64_t id, std::int64_t playerId,
     live.row.nextDeadline = 0;
     live.row.drawOfferBy = 0;
     live.row.drawOfferAt = 0;
-    finishGame(it, result, reason);
+    finishGame(it, result);
     return DailyMoveResult::Ok;
 }
 
@@ -328,8 +327,7 @@ DailyActionResult DailyManager::resign(std::int64_t id, std::int64_t playerId,
                 *error = store_.errorMessage();
             return DailyActionResult::Error;
         }
-        finishGame(it, chess::net::GameResult::Abort,
-                   chess::net::GameOverReason::Abort);
+        finishGame(it, chess::net::GameResult::Abort);
         return DailyActionResult::Ok;
     }
 
@@ -341,7 +339,7 @@ DailyActionResult DailyManager::resign(std::int64_t id, std::int64_t playerId,
             *error = store_.errorMessage();
         return DailyActionResult::Error;
     }
-    finishGame(it, result, chess::net::GameOverReason::Resignation);
+    finishGame(it, result);
     return DailyActionResult::Ok;
 }
 
@@ -450,8 +448,7 @@ DailyActionResult DailyManager::answerDraw(std::int64_t id,
             *error = store_.errorMessage();
         return DailyActionResult::Error;
     }
-    finishGame(it, chess::net::GameResult::Draw,
-               chess::net::GameOverReason::AgreedDraw);
+    finishGame(it, chess::net::GameResult::Draw);
     return DailyActionResult::Ok;
 }
 
@@ -578,13 +575,12 @@ bool DailyManager::expireIfDue(std::map<std::int64_t, Live>::iterator it,
         LOG_WARN("Daily deadline finish failed: " + store_.errorMessage());
         return false;
     }
-    finishGame(it, result, chess::net::GameOverReason::Timeout);
+    finishGame(it, result);
     return true;
 }
 
 void DailyManager::finishGame(std::map<std::int64_t, Live>::iterator it,
-                              chess::net::GameResult result,
-                              chess::net::GameOverReason reason)
+                              chess::net::GameResult result)
 {
     const chess::db::DailyGame row = it->second.row;
     live_.erase(it);

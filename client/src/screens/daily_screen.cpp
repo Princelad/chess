@@ -39,8 +39,6 @@ constexpr chess::Variant VariantPresets[] = {
 constexpr int VariantPresetCount =
     static_cast<int>(sizeof(VariantPresets) / sizeof(VariantPresets[0]));
 constexpr int DayPresets[] = { 1, 3, 7, 14 };
-constexpr int DayPresetCount =
-    static_cast<int>(sizeof(DayPresets) / sizeof(DayPresets[0]));
 
 std::int64_t nowSeconds()
 {
@@ -63,7 +61,8 @@ DailyScreen::DailyScreen(App& app)
         }
     }
     const int savedDays = app_.config().getInt("daily.days_per_move", 3);
-    for (int i = DayPresetCount; i-- > 0;) {
+    for (int i = static_cast<int>(sizeof(DayPresets) / sizeof(DayPresets[0]));
+         i-- > 0;) {
         if (savedDays == DayPresets[i]) {
             daysIndex_ = i;
             break;
@@ -147,7 +146,8 @@ void DailyScreen::cycleVariant()
 
 void DailyScreen::cycleDays()
 {
-    daysIndex_ = (daysIndex_ + 1) % DayPresetCount;
+    daysIndex_ = (daysIndex_ + 1)
+        % static_cast<int>(sizeof(DayPresets) / sizeof(DayPresets[0]));
     app_.config().setInt("daily.days_per_move", DayPresets[daysIndex_]);
     app_.config().save();
     updateCycleLabels();
@@ -1175,7 +1175,7 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
     plyText.setPosition({tx, panelLayout_.dailyPlyY});
     window.draw(plyText);
 
-    navigator_.draw(window, font, app_);
+    navigator_.draw(window, font);
 
     updateButtons();
     const bool opponentOffer = dailygames::isOpponentDrawOffer(row_);

@@ -222,11 +222,16 @@ chess-server [options]
   --timeout <secs>  Idle timeout in seconds (default: 0 = disabled)
   --log-file <path> Log to file in addition to stdout
   --log-level <L>   Min log level: info, warn, error (default: info)
+  --db <path>       SQLite database for accounts, ratings, archive and daily games
+  --reports         With --db: list player reports and fair-play flagged games
+  --ban <name>      Permanently ban an existing account and exit (requires --db)
   --help            Show this help
 ```
 
 The server is headless — no GUI, no game state display. It listens for TCP
 connections, pairs players into matches, validates moves, and relays messages.
+Players can report an opponent from the game-over screen ("Report player"); the
+heuristic flag is a rough material-loss + fast-move proxy and never auto-bans.
 
 ## Client Usage
 

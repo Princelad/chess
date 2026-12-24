@@ -81,7 +81,7 @@ inline std::string archiveDateHeader(std::int64_t playedAt)
     const std::time_t t = static_cast<std::time_t>(playedAt);
     std::tm tm{};
     chess::time_compat::gmTime(t, tm);
-    char buf[16] = {};
+    char buf[40] = {};
     std::snprintf(buf, sizeof(buf), "%04d.%02d.%02d",
                   tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
     return buf;

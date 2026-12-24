@@ -112,7 +112,7 @@ protected:
 
 TEST_F(SpectatorMatchTest, MoveRelayCarriesWatcherCount)
 {
-    Client& watcher = attachSpectator();
+    attachSpectator();
     ASSERT_EQ(match_->spectatorCount(), 1);
 
     // Before the first relay: the seats have nothing queued.
@@ -183,7 +183,7 @@ TEST_F(SpectatorMatchTest, TakebackResyncsWatcherSnapshot)
     [[maybe_unused]] auto w1 = recvOnClient(*clientSocks_[0]);
     [[maybe_unused]] auto b1 = recvOnClient(*clientSocks_[1]);
 
-    Client& watcher = attachSpectator();
+    attachSpectator();
 
     // White retracts e4+e5 (the classic two-ply frame: asker on the move
     // with ≥2 plies), black accepts.
@@ -204,7 +204,7 @@ TEST_F(SpectatorMatchTest, TakebackResyncsWatcherSnapshot)
 TEST_F(SpectatorMatchTest, SnapshotCarriesCurrentChain)
 {
     match_->handleMessage(white_, chess::net::MoveMsg{"e4"});
-    Client& watcher = attachSpectator();
+    attachSpectator();
 
     auto snap = match_->spectateSnapshot();
     EXPECT_EQ(snap.sans.size(), 1u);

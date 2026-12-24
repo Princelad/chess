@@ -125,8 +125,7 @@ private:
     };
 
     void finishGame(std::map<std::int64_t, Live>::iterator it,
-                    chess::net::GameResult result,
-                    chess::net::GameOverReason reason);
+                    chess::net::GameResult result);
     // Finishes a game whose deadline has lapsed as a timeout win for the
     // opponent of the side to move. Returns false when not due or the store
     // write failed (retried on the next sweep).

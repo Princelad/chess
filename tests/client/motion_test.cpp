@@ -47,8 +47,12 @@ TEST(Spinner, AlphaIsMonotonicInCircularDistance)
                     static_cast<float>(j) / ui::spinner::TickCount);
                 const float ai = ui::spinner::tickAlpha(phase, i);
                 const float aj = ui::spinner::tickAlpha(phase, j);
-                if (di < dj) EXPECT_GT(ai, aj);
-                if (di > dj) EXPECT_LT(ai, aj);
+                if (di < dj) {
+                    EXPECT_GT(ai, aj);
+                }
+                if (di > dj) {
+                    EXPECT_LT(ai, aj);
+                }
             }
         }
     }

@@ -281,7 +281,6 @@ void RushScreen::draw(sf::RenderWindow& window)
 {
     drawBoardLayer(window);
 
-    auto& font = app_.font();
     const float px = panelLayout_.panelX;
     const float height = static_cast<float>(App::WindowHeight);
     sf::RectangleShape panel({panelLayout_.panelEdgeWidth, height});

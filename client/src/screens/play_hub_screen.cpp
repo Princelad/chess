@@ -264,7 +264,7 @@ void PlayHubScreen::handleEvent(const sf::Event& event)
     else if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>())
         local = app_.toLocal(rb->position);
 
-    if (const auto* mm = event.getIf<sf::Event::MouseMoved>()) {
+    if (event.getIf<sf::Event::MouseMoved>()) {
         pickedPersona_ = -1;
         for (std::size_t i = 0; i < personaRows_.size(); ++i) {
             if (personaRows_[i].rect().contains(local)) {

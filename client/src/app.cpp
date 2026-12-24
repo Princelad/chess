@@ -16,8 +16,8 @@ App::App()
     : window_(sf::VideoMode({WindowWidth, WindowHeight}),
               std::string("chess v") + kAppVersion,
               sf::Style::Titlebar | sf::Style::Close | sf::Style::Resize)
-    , viewport_(WindowWidth, WindowHeight)
     , config_(Config::defaultPath())
+    , viewport_(WindowWidth, WindowHeight)
 {
     window_.setFramerateLimit(120);
     loadAssets();
