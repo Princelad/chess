@@ -1205,6 +1205,12 @@ Phases 23.1–23.5 are implemented; 23.6 profiled the unchanged 0x88 movegen
 (optimization skipped, see the deferred list) and 23.7 shipped the `v2.6.0`
 release pass.
 
+Gap-closure pass (2026-12-24): closed 18.1 challenge variant coverage
+(`ChallengeScreen` now cycles all six variants and labels them with
+`variantDisplayName`), 22.4 live daily-list deadline labels, and 22.4 online
+daily badge refresh after join/move/resign/draw/timeout actions. The remaining
+skipped/deferred items are listed below.
+
 ### Still open
 
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
@@ -1237,16 +1243,14 @@ work (details in the sections below and in the phase notes):
       the analysis study loop is the substitute.
 - [ ] **22.2 Weekend/holiday pauses** — out of scope for v2.5.0; daily
       deadlines are plain wall-clock days.
-- [ ] **22.4 Screen-level daily tests / live deadline ticking / badge
-      refresh after an in-screen move / standalone ConnectScreen entry** —
-      headless suite covers only the pure `daily_games` helpers; the list
-      samples deadline text on draw and the hub badge updates on drawer
-      login.
+- [ ] **22.4 Screen-level daily tests / standalone ConnectScreen entry** —
+      headless suite covers only the pure `daily_games` helpers; no screen
+      render tests and no standalone ConnectScreen daily entry. Deadline
+      labels now tick live in `DailyScreen::update` and the hub badge
+      refreshes from server-pushed `ProfileMsg`s after daily actions.
 - [ ] **8.3 Bot-session queueing** — only the four-bot cap exists; no queue
       or CLI flag.
 - [ ] **12.4 Spectator list** — only the watcher count ships (list optional).
-- [ ] **18.1 Challenge variant coverage** — `ChallengeScreen` offers only
-      Standard and Chess960.
 - [ ] **20.3 Drag-to-drop pockets** — click-only by design (task text).
 - [ ] **20.4 Spectator HUD variant label** — deferred (task text).
 - [ ] **21.2 Server-side puzzle rating storage + all-themes dashboard** —
@@ -1272,12 +1276,10 @@ work (details in the sections below and in the phase notes):
       manual CLI actions only (no timed-ban CLI, no report-driven wizard).
 - [~] **22.4 Client daily screen** — shipped with a dedicated
       `DailyGameScreen` (not a `GameScreen` mode), the hub "Daily" card
-      (3×3 tool grid) and a badge from `ProfileMsg.dailyYourMove`. Client
-      tests cover the pure `daily_games` helpers only (headless suite has no
-      screen render); the list deadline text is sampled on draw rather than
-      ticking live, and the badge refreshes on the drawer login (a new
-      connection), not after an in-screen move. No standalone ConnectScreen
-      entry for daily games.
+      (3×3 tool grid) and a badge from `ProfileMsg.dailyYourMove` (now
+      refreshed server-side after daily actions). Client tests cover the pure
+      `daily_games` helpers only (headless suite has no screen render). No
+      standalone ConnectScreen entry for daily games.
 - [~] **8.3 Bot-session queueing** — the cap exists
       (`ServerConfig::maxBots = 4`, `server/src/server.h:19`; spawn loop
       `server/src/server.cpp:2330,2398`) but there is no queue and no CLI
@@ -1286,12 +1288,6 @@ work (details in the sections below and in the phase notes):
 - [~] **12.4 Spectator list** — only the count ships
       (`Hud::setWatcherCount`); there is no list of who is watching. The task
       text already calls the list optional.
-- [~] **18.1 Challenge variant coverage** — `ChallengeScreen`'s variant
-      cycler offers only Standard and Chess960
-      (`client/src/screens/challenge_screen.cpp`, `VariantPresets`), so a
-      private "play a friend" game cannot be created in KOTH / Three-check /
-      Antichess / Crazyhouse even though the server accepts the tag. Queue,
-      invite, arena and Swiss do carry every variant.
 - [~] **20.3 Drag-to-drop pockets** — click-only; drag-from-pocket was
       deliberately not shipped (the task text says so).
 - [~] **20.4 Spectator HUD variant label** — not shown (the task text says
