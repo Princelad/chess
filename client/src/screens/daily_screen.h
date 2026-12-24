@@ -49,11 +49,13 @@ private:
     void cycleDays();
     void updateCycleLabels();
     void rebuildRows();
+    void refreshRowLabels(std::int64_t now);
 
     App& app_;
     Phase phase_ = Phase::Busy;
     std::vector<chess::net::DailyGameRowMsg> rows_;
     std::size_t topRow_ = 0;
+    std::int64_t lastTickSec_ = 0;
     bool needsRefresh_ = false;
     int variantIndex_ = 0;
     int daysIndex_ = 1; // presets {1,3,7,14} -> 3d default
