@@ -6,6 +6,8 @@
 
 #include <SFML/Window/Clipboard.hpp>
 
+#include <chess/variant.h>
+
 #include <array>
 #include <optional>
 
@@ -20,8 +22,10 @@ namespace {
 // screen receives the drawer's current pick and cycles locally.
 constexpr std::array<const char*, 7> TimeControlPresets = {
     "", "1+0", "3+2", "5+3", "10+0", "15+10", "30+0"};
-constexpr std::array<const char*, 2> VariantPresets = {
-    "", chess::net::Chess960Variant};
+constexpr std::array<chess::Variant, 6> VariantPresets = {
+    chess::Variant::Standard, chess::Variant::Chess960,
+    chess::Variant::KingOfTheHill, chess::Variant::ThreeCheck,
+    chess::Variant::Antichess, chess::Variant::Crazyhouse};
 
 std::string colorLabel(int index)
 {
@@ -44,7 +48,8 @@ ChallengeScreen::ChallengeScreen(App& app, std::string timeControl,
     for (std::size_t i = 0; i < TimeControlPresets.size(); ++i)
         if (timeControl_ == TimeControlPresets[i]) tcIndex_ = i;
     for (std::size_t i = 0; i < VariantPresets.size(); ++i)
-        if (variant_ == VariantPresets[i]) variantIndex_ = i;
+        if (variant_ == chess::variantTag(VariantPresets[i])) variantIndex_ = i;
+    variant_ = std::string(chess::variantTag(VariantPresets[variantIndex_]));
 
     title_.setText(tr("Play a friend"));
     title_.setFontSize(ui::type::Display);
@@ -134,9 +139,9 @@ void ChallengeScreen::updateLabels()
     tcBtn_.setLabel(TimeControlPresets[tcIndex_][0] == '\0'
         ? tr("Time control: unlimited")
         : format("Time control: {0}", {std::string(TimeControlPresets[tcIndex_])}));
-    variantBtn_.setLabel(VariantPresets[variantIndex_][0] == '\0'
-        ? tr("Variant: Standard")
-        : format("Variant: {0}", {std::string(VariantPresets[variantIndex_])}));
+    variantBtn_.setLabel(format("Variant: {0}",
+        {tr(std::string(chess::variantDisplayName(
+            VariantPresets[variantIndex_])))}));
     colorBtn_.setLabel(format("Seat: {0}", {colorLabel(colorIndex_)}));
 }
 
@@ -150,7 +155,7 @@ void ChallengeScreen::cycleTimeControl()
 void ChallengeScreen::cycleVariant()
 {
     variantIndex_ = (variantIndex_ + 1) % VariantPresets.size();
-    variant_ = VariantPresets[variantIndex_];
+    variant_ = std::string(chess::variantTag(VariantPresets[variantIndex_]));
     updateLabels();
 }
 

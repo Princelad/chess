@@ -48,6 +48,26 @@ TEST_F(ChallengeE2eTest, CreateAcceptStartsMatchWithChosenTerms)
     EXPECT_EQ(guestWelcome->timeControl, "3+2");
 }
 
+TEST_F(ChallengeE2eTest, CreateAcceptCarriesRuleChangingVariant)
+{
+    auto host = connectClient();
+    auto guest = connectClient();
+
+    sendMsg(host, chess::net::ChallengeCreateMsg{
+                      "3+2", "crazyhouse", 0, "Host"});
+    auto created = await<chess::net::ChallengeCreatedMsg>(host);
+    ASSERT_TRUE(created.has_value());
+    EXPECT_EQ(created->variant, "crazyhouse");
+
+    sendMsg(guest, chess::net::ChallengeAcceptMsg{created->code, "Guest"});
+    auto hostWelcome = await<chess::net::WelcomeMsg>(host);
+    auto guestWelcome = await<chess::net::WelcomeMsg>(guest);
+    ASSERT_TRUE(hostWelcome.has_value());
+    ASSERT_TRUE(guestWelcome.has_value());
+    EXPECT_EQ(hostWelcome->variant, "crazyhouse");
+    EXPECT_EQ(guestWelcome->variant, "crazyhouse");
+}
+
 TEST_F(ChallengeE2eTest, RefusedCreateKeepsTheConnectionQueued)
 {
     // A second create fails ("already have a challenge") and must not
