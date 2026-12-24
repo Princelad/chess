@@ -205,6 +205,58 @@ TEST_F(DailyE2eTest, GameSurvivesRestartFinishesAndRatesDailyClass)
     }
 }
 
+TEST_F(DailyE2eTest, DailyActionsRefreshOnlineBadges)
+{
+    chess::net::ProfileMsg aliceLogin;
+    chess::net::ProfileMsg bobLogin;
+    auto alice = login("Alice", &aliceLogin);
+    auto bob = login("Bob", &bobLogin);
+    EXPECT_EQ(aliceLogin.dailyYourMove, 0);
+    EXPECT_EQ(bobLogin.dailyYourMove, 0);
+
+    sendMsg(alice, chess::net::DailyCreateMsg{"", 3});
+    auto created = await<chess::net::DailyStateMsg>(alice);
+    ASSERT_TRUE(created.has_value());
+    const auto id = created->row.id;
+
+    sendMsg(bob, chess::net::DailyJoinMsg{id});
+    ASSERT_TRUE(await<chess::net::DailyStateMsg>(bob).has_value());
+
+    auto aliceJoined = await<chess::net::DailyNoticeMsg>(alice);
+    ASSERT_TRUE(aliceJoined.has_value());
+    EXPECT_EQ(aliceJoined->kind, 0);
+    auto aliceBadge = await<chess::net::ProfileMsg>(alice);
+    ASSERT_TRUE(aliceBadge.has_value());
+    EXPECT_EQ(aliceBadge->dailyYourMove, 1);
+    auto bobBadge = await<chess::net::ProfileMsg>(bob);
+    ASSERT_TRUE(bobBadge.has_value());
+    EXPECT_EQ(bobBadge->dailyYourMove, 0);
+
+    sendMsg(alice, chess::net::DailyMoveMsg{id, "e4"});
+    ASSERT_TRUE(await<chess::net::DailyStateMsg>(alice).has_value());
+    aliceBadge = await<chess::net::ProfileMsg>(alice);
+    ASSERT_TRUE(aliceBadge.has_value());
+    EXPECT_EQ(aliceBadge->dailyYourMove, 0);
+    auto bobNotice = await<chess::net::DailyNoticeMsg>(bob);
+    ASSERT_TRUE(bobNotice.has_value());
+    EXPECT_EQ(bobNotice->kind, 1);
+    bobBadge = await<chess::net::ProfileMsg>(bob);
+    ASSERT_TRUE(bobBadge.has_value());
+    EXPECT_EQ(bobBadge->dailyYourMove, 1);
+
+    sendMsg(bob, chess::net::DailyMoveMsg{id, "e5"});
+    ASSERT_TRUE(await<chess::net::DailyStateMsg>(bob).has_value());
+    bobBadge = await<chess::net::ProfileMsg>(bob);
+    ASSERT_TRUE(bobBadge.has_value());
+    EXPECT_EQ(bobBadge->dailyYourMove, 0);
+    auto aliceNotice = await<chess::net::DailyNoticeMsg>(alice);
+    ASSERT_TRUE(aliceNotice.has_value());
+    EXPECT_EQ(aliceNotice->kind, 1);
+    aliceBadge = await<chess::net::ProfileMsg>(alice);
+    ASSERT_TRUE(aliceBadge.has_value());
+    EXPECT_EQ(aliceBadge->dailyYourMove, 1);
+}
+
 TEST_F(DailyE2eTest, SweepTimeoutNotifiesBothSeats)
 {
     std::int64_t gameId = 0;

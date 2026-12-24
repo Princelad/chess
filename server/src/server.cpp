@@ -447,15 +447,39 @@ static void notifyDailyBoth(ClientVec& clients,
     }
 }
 
+// Keeps the "your move" badge on online clients in sync after a daily
+// state change (offline accounts get the fresh count at login).
+static void refreshDailyProfiles(ClientVec& clients,
+                                 chess::db::PlayerStore* players,
+                                 chess::server::DailyManager* daily,
+                                 const chess::db::DailyGame& row)
+{
+    if (players == nullptr || daily == nullptr)
+        return;
+    const std::int64_t ids[2] = {row.whiteId.value_or(0),
+                                 row.blackId.value_or(0)};
+    for (const std::int64_t id : ids) {
+        if (id <= 0)
+            continue;
+        Client* target = onlineAccountClient(clients, id);
+        if (target == nullptr)
+            continue;
+        if (auto player = players->byId(id))
+            sendProfileTo(*target, *player, daily);
+    }
+}
+
 // Answers a daily action that found the deadline already lapsed: the actor
 // gets the fresh finished state and the other seat a finished notice.
 static void sendDailyTimeout(Client& client, ClientVec& clients,
+                             chess::db::PlayerStore* players,
                              chess::server::DailyManager* daily,
                              std::int64_t id, std::int64_t now)
 {
     if (auto view = daily->stateOf(id, *client.playerId, now)) {
         sendTo(client, dailyStateOf(*view));
         notifyDaily(clients, view->row, *client.playerId, 2);
+        refreshDailyProfiles(clients, players, daily, view->row);
     }
 }
 
@@ -1337,8 +1361,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             std::vector<chess::db::DailyGame> timedOut;
             if (daily->sweep(chess::db::nowSeconds(), &timedOut) > 0) {
                 LOG_INFO("Daily deadline sweep finished games");
-                for (const auto& row : timedOut)
+                for (const auto& row : timedOut) {
                     notifyDailyBoth(clients, row, 2);
+                    refreshDailyProfiles(clients, players, daily, row);
+                }
             }
         }
 
@@ -1763,6 +1789,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 sendTo(client, dailyStateOf(*view));
                                 notifyDaily(clients, view->row,
                                             *client.playerId, 0);
+                                refreshDailyProfiles(clients, players, daily,
+                                                     view->row);
                             }
                             }();
                         }
@@ -1802,8 +1830,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 daily->playMove(dailyMove->id, *client.playerId,
                                                 dailyMove->san, now, &error);
                             if (moveResult == DailyMoveResult::TimedOut) {
-                                sendDailyTimeout(client, clients, daily,
-                                                 dailyMove->id, now);
+                                sendDailyTimeout(client, clients, players,
+                                                 daily, dailyMove->id, now);
                                 return;
                             }
                             if (moveResult != DailyMoveResult::Ok) {
@@ -1816,6 +1844,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 notifyDaily(clients, view->row,
                                             *client.playerId,
                                             view->row.finished ? 2 : 1);
+                                refreshDailyProfiles(clients, players, daily,
+                                                     view->row);
                             }
                             }();
                         }
@@ -1829,8 +1859,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 daily->resign(dailyResign->id, *client.playerId,
                                               now, &error);
                             if (resignResult == DailyActionResult::TimedOut) {
-                                sendDailyTimeout(client, clients, daily,
-                                                 dailyResign->id, now);
+                                sendDailyTimeout(client, clients, players,
+                                                 daily, dailyResign->id, now);
                                 return;
                             }
                             if (resignResult != DailyActionResult::Ok) {
@@ -1842,6 +1872,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 sendTo(client, dailyStateOf(*view));
                                 notifyDaily(clients, view->row,
                                             *client.playerId, 2);
+                                refreshDailyProfiles(clients, players, daily,
+                                                     view->row);
                             }
                             }();
                         }
@@ -1855,8 +1887,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 daily->offerDraw(dailyOffer->id,
                                                  *client.playerId, now, &error);
                             if (offerResult == DailyActionResult::TimedOut) {
-                                sendDailyTimeout(client, clients, daily,
-                                                 dailyOffer->id, now);
+                                sendDailyTimeout(client, clients, players,
+                                                 daily, dailyOffer->id, now);
                                 return;
                             }
                             if (offerResult != DailyActionResult::Ok) {
@@ -1868,6 +1900,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 sendTo(client, dailyStateOf(*view));
                                 notifyDaily(clients, view->row,
                                             *client.playerId, 3);
+                                refreshDailyProfiles(clients, players, daily,
+                                                     view->row);
                             }
                             }();
                         }
@@ -1883,8 +1917,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                                   dailyAnswer->accept, now,
                                                   &error);
                             if (answerResult == DailyActionResult::TimedOut) {
-                                sendDailyTimeout(client, clients, daily,
-                                                 dailyAnswer->id, now);
+                                sendDailyTimeout(client, clients, players,
+                                                 daily, dailyAnswer->id, now);
                                 return;
                             }
                             if (answerResult != DailyActionResult::Ok) {
@@ -1897,6 +1931,8 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 notifyDaily(clients, view->row,
                                             *client.playerId,
                                             dailyAnswer->accept ? 2 : 4);
+                                refreshDailyProfiles(clients, players, daily,
+                                                     view->row);
                             }
                             }();
                         }
