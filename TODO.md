@@ -1183,7 +1183,7 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 
 - [x] **23.5 Fair play + moderation**
   - [x] `reports(player_id, target, game_id, reason, created_at)` and `bans(player_id, until, reason)` (shipped as schema rev 10 — rev 9 was already daily draw offers; `games.flagged` added with a guarded ALTER); `ReportPlayerMsg` (client tag 48) sent from the game-over screen's "Report player" button
-  - [x] Heuristic flag on the archive row (accuracy + move-time outliers, `server/src/fair_play.h`, `Match::moveTimesMs`) surfaced to a server admin CLI (`chess-server --reports`, `--ban <name>`); login refuses a banned account after password verification; guest joins already cannot take an account name; no automatic bans
+  - [x] Heuristic flag on the archive row (accuracy + move-time outliers, `server/src/fair_play.h`, `Match::moveTimesMs`) surfaced to a server admin CLI (`chess-server --reports`, `--ban <name> [--ban-days <N>]`); login refuses a banned account after password verification; guest joins already cannot take an account name; no automatic bans
   - Tests: `ModerationStore` report/ban round-trip + flagged archive row, `ModerationE2eTest` report storage + login refusal, `FairPlay` heuristic unit slice, protocol round-trip/garbage; full suite 1220 green
 
 - [x] **23.6 Performance pass (optional 13.4 revisit)**
@@ -1212,8 +1212,13 @@ daily badge refresh after join/move/resign/draw/timeout actions.
 
 Gap-closure pass (2026-12-25): closed 20.4 spectator HUD variant labels,
 21.2 client-side all-themes puzzle accuracy breakdown, and 8.3 server
-bot-session queueing across the cap plus the `--max-bots` CLI flag. The
-remaining skipped/deferred items are listed below.
+bot-session queueing across the cap plus the `--max-bots` CLI flag.
+
+Gap-closure pass (2026-12-25, round 3): closed 12.1 FRC click-self castle
+(same-square click/keyboard/premove on g/c in all four board screens), 23.5
+reports from the game-over screen now link the archived game id, and 23.5
+`--ban-days <N>` supplies timed manual bans. The remaining skipped/deferred
+items are listed below.
 
 ### Still open
 
@@ -1260,20 +1265,19 @@ work (details in the sections below and in the phase notes):
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon
       was available to test the image.
-- [ ] **12.1 FRC click-self castle** — a king already on g/c cannot castle
-      by clicking itself (documented limitation).
 - [ ] **5.3 `OPPONENT_JOINED`** — serializable but never sent or handled.
 - [ ] **15.x input-parity tests** — not written; App navigation and 9.4
       glue residuals remain open.
 
 ### Marked done, but only partially shipped
 
-- [~] **23.5 Fair play + moderation** — reports carry `game_id = 0` (the
-      report UI has no game selector) and the client sends a fixed reason
-      "Suspected fair play" (no reason entry UI). The archive flag is a
-      heuristic proxy only: accuracy is material-loss counting (no engine
-      eval) and timing comes from server accept times; bans are permanent
-      manual CLI actions only (no timed-ban CLI, no report-driven wizard).
+- [~] **23.5 Fair play + moderation** — reports from the game-over screen
+      now carry the archived game id; reports from elsewhere and the fixed
+      reason "Suspected fair play" (no reason entry UI, no manual game
+      selector) remain. The archive flag is a heuristic proxy only: accuracy
+      is material-loss counting (no engine eval) and timing comes from server
+      accept times; bans are manual CLI actions (`--ban`, optional
+      `--ban-days`; no report-driven wizard).
 - [~] **22.4 Client daily screen** — shipped with a dedicated
       `DailyGameScreen` (not a `GameScreen` mode), the hub "Daily" card
       (3×3 tool grid) and a badge from `ProfileMsg.dailyYourMove` (now
@@ -1294,8 +1298,6 @@ work (details in the sections below and in the phase notes):
 - [~] **13.2 Docker image** — `Dockerfile` and `docker-compose.example.yml`
       exist but the image was never built or run locally (no docker daemon);
       the YAML was parse-checked only.
-- [~] **12.1 FRC click-self castle** — a king already standing on g/c cannot
-      castle by clicking itself (documented known limitation).
 - [~] **5.3 `OPPONENT_JOINED`** — the message type is serializable but never
       sent by the server and never handled by the client. `WelcomeMsg` carries
       the opponent at pairing time, so the join flow works; the claimed
