@@ -916,7 +916,12 @@ void DailyGameScreen::handleEvent(const sf::Event& event)
                     return;
                 if (hl_.selectedSquare) {
                     if (*hl_.selectedSquare == keyCursor_) {
-                        deselect();
+                        const Square from = squareOf(
+                            keyCursor_.first, keyCursor_.second);
+                        if (selfCastleMove(navigator_.finalBoard(), from))
+                            tryMove(keyCursor_.first, keyCursor_.second);
+                        else
+                            deselect();
                     } else if (ownPieceAt(keyCursor_.first,
                                            keyCursor_.second)) {
                         selectPiece(keyCursor_.first, keyCursor_.second);
@@ -1055,8 +1060,14 @@ void DailyGameScreen::handleEvent(const sf::Event& event)
                     tryMove(square->first, square->second);
                 }
             } else if (pressWasOwn_) {
-                if (wasSelectedBeforePress_)
-                    deselect();
+                if (wasSelectedBeforePress_) {
+                    const Square from = squareOf(dragFrom_->first,
+                                                 dragFrom_->second);
+                    if (selfCastleMove(navigator_.finalBoard(), from))
+                        tryMove(dragFrom_->first, dragFrom_->second);
+                    else
+                        deselect();
+                }
             } else if (hl_.selectedSquare) {
                 if (square)
                     tryMove(square->first, square->second);

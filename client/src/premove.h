@@ -36,8 +36,6 @@ inline std::optional<chess::Move> resolvePremove(const chess::Board& board,
     const chess::Square from =
         chess::squareOf(premove.fromFile, premove.fromRank);
     const chess::Square to = chess::squareOf(premove.toFile, premove.toRank);
-    if (from == to)
-        return std::nullopt;
 
     std::optional<chess::Move> promotionMatch;
     for (const auto& m : chess::generateLegalMoves(board)) {

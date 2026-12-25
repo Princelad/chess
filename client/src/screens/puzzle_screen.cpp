@@ -729,7 +729,12 @@ void PuzzleScreen::handleEvent(const sf::Event& event)
                 if (!solverTurn()) return;
                 if (hl_.selectedSquare) {
                     if (*hl_.selectedSquare == keyCursor_) {
-                        deselect();
+                        const auto from = chess::squareOf(
+                            keyCursor_.first, keyCursor_.second);
+                        if (selfCastleMove(board_, from))
+                            tryMove(keyCursor_.first, keyCursor_.second);
+                        else
+                            deselect();
                     } else if (solverPieceAt(keyCursor_.first, keyCursor_.second)) {
                         selectPiece(keyCursor_.first, keyCursor_.second);
                     } else {
@@ -838,7 +843,12 @@ void PuzzleScreen::handleEvent(const sf::Event& event)
                     }
                 } else if (hl_.selectedSquare) {
                     if (square && *square == *hl_.selectedSquare) {
-                        deselect();
+                        const auto from =
+                            chess::squareOf(square->first, square->second);
+                        if (solverTurn() && selfCastleMove(board_, from))
+                            tryMove(square->first, square->second);
+                        else
+                            deselect();
                     } else if (square && solverPieceAt(square->first, square->second)) {
                         selectPiece(square->first, square->second);
                     } else if (square) {

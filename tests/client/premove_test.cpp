@@ -104,6 +104,21 @@ TEST(PremoveTest, PromotionAutoQueens)
     EXPECT_EQ(move->promotion, PieceType::Queen);
 }
 
+TEST(PremoveTest, SelfCastlePremoveResolvesFromEqualSquare)
+{
+    auto move = resolve(
+        "8/8/8/8/8/8/8/6KR w K - 0 1", 6, 0, 6, 0);
+    ASSERT_TRUE(move.has_value());
+    EXPECT_TRUE(move->isCastle());
+    EXPECT_EQ(move->from, squareOf(6, 0));
+    EXPECT_EQ(move->to, squareOf(6, 0));
+
+    auto ordinary = Board::fromFen("8/8/8/8/8/8/8/6K1 w - - 0 1");
+    ASSERT_TRUE(ordinary.has_value());
+    EXPECT_FALSE(
+        resolvePremove(*ordinary, Premove{6, 0, 6, 0}).has_value());
+}
+
 TEST(PremoveTest, SameSquareDiesImmediately)
 {
     auto board = Board::fromStartPos();
