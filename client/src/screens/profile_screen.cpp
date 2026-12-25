@@ -2,6 +2,7 @@
 
 #include "game_screen.h"
 #include "history_screen.h"
+#include "report_reasons.h"
 #include "sparkline.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
@@ -162,6 +163,23 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
     inviteBtn_.setEnabled(false);
     inviteBtn_.setOnClick([this] { invite(); });
 
+    ui::ButtonStyle reasonStyle = ui::buttonCycle();
+    reasonStyle.textSize = 14;
+    reportReasonBtn_.setStyle(reasonStyle);
+    reportReasonBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(PanelX + PanelW - 530.f, PanelY + PanelH - 42.f),
+        sf::Vector2f(170.f, 30.f)));
+    reportReasonBtn_.setOnClick([this] { cycleReportReason(); });
+    updateReportReasonLabel();
+
+    reportBtn_.setLabel(tr("Report player"));
+    reportBtn_.setStyle(ui::buttonDangerMuted());
+    reportBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(PanelX + PanelW - 350.f, PanelY + PanelH - 42.f),
+        sf::Vector2f(150.f, 30.f)));
+    reportBtn_.setEnabled(false);
+    reportBtn_.setOnClick([this] { report(); });
+
     request();
 }
 
@@ -177,6 +195,9 @@ void ProfileScreen::request()
     inviteSent_ = false;
     inviteable_ = false;
     inviteBtn_.setEnabled(false);
+    reportSent_ = false;
+    reportable_ = false;
+    reportBtn_.setEnabled(false);
     if (app_.connection().state() != ConnectionState::Connected) {
         phase_ = Phase::Failed;
         status_.setText(tr("Connection lost"));
@@ -238,6 +259,16 @@ void ProfileScreen::apply(const chess::net::PlayerProfileMsg& profile)
         && !(own.has_value() && !own->isGuest
              && nameEquals(own->name, profile.name));
     inviteBtn_.setEnabled(inviteable_ && !inviteSent_);
+
+    // 23.5: reportable over a live link unless this is the viewer's own
+    // account or guest name (the server refuses self-reports).
+    const bool ownAccount = own.has_value() && !own->isGuest
+        && nameEquals(own->name, profile.name);
+    const bool ownName = nameEquals(app_.lastName(), profile.name);
+    reportSent_ = false;
+    reportable_ = app_.connection().state() == ConnectionState::Connected
+        && !profile.name.empty() && !ownAccount && !ownName;
+    reportBtn_.setEnabled(reportable_);
 }
 
 void ProfileScreen::update(float)
@@ -273,9 +304,11 @@ void ProfileScreen::update(float)
             if (phase_ != Phase::Loaded)
                 phase_ = Phase::Failed;
             status_.setText(err->message);
-            // A refused invite re-enables the button.
+            // A refused invite/report re-enables the buttons.
             inviteSent_ = false;
             inviteBtn_.setEnabled(inviteable_);
+            reportSent_ = false;
+            reportBtn_.setEnabled(reportable_);
         }
         else if (auto* own = std::get_if<chess::net::ProfileMsg>(&msg)) {
             app_.setProfile(*own);
@@ -325,6 +358,8 @@ void ProfileScreen::handleEvent(const sf::Event& event)
         }
     }
 
+    reportReasonBtn_.handleEvent(event, local);
+    reportBtn_.handleEvent(event, local);
     inviteBtn_.handleEvent(event, local);
     okBtn_.handleEvent(event, local);
 }
@@ -352,6 +387,36 @@ void ProfileScreen::invite()
     inviteSent_ = true;
     inviteBtn_.setEnabled(false);
     status_.setText(format("Invite sent to {0}", {playerName_}));
+}
+
+void ProfileScreen::cycleReportReason()
+{
+    reportReason_ = report::nextReason(reportReason_);
+    updateReportReasonLabel();
+}
+
+void ProfileScreen::updateReportReasonLabel()
+{
+    reportReasonBtn_.setLabel(format(tr("Reason: {0}"),
+        {tr(report::reasonAt(reportReason_))}));
+}
+
+void ProfileScreen::report()
+{
+    if (!reportable_ || reportSent_)
+        return;
+    if (app_.connection().state() != ConnectionState::Connected) {
+        status_.setText(tr("Connection lost - report not sent"));
+        return;
+    }
+    if (!app_.connection().send(chess::net::ReportPlayerMsg{
+            playerName_, report::reasonAt(reportReason_)})) {
+        status_.setText(tr("Connection lost - report not sent"));
+        return;
+    }
+    reportSent_ = true;
+    reportBtn_.setEnabled(false);
+    status_.setText(tr("Report sent"));
 }
 
 void ProfileScreen::leave()
@@ -413,6 +478,8 @@ void ProfileScreen::draw(sf::RenderWindow& window)
         }
     }
 
+    reportReasonBtn_.draw(window, font);
+    reportBtn_.draw(window, font);
     inviteBtn_.draw(window, font);
     okBtn_.draw(window, font);
 }
