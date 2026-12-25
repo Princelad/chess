@@ -1208,8 +1208,12 @@ release pass.
 Gap-closure pass (2026-12-24): closed 18.1 challenge variant coverage
 (`ChallengeScreen` now cycles all six variants and labels them with
 `variantDisplayName`), 22.4 live daily-list deadline labels, and 22.4 online
-daily badge refresh after join/move/resign/draw/timeout actions. The remaining
-skipped/deferred items are listed below.
+daily badge refresh after join/move/resign/draw/timeout actions.
+
+Gap-closure pass (2026-12-25): closed 20.4 spectator HUD variant labels,
+21.2 client-side all-themes puzzle accuracy breakdown, and 8.3 server
+bot-session queueing across the cap plus the `--max-bots` CLI flag. The
+remaining skipped/deferred items are listed below.
 
 ### Still open
 
@@ -1248,14 +1252,10 @@ work (details in the sections below and in the phase notes):
       render tests and no standalone ConnectScreen daily entry. Deadline
       labels now tick live in `DailyScreen::update` and the hub badge
       refreshes from server-pushed `ProfileMsg`s after daily actions.
-- [ ] **8.3 Bot-session queueing** — only the four-bot cap exists; no queue
-      or CLI flag.
 - [ ] **12.4 Spectator list** — only the watcher count ships (list optional).
 - [ ] **20.3 Drag-to-drop pockets** — click-only by design (task text).
-- [ ] **20.4 Spectator HUD variant label** — deferred (task text).
-- [ ] **21.2 Server-side puzzle rating storage + all-themes dashboard** —
-      ratings stay client-local (Elo K=32); only the active theme percentage
-      is shown.
+- [ ] **21.2 Server-side puzzle rating storage** — ratings stay client-local
+      (Elo K=32); the all-themes accuracy breakdown is client-side now.
 - [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon
@@ -1280,26 +1280,15 @@ work (details in the sections below and in the phase notes):
       refreshed server-side after daily actions). Client tests cover the pure
       `daily_games` helpers only (headless suite has no screen render). No
       standalone ConnectScreen entry for daily games.
-- [~] **8.3 Bot-session queueing** — the cap exists
-      (`ServerConfig::maxBots = 4`, `server/src/server.h:19`; spawn loop
-      `server/src/server.cpp:2330,2398`) but there is no queue and no CLI
-      flag: once four bots are live the spawn is silently skipped and the
-      waiting human stays in the matchmaker queue.
 - [~] **12.4 Spectator list** — only the count ships
       (`Hud::setWatcherCount`); there is no list of who is watching. The task
       text already calls the list optional.
 - [~] **20.3 Drag-to-drop pockets** — click-only; drag-from-pocket was
       deliberately not shipped (the task text says so).
-- [~] **20.4 Spectator HUD variant label** — not shown (the task text says
-      deferred).
 - [~] **21.2 Server-side puzzle rating storage** — ratings are client-local
       for everyone; schema rev 7 was never shipped (daily took rev 8). The
       math is Elo K=32 (`client/src/puzzle_tactics.h`), not Glicko-2 as the
       task text says.
-- [~] **21.2 Per-theme dashboard** — only the active theme's solved/attempts
-      percentage is shown (`PuzzleScreen::themeAccuracyLine`); there is no
-      all-themes breakdown. The authored theme set also lacks the task's
-      `pin` example (it has fork, backRank, endgame, ladder, …).
 - [~] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
       `sf::Event::FileDropped` (the task text says so).
 - [~] **13.2 Docker image** — `Dockerfile` and `docker-compose.example.yml`
