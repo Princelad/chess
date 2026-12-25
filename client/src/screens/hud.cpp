@@ -54,6 +54,9 @@ Hud::Hud(App& app, const layout::BoardLayout& panelLayout)
     openingLabel_.setFontSize(HeaderFontSize);
     openingLabel_.setColor(ui::pal::ecoBronze); // ECO bronze
 
+    variantLabel_.setFontSize(HeaderFontSize);
+    variantLabel_.setColor(ui::pal::textMuted);
+
     navigator_.setLayout(panel_.moveList, panel_.navRow);
 
     // 15.2: the card widget owns each seat band composed by the composer.
@@ -257,11 +260,24 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
     headerLabel_.draw(window, font);
 
     // Opening name rides the "Moves" row, right-aligned (11.5).
-    if (!openingLabel_.text().empty()) {
-        const float openingW = openingLabel_.size(font).x;
+    const bool hasOpening = !openingLabel_.text().empty();
+    const float openingW = hasOpening ? openingLabel_.size(font).x : 0.f;
+    if (hasOpening) {
         openingLabel_.setPosition({panel_.panelX + panel_.panelWidth - openingW,
                                    panel_.moveHeaderY});
         openingLabel_.draw(window, font);
+    }
+
+    // 20.4: spectator variant tag sits beside "Moves" when it fits before
+    // the opening name.
+    if (!variantLabel_.text().empty()) {
+        const float variantX = panel_.panelX + headerLabel_.size(font).x + 8.f;
+        const float rightLimit = panel_.panelX + panel_.panelWidth
+            - (hasOpening ? openingW + 8.f : 0.f);
+        if (variantX + variantLabel_.size(font).x <= rightLimit) {
+            variantLabel_.setPosition({variantX, panel_.moveHeaderY});
+            variantLabel_.draw(window, font);
+        }
     }
 
     navigator_.draw(window, font);

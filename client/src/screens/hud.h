@@ -53,6 +53,11 @@ public:
     {
         watcherCount_ = count > 0 ? count : 0;
     }
+    // 20.4: spectator variant tag on the Moves header row (empty = standard).
+    void setVariantLabel(std::string label)
+    {
+        variantLabel_.setText(std::move(label));
+    }
     // Re-sync point from the (authoritative) server: `sideToMove` now owns
     // `sideRemainingMs` (11.1). Unlimited games feed 0, which disables the
     // display until the first clocked sync arrives.
@@ -130,6 +135,7 @@ private:
     // when the position does not name a known line.
     std::optional<Opening> opening_;
     Label openingLabel_;
+    Label variantLabel_;
 
     Label statusLabel_;
     Label headerLabel_;

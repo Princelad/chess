@@ -276,6 +276,9 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     // TV "Next game" can switch variants on this same screen, so the pocket
     // strip has to follow the variant here too (the ctor only set it once).
     hud_.setPocketMode(variant_ == chess::Variant::Crazyhouse);
+    hud_.setVariantLabel(variant_ == chess::Variant::Standard
+            ? std::string()
+            : tr(std::string(chess::variantDisplayName(variant_))));
 
     hud_.setSpectatorMode(true);
     hud_.setSpectatorNames(msg.whiteName, msg.blackName);
