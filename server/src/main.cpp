@@ -42,14 +42,16 @@ static void printUsage(const char* prog)
               "  --log-level <L>   Min log level: info, warn, error (default: info)\n"
               "  --reports         With --db: print player reports and flagged\n"
               "                    archive games, then exit\n"
-              "  --ban <name>      With --db: permanently ban the account, then exit\n"
+              "  --ban <name>      With --db: ban the account, then exit\n"
+              "  --ban-days <N>    With --ban: ban length in days (1-3650;\n"
+              "                    omitted = permanent)\n"
               "  --help            Show this help\n";
 }
 
 // Admin CLI (23.5): list moderation records / apply a manual ban against an
 // existing database, then exit without starting the server loop.
 static int runAdmin(const std::string& dbPath, bool reports,
-                    const std::string& banName)
+                    const std::string& banName, int banDays)
 {
     chess::db::Database db;
     if (!db.open(dbPath)) {
@@ -67,11 +69,19 @@ static int runAdmin(const std::string& dbPath, bool reports,
             return 1;
         }
         // until = 0 = permanent; no automatic bans exist, only this CLI.
-        if (!moderation.banPlayer(account->id, 0, "manual ban")) {
+        const std::int64_t until = banDays > 0
+            ? chess::db::nowSeconds() + static_cast<std::int64_t>(banDays) * 86400
+            : 0;
+        const std::string reason = banDays > 0 ? "manual timed ban" : "manual ban";
+        if (!moderation.banPlayer(account->id, until, reason)) {
             LOG_ERROR("Ban failed: " + moderation.errorMessage());
             return 1;
         }
-        std::cout << "Banned " << account->name << "\n";
+        if (banDays > 0)
+            std::cout << "Banned " << account->name << " for " << banDays
+                      << " day(s)\n";
+        else
+            std::cout << "Banned " << account->name << " permanently\n";
     }
 
     if (reports) {
@@ -102,6 +112,7 @@ int main(int argc, char* argv[])
     LogLevel logLevel = LogLevel::Info;
     bool reports = false;
     std::string banName;
+    int banDays = 0;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -182,6 +193,12 @@ int main(int argc, char* argv[])
                 LOG_ERROR("--ban requires an account name");
                 return 1;
             }
+        } else if (arg == "--ban-days" && i + 1 < argc) {
+            banDays = std::atoi(argv[++i]);
+            if (banDays < 1 || banDays > 3650) {
+                LOG_ERROR("--ban-days must be 1-3650");
+                return 1;
+            }
         } else if (arg == "--log-level" && i + 1 < argc) {
             std::string level = argv[++i];
             if (level == "warn") logLevel = LogLevel::Warn;
@@ -201,12 +218,17 @@ int main(int argc, char* argv[])
     if (!logFile.empty())
         logSetFile(logFile);
 
+    if (banDays > 0 && banName.empty()) {
+        LOG_ERROR("--ban-days requires --ban <name>");
+        return 1;
+    }
+
     if (reports || !banName.empty()) {
         if (config.dbPath.empty()) {
             LOG_ERROR("--reports and --ban require --db <path>");
             return 1;
         }
-        return runAdmin(config.dbPath, reports, banName);
+        return runAdmin(config.dbPath, reports, banName, banDays);
     }
 
     std::signal(SIGINT, signalHandler);
