@@ -356,7 +356,6 @@ const std::vector<Entry> kCatalog = {
     S("Report", "Informe"),
     S("Profile", "Perfil"),
     S("Report player", "Denunciar jugador"),
-    S("Reason: {0}", "Motivo: {0}"),
     S("Suspected fair play", "Sospecha de juego sucio"),
     S("Stalling", "Retraso intencionado"),
     S("Abusive chat", "Chat abusivo"),

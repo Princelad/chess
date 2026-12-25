@@ -167,16 +167,16 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
     reasonStyle.textSize = 14;
     reportReasonBtn_.setStyle(reasonStyle);
     reportReasonBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + PanelW - 530.f, PanelY + PanelH - 42.f),
-        sf::Vector2f(170.f, 30.f)));
+        sf::Vector2f(PanelX + PanelW - 590.f, PanelY + PanelH - 42.f),
+        sf::Vector2f(190.f, 30.f)));
     reportReasonBtn_.setOnClick([this] { cycleReportReason(); });
     updateReportReasonLabel();
 
     reportBtn_.setLabel(tr("Report player"));
     reportBtn_.setStyle(ui::buttonDangerMuted());
     reportBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + PanelW - 350.f, PanelY + PanelH - 42.f),
-        sf::Vector2f(150.f, 30.f)));
+        sf::Vector2f(PanelX + PanelW - 390.f, PanelY + PanelH - 42.f),
+        sf::Vector2f(190.f, 30.f)));
     reportBtn_.setEnabled(false);
     reportBtn_.setOnClick([this] { report(); });
 
@@ -397,8 +397,7 @@ void ProfileScreen::cycleReportReason()
 
 void ProfileScreen::updateReportReasonLabel()
 {
-    reportReasonBtn_.setLabel(format(tr("Reason: {0}"),
-        {tr(report::reasonAt(reportReason_))}));
+    reportReasonBtn_.setLabel(tr(report::reasonAt(reportReason_)));
 }
 
 void ProfileScreen::report()
