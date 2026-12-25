@@ -1220,6 +1220,11 @@ reports from the game-over screen now link the archived game id, and 23.5
 `--ban-days <N>` supplies timed manual bans. The remaining skipped/deferred
 items are listed below.
 
+Gap-closure pass (2026-12-25, round 4): closed 22.4 standalone ConnectScreen
+Daily games entry, 23.5 report reason selection on the game-over screen, and
+23.5 reporting a player from the profile screen with the same reason picker.
+The remaining skipped/deferred items are listed below.
+
 ### Still open
 
 - [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
@@ -1252,11 +1257,11 @@ work (details in the sections below and in the phase notes):
       the analysis study loop is the substitute.
 - [ ] **22.2 Weekend/holiday pauses** — out of scope for v2.5.0; daily
       deadlines are plain wall-clock days.
-- [ ] **22.4 Screen-level daily tests / standalone ConnectScreen entry** —
-      headless suite covers only the pure `daily_games` helpers; no screen
-      render tests and no standalone ConnectScreen daily entry. Deadline
-      labels now tick live in `DailyScreen::update` and the hub badge
-      refreshes from server-pushed `ProfileMsg`s after daily actions.
+- [ ] **22.4 Screen-level daily tests** — headless suite covers only the
+      pure `daily_games` helpers; no screen render tests. A standalone
+      ConnectScreen "Daily games" button ships alongside the hub card.
+      Deadline labels now tick live in `DailyScreen::update` and the hub
+      badge refreshes from server-pushed `ProfileMsg`s after daily actions.
 - [ ] **12.4 Spectator list** — only the watcher count ships (list optional).
 - [ ] **20.3 Drag-to-drop pockets** — click-only by design (task text).
 - [ ] **21.2 Server-side puzzle rating storage** — ratings stay client-local
@@ -1271,19 +1276,21 @@ work (details in the sections below and in the phase notes):
 
 ### Marked done, but only partially shipped
 
-- [~] **23.5 Fair play + moderation** — reports from the game-over screen
-      now carry the archived game id; reports from elsewhere and the fixed
-      reason "Suspected fair play" (no reason entry UI, no manual game
-      selector) remain. The archive flag is a heuristic proxy only: accuracy
-      is material-loss counting (no engine eval) and timing comes from server
-      accept times; bans are manual CLI actions (`--ban`, optional
-      `--ban-days`; no report-driven wizard).
+- [~] **23.5 Fair play + moderation** — reports ship from the game-over
+      screen and from public profiles, both with a reason picker (Suspected
+      fair play / Stalling / Abusive chat / Other); a game-over report carries
+      the archived game id (also via a profile opened over the finished
+      match's retained link), and there is still no manual game selector. The
+      archive flag is a heuristic proxy only: accuracy is material-loss
+      counting (no engine eval) and timing comes from server accept times;
+      bans are manual CLI actions (`--ban`, optional `--ban-days`; no
+      report-driven wizard).
 - [~] **22.4 Client daily screen** — shipped with a dedicated
       `DailyGameScreen` (not a `GameScreen` mode), the hub "Daily" card
-      (3×3 tool grid) and a badge from `ProfileMsg.dailyYourMove` (now
-      refreshed server-side after daily actions). Client tests cover the pure
-      `daily_games` helpers only (headless suite has no screen render). No
-      standalone ConnectScreen entry for daily games.
+      (3×3 tool grid), a standalone ConnectScreen "Daily games" button and a
+      badge from `ProfileMsg.dailyYourMove` (now refreshed server-side after
+      daily actions). Client tests cover the pure `daily_games` helpers only
+      (headless suite has no screen render).
 - [~] **12.4 Spectator list** — only the count ships
       (`Hud::setWatcherCount`); there is no list of who is watching. The task
       text already calls the list optional.
