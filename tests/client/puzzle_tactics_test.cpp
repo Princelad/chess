@@ -2,6 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <map>
+#include <string>
+
 using namespace chess::client;
 
 TEST(PuzzleTactics, DifficultyByMateLength)
@@ -51,4 +54,37 @@ TEST(PuzzleTactics, AccuracyPercentRounds)
     EXPECT_EQ(tactics::accuracyPercent(1, 3), 33);
     EXPECT_EQ(tactics::accuracyPercent(2, 3), 67);
     EXPECT_EQ(tactics::accuracyPercent(3, 3), 100);
+}
+
+TEST(PuzzleTactics, ThemeProgressReadsPerThemeConfigKeys)
+{
+    const std::map<std::string, int> stored = {
+        {"puzzle.theme.backRank.solved", 2},
+        {"puzzle.theme.backRank.attempts", 3},
+        {"puzzle.theme.mateIn1.solved", 4},
+        {"puzzle.theme.mateIn1.attempts", 4},
+    };
+    const auto rows = tactics::themeProgress(
+        {"backRank", "fork", "mateIn1"},
+        [&](const std::string& key, int fallback) {
+            if (auto it = stored.find(key); it != stored.end())
+                return it->second;
+            return fallback;
+        });
+    ASSERT_EQ(rows.size(), 3u);
+    EXPECT_EQ(rows[0].theme, "backRank");
+    EXPECT_EQ(rows[0].solved, 2);
+    EXPECT_EQ(rows[0].attempts, 3);
+    EXPECT_EQ(rows[0].percent(), 67);
+    EXPECT_EQ(rows[1].attempts, 0);
+    EXPECT_EQ(rows[1].percent(), 0);
+    EXPECT_EQ(rows[2].solved, 4);
+    EXPECT_EQ(rows[2].percent(), 100);
+}
+
+TEST(PuzzleTactics, ThemeProgressHandlesEmptySet)
+{
+    const auto rows = tactics::themeProgress(std::vector<std::string>{},
+        [](const std::string&, int fallback) { return fallback; });
+    EXPECT_TRUE(rows.empty());
 }
