@@ -44,6 +44,8 @@ private:
     void activateProfile();
     // 23.5: fair-play report of the opponent over the live match link.
     void activateReportPlayer();
+    void cycleReportReason();
+    void updateReportReasonLabel();
     void activateAnalyze();
     // 16.3: opens the engine-evaluated game report on this finished game.
     void activateReport();
@@ -78,6 +80,7 @@ private:
     Button offerDeclineBtn_;
     Button archiveBtn_;
     Button profileBtn_;
+    Button reportReasonBtn_;
     Button reportPlayerBtn_;
     Button analyzeBtn_;
     Button reportBtn_;
@@ -90,6 +93,7 @@ private:
     // list screens' Panel chrome (bgPanel + panel stroke).
     Panel backdrop_;
     int focus_ = 0;
+    int reportReason_ = 0;
 };
 
 } // namespace chess::client
