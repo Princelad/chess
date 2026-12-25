@@ -1049,7 +1049,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
     // Rated update on game over (phase 10.2): both participants must be
     // registered; guests and bots keep unrated games. Runs after the
     // GameOverMsg broadcast to present seats, while seats are still attached.
-    auto onGameOver = [&](const Match& match, chess::net::GameResult result,
+    auto onGameOver = [&](Match& match, chess::net::GameResult result,
                           chess::net::GameOverReason reason) {
         // Seat snapshots (11.2), not live connections: a departed player
         // still owns their half of the record and the rated update.
@@ -1080,10 +1080,13 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             row.flagged = chess::server::fairplay::evaluate(
                 match.startFen(), match.variant(), match.sanHistory(),
                 match.moveTimesMs());
-            if (!games->insert(row).has_value())
+            const auto inserted = games->insert(row);
+            if (!inserted.has_value())
                 LOG_WARN("Failed to archive game: " + games->errorMessage());
-            else
+            else {
+                match.setArchiveGameId(*inserted);
                 LOG_INFO("Game archived (plies=" + std::to_string(match.sanHistory().size()) + ")");
+            }
         }
 
         // Arena scoring (12.3): a tournament game never rates — the lobby
@@ -1786,8 +1789,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                     return;
                                 }
                                 ++client.reportLines;
+                                const std::int64_t gameId = client.match
+                                    ? client.match->archiveGameId() : 0;
                                 if (!moderation->addReport(
-                                        client.playerId, report->target, 0,
+                                        client.playerId, report->target, gameId,
                                         report->reason, chess::db::nowSeconds())) {
                                     sendTo(client, chess::net::ErrorMsg{
                                         moderation->errorMessage()});

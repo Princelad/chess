@@ -89,8 +89,13 @@ public:
     // present seats (rated updates, archive writes, ...). Failures inside
     // the observer must not disturb the game.
     using GameOverCallback =
-        std::function<void(const Match&, chess::net::GameResult, chess::net::GameOverReason)>;
+        std::function<void(Match&, chess::net::GameResult, chess::net::GameOverReason)>;
     void setGameOverCallback(GameOverCallback callback) { gameOverCallback_ = std::move(callback); }
+
+    // Archive row written by the game-over hook (0 until archived / without
+    // a database); reports sent from the game-over screen carry it (23.5).
+    void setArchiveGameId(std::int64_t id) { archiveGameId_ = id; }
+    std::int64_t archiveGameId() const { return archiveGameId_; }
 
     void handleMessage(Client& sender, const chess::net::ClientMessage& msg);
     void handleDisconnect(const Client& client);
@@ -292,5 +297,6 @@ private:
     std::vector<std::int64_t> moveTimesMs_;
     std::int64_t lastMoveMarkMs_ = 0;
     GameOverCallback gameOverCallback_;
+    std::int64_t archiveGameId_ = 0;
     RematchCallback rematchCallback_;
 };
