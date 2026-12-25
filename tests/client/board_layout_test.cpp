@@ -179,8 +179,11 @@ TEST(BoardLayout, PuzzleStackBottomAnchorsTheActionColumn)
     EXPECT_FLOAT_EQ(l.puzzleSolutionY, 96.f);
     // 17.2: the daily stats line rides right under the solution line.
     EXPECT_FLOAT_EQ(l.puzzleDailyY, 118.f);
-    // 21.2: the theme accuracy line sits below the stats line.
+    // 21.2: the theme accuracy line sits below the stats line, followed
+    // by the all-themes breakdown list.
     EXPECT_FLOAT_EQ(l.puzzleThemeY, 138.f);
+    EXPECT_FLOAT_EQ(l.puzzleBreakdownY, 158.f);
+    EXPECT_FLOAT_EQ(l.puzzleBreakdownStep, 16.f);
 
     EXPECT_FLOAT_EQ(l.buttonInsetX, 14.f);
     EXPECT_FLOAT_EQ(l.buttonWidth, 150.f);

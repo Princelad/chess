@@ -1053,6 +1053,32 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
         window.draw(ratingText);
     }
 
+    // 21.2 all-themes accuracy breakdown under the dashboard line.
+    {
+        auto& cfg = app_.config();
+        const auto rows = tactics::themeProgress(puzzleThemes(puzzles_),
+            [&](const std::string& key, int fallback) {
+                return cfg.getInt(key, fallback);
+            });
+        const float listBottom = panelLayout_.buttonY(5) - 14.f;
+        float y = panelLayout_.puzzleBreakdownY;
+        for (const auto& row : rows) {
+            if (y > listBottom)
+                break;
+            const std::string line = row.attempts <= 0
+                ? format("{0}: no attempts yet", {row.theme})
+                : format("{0}: {1}/{2} ({3}%)",
+                    {row.theme, std::to_string(row.solved),
+                     std::to_string(row.attempts),
+                     std::to_string(row.percent())});
+            sf::Text rowText(font, line, 12);
+            rowText.setFillColor(ui::pal::textGhost);
+            rowText.setPosition({px + panelLayout_.buttonInsetX, y});
+            window.draw(rowText);
+            y += panelLayout_.puzzleBreakdownStep;
+        }
+    }
+
     hintBtn_.setEnabled(puzzle && !solved_);
     solutionBtn_.setEnabled(puzzle && !solved_ && !revealed_);
     nextBtn_.setEnabled(puzzle);
