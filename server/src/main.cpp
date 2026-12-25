@@ -35,6 +35,8 @@ static void printUsage(const char* prog)
               "                    cycle through the table and take its names)\n"
               "  --bots            Enable matchmaking bots: a solo join spawns\n"
               "                    a bot opponent (also implied by --bot-personas)\n"
+              "  --max-bots <N>    Max concurrent bot sessions (8.3, default: 4);\n"
+              "                    extra solo players queue for a free slot\n"
               "  --log-file <path> Log to file in addition to stdout\n"
               "  --db <path>       SQLite file for accounts/games (default: off)\n"
               "  --log-level <L>   Min log level: info, warn, error (default: info)\n"
@@ -151,6 +153,13 @@ int main(int argc, char* argv[])
             // binary — no flag reached it, so a solo join never spawned a
             // bot and the whole persona table was dead in production.
             config.botsEnabled = true;
+        } else if (arg == "--max-bots" && i + 1 < argc) {
+            int m = std::atoi(argv[++i]);
+            if (m < 1) {
+                LOG_ERROR("Max bots must be at least 1");
+                return 1;
+            }
+            config.maxBots = static_cast<std::size_t>(m);
         } else if (arg == "--bot-personas" && i + 1 < argc) {
             // 17.3: persona table for spawned bots; malformed entries are
             // skipped by the parser, so a bad flag never kills startup.
