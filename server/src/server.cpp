@@ -1388,6 +1388,70 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             }
         }
 
+        // 8.3: bot-session queueing. A human left waiting by the cap stays in
+        // the matchmaker queue; fill every free bot slot with a bot matching
+        // the oldest waiter (standard/Chess960 only — bots cannot play the
+        // rule-changing variants), so a freed slot promotes the queue without
+        // needing a fresh socket event.
+        if (config.botsEnabled) {
+            std::size_t botCount = std::count_if(clients.begin(),
+                clients.end(), [](const auto& c) { return c->isBot; });
+            while (botCount < config.maxBots) {
+                Client* waiter = nullptr;
+                for (Client* queued : matchmaker.waiting()) {
+                    if (!queued->isBot
+                        && (queued->variant.empty()
+                            || queued->variant == chess::net::Chess960Variant)) {
+                        waiter = queued;
+                        break;
+                    }
+                }
+                if (waiter == nullptr)
+                    break;
+
+                auto bot = std::make_unique<Client>();
+                bot->isBot = true;
+                // 17.3: bots cycle through the persona table (round-robin on
+                // the spawn counter) and take its names; without personas the
+                // flat Bot-N naming stays. The counter keeps counting in both
+                // shapes so cycling is stable across the server's lifetime.
+                ++botNameCounter;
+                const BotPersona* persona = config.botPersonas.empty()
+                    ? nullptr
+                    : &config.botPersonas[(botNameCounter - 1)
+                                              % config.botPersonas.size()];
+                bot->name = persona ? persona->name
+                                    : ("Bot-" + std::to_string(botNameCounter));
+                bot->state = ClientState::Queued;
+                // Bots mirror the waiting human's time control (11.1) and
+                // variant (12.1: a Chess960 request pairs a Chess960 bot game).
+                bot->timeControl = waiter->timeControl;
+                bot->variant = waiter->variant;
+                bot->lastActivity = std::chrono::steady_clock::now();
+                Client* botPtr = bot.get();
+                clients.push_back(std::move(bot));
+
+                auto botPair = matchmaker.enqueue(*botPtr);
+                if (!botPair.has_value()) {
+                    // The chosen waiter matches by construction; drop the bot
+                    // instead of spinning if that invariant ever breaks.
+                    matchmaker.remove(*botPtr);
+                    clients.pop_back();
+                    break;
+                }
+                auto match = startMatch(*botPair->first, *botPair->second,
+                                        false, 0, {});
+                chess::Color botColor = botPair->first->isBot
+                    ? chess::Color::White : chess::Color::Black;
+                match->startBot(botColor,
+                                persona ? persona->depth : config.botDepth,
+                                config.botEnginePath,
+                                persona ? persona->movetimeMs : 0,
+                                persona ? persona->skill : -1);
+                ++botCount;
+            }
+        }
+
         // ── Arena pass (12.3) ────────────────────────────────────────────
         // Runs every loop pass BEFORE the selector wait (audit 1.7): an
         // arena game ended by the sweeps above (clock timeout, grace
@@ -1591,15 +1655,6 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
             }
         }
 
-        // Bot spawns requested during the pass below are deferred until the
-        // client loop left iteration range: pushing into `clients` while
-        // iterating it reallocates the vector and invalidates the loop's
-        // own iterator (a fresh bot is the classic trigger — one join, two
-        // Clients).
-        std::vector<std::pair<std::string, std::string>> botSpawnQueue;
-        // ^ {time control, variant} requested by the human the bot pairs
-        // with (12.1): the spawn loop already runs post-loop, so the pair
-        // must survive that hop.
         for (auto it = clients.begin(); it != clients.end(); ) {
             Client& client = **it;
             if (client.isBot) {
@@ -2702,25 +2757,10 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                                 auto pair = matchmaker.enqueue(client);
                                 if (pair.has_value()) {
                                     startMatch(*pair->first, *pair->second, false, 0, {});
-                                } else if (config.botsEnabled
-                                           // Bots are UCI engines: they can
-                                           // play standard and Chess960, not
-                                           // the rule-changing variants.
-                                           && (client.variant.empty()
-                                               || client.variant
-                                                   == chess::net::Chess960Variant)) {
-                                    auto botCount = std::count_if(clients.begin(), clients.end(),
-                                        [](const auto& c) { return c->isBot; });
-                                    if (static_cast<std::size_t>(botCount) < config.maxBots) {
-                                        // Deferred: pushing a new bot into
-                                        // `clients` here would reallocate the
-                                        // vector mid-iteration and invalidate
-                                        // this very loop's iterator (the bot
-                                        // spawn runs after the loop instead).
-                                        botSpawnQueue.emplace_back(
-                                            client.timeControl, client.variant);
-                                    }
                                 }
+                                // 8.3: an unmatched solo waiter stays in the
+                                // matchmaker queue; the per-pass bot fill
+                                // below pairs a bot with it once a slot frees.
                                 } ();
                             } else if (std::get_if<chess::net::ResumeMsg>(&*msg)) {
                                 // Token rejoin (11.2) — checked before the
@@ -2769,50 +2809,6 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                 }
             }
             ++it;
-        }
-
-        // Spawn the bots this pass requested (post-loop, so the pushes
-        // cannot disturb an in-flight iteration). Every queued enqueue
-        // resolves against whatever is waiting — its requesting human has
-        // already been queued, so the pairing outcome matches the old
-        // mid-loop form.
-        for (const auto& [botTimeControl, botVariant] : botSpawnQueue) {
-            auto botCount = std::count_if(clients.begin(), clients.end(),
-                [](const auto& c) { return c->isBot; });
-            if (static_cast<std::size_t>(botCount) >= config.maxBots)
-                break;
-            auto bot = std::make_unique<Client>();
-            bot->isBot = true;
-            // 17.3: bots cycle through the persona table (round-robin on
-            // the spawn counter) and take its names; without personas the
-            // flat Bot-N naming stays. The counter keeps counting in both
-            // shapes so cycling is stable across the server's lifetime.
-            ++botNameCounter;
-            const BotPersona* persona = config.botPersonas.empty()
-                ? nullptr
-                : &config.botPersonas[(botNameCounter - 1)
-                                          % config.botPersonas.size()];
-            bot->name = persona ? persona->name
-                                : ("Bot-" + std::to_string(botNameCounter));
-            bot->state = ClientState::Queued;
-            // Bots mirror the waiting human's time control (11.1) and game
-            // variant (12.1: a Chess960 request pairs a Chess960 bot game).
-            bot->timeControl = botTimeControl;
-            bot->variant = botVariant;
-            bot->lastActivity = std::chrono::steady_clock::now();
-            Client* botPtr = bot.get();
-            clients.push_back(std::move(bot));
-
-            auto botPair = matchmaker.enqueue(*botPtr);
-            if (botPair.has_value()) {
-                auto match = startMatch(*botPair->first, *botPair->second, false, 0, {});
-                chess::Color botColor = botPair->first->isBot ? chess::Color::White : chess::Color::Black;
-                match->startBot(botColor,
-                                persona ? persona->depth : config.botDepth,
-                                config.botEnginePath,
-                                persona ? persona->movetimeMs : 0,
-                                persona ? persona->skill : -1);
-            }
         }
 
         if (config.timeout > 0) {
