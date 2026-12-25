@@ -26,6 +26,9 @@ private:
     void request();
     void apply(const chess::net::PlayerProfileMsg& profile);
     void invite();
+    void report();
+    void cycleReportReason();
+    void updateReportReasonLabel();
     void leave();
 
     App& app_;
@@ -48,6 +51,12 @@ private:
     Button okBtn_;
     // 19.4: invite an online account on the persisted TC/variant.
     Button inviteBtn_;
+    // 23.5: report this profile over the opener's live link.
+    Button reportReasonBtn_;
+    Button reportBtn_;
+    int reportReason_ = 0;
+    bool reportable_ = false;
+    bool reportSent_ = false;
     bool inviteSent_ = false;
     bool inviteable_ = false;
 };
