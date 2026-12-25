@@ -9,6 +9,7 @@
 #include <SFML/Network/TcpSocket.hpp>
 
 #include <chess/db/database.h>
+#include <chess/db/game_store.h>
 #include <chess/db/moderation_store.h>
 #include <chess/db/player_store.h>
 #include <chess/net/messages.h>
@@ -109,6 +110,38 @@ TEST_F(ModerationE2eTest, ReportStoredAndBanRefusesLogin)
     ASSERT_TRUE(wrongErr.has_value());
     EXPECT_EQ(wrongErr->message.find("banned"), std::string::npos);
     EXPECT_NE(wrongErr->message.find("password"), std::string::npos);
+}
+
+TEST_F(ModerationE2eTest, ReportLinksFinishedGameToArchive)
+{
+    auto alice = login("Alice", "pw");
+    auto bob = login("Bob", "pw");
+    sendMsg(alice, chess::net::JoinMsg{"Alice"});
+    sendMsg(bob, chess::net::JoinMsg{"Bob"});
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(alice).has_value());
+    ASSERT_TRUE(await<chess::net::WelcomeMsg>(bob).has_value());
+    ASSERT_TRUE(playMove(alice, "e4"));
+    sendMsg(bob, chess::net::ResignMsg{});
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(alice).has_value());
+    ASSERT_TRUE(await<chess::net::GameOverMsg>(bob).has_value());
+
+    sendMsg(alice, chess::net::ReportPlayerMsg{"Bob", "Suspected fair play"});
+    sendMsg(alice, chess::net::PingMsg{});
+    ASSERT_TRUE(await<chess::net::PongMsg>(alice).has_value());
+
+    chess::db::Database db;
+    ASSERT_TRUE(db.open(dbPath_.string())) << db.errorMessage();
+    chess::db::ModerationStore moderation(db);
+    const auto reports = moderation.listReports();
+    ASSERT_EQ(reports.size(), 1u);
+    EXPECT_EQ(reports[0].target, "Bob");
+    EXPECT_GT(reports[0].gameId, 0);
+
+    chess::db::GameStore games(db);
+    const auto archived = games.latest(1);
+    ASSERT_EQ(archived.size(), 1u);
+    EXPECT_EQ(archived[0].sanMoves, "e4");
+    EXPECT_EQ(reports[0].gameId, archived[0].id);
 }
 
 TEST_F(ModerationE2eTest, SelfReportRefusedAndReportsThrottled)
