@@ -99,6 +99,7 @@ private:
     Button arenaBtn_;
     Button watchBtn_;
     Button challengeBtn_;
+    Button dailyBtn_;
     Button tcBtn_;
     Label tcLabel_;
     Button variantBtn_;
@@ -108,6 +109,7 @@ private:
     Label status_;
     Label error_;
     BrowseTarget browseTarget_ = BrowseTarget::None;
+    bool embedded_ = false;
     std::function<void()> onFailure_;
 };
 

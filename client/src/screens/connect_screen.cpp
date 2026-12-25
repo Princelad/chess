@@ -153,6 +153,12 @@ ConnectScreen::ConnectScreen(App& app)
     challengeBtn_.setStyle(ui::buttonMint());
     challengeBtn_.setOnClick([this] { startBrowse(BrowseTarget::Challenge); });
 
+    // Daily games (22.4): standalone entry beside the other browse targets;
+    // the play hub has its own Daily card and hides this copy in the drawer.
+    dailyBtn_.setLabel(tr("Daily games"));
+    dailyBtn_.setStyle(ui::buttonAmber());
+    dailyBtn_.setOnClick([this] { startBrowse(BrowseTarget::Daily); });
+
     title_.setText(tr("Chess"));
     title_.setFontSize(ui::type::Display);
     title_.setColor(ui::pal::white);
@@ -202,6 +208,9 @@ void ConnectScreen::layoutWidgets()
     // Row three, beside it: private challenges (18.1).
     challengeBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, BtnY + 100.f),
                                         sf::Vector2f(200.f, 40.f)));
+    // Daily games live in the otherwise empty left column under the title.
+    dailyBtn_.setRect(sf::FloatRect(sf::Vector2f(50.f, 140.f),
+                                    sf::Vector2f(200.f, 40.f)));
     // TC picker picks up the row after the last field, buttons shifted one
     // row down: the preset is chosen before pairing, so it needs a slot of
     // its own among the fields. The variant picker (12.1) rides the row
@@ -219,6 +228,7 @@ void ConnectScreen::layoutWidgets()
 
 void ConnectScreen::embedAsDrawer()
 {
+    embedded_ = true;
     title_.setText("");
     // The hint moves into the drawer's own zone so it stays readable
     // above the fields.
@@ -496,6 +506,8 @@ void ConnectScreen::handleEvent(const sf::Event& event)
         arenaBtn_.handleEvent(event, local);
         watchBtn_.handleEvent(event, local);
         challengeBtn_.handleEvent(event, local);
+        if (!embedded_)
+            dailyBtn_.handleEvent(event, local);
         tcBtn_.handleEvent(event, local);
         variantBtn_.handleEvent(event, local);
     }
@@ -642,6 +654,8 @@ void ConnectScreen::draw(sf::RenderWindow& window)
         arenaBtn_.draw(window, font);
         watchBtn_.draw(window, font);
         challengeBtn_.draw(window, font);
+        if (!embedded_)
+            dailyBtn_.draw(window, font);
     }
     tcLabel_.draw(window, font);
     if (phase_ == ConnectPhase::Idle)
