@@ -152,5 +152,26 @@ TEST(AutoQueenMove, EmptyOrNoQueenReturnsNullopt)
     EXPECT_FALSE(autoQueenMove({ mr }).has_value());
 }
 
+TEST(SelfCastleMove, FindsKingAlreadyOnLandingSquare)
+{
+    auto board = chess::Board::fromFen("8/8/8/8/8/8/8/6KR w K - 0 1");
+    ASSERT_TRUE(board.has_value());
+    auto move = selfCastleMove(*board, chess::squareOf(6, 0));
+    ASSERT_TRUE(move.has_value());
+    EXPECT_TRUE(move->isCastle());
+    EXPECT_EQ(move->from, chess::squareOf(6, 0));
+    EXPECT_EQ(move->to, chess::squareOf(6, 0));
+
+    auto noRights = chess::Board::fromFen("8/8/8/8/8/8/8/6KR w - - 0 1");
+    ASSERT_TRUE(noRights.has_value());
+    EXPECT_FALSE(selfCastleMove(*noRights, chess::squareOf(6, 0)).has_value());
+}
+
+TEST(SelfCastleMove, NoSelfCastleForOrdinaryKing)
+{
+    auto board = chess::Board::fromStartPos();
+    EXPECT_FALSE(selfCastleMove(board, chess::squareOf(4, 0)).has_value());
+}
+
 } // namespace
 } // namespace chess::client

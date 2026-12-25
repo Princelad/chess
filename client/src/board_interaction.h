@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chess/move.h>
+#include <chess/movegen.h>
 #include <chess/types.h>
 
 #include <optional>
@@ -73,6 +74,17 @@ private:
     float y_ = 0.f;
     DragPhase phase_ = DragPhase::Idle;
 };
+
+// FRC self-castle (12.1): a king already standing on its castling
+// destination (g/c-file) castles with from == to.
+inline std::optional<chess::Move> selfCastleMove(const chess::Board& board,
+                                                 chess::Square from)
+{
+    for (const auto& m : chess::generateLegalMoves(board))
+        if (m.isCastle() && m.from == from && m.to == from)
+            return m;
+    return std::nullopt;
+}
 
 // Returns the Queen promotion move if present among the candidates.
 inline std::optional<chess::Move> autoQueenMove(const std::vector<chess::Move>& candidates)

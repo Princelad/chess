@@ -603,8 +603,6 @@ void GameScreen::deselect()
 // earlier premove — a single slot; right-click/Esc cancel it (see below).
 void GameScreen::queuePremove(int fromFile, int fromRank, int toFile, int toRank)
 {
-    if (fromFile == toFile && fromRank == toRank)
-        return;
     premove_ = Premove{fromFile, fromRank, toFile, toRank};
     deselect();
 }
@@ -876,7 +874,13 @@ void GameScreen::handleEvent(const sf::Event& event)
                 if (gameOver_) return;
                 if (hl_.selectedSquare) {
                     if (*hl_.selectedSquare == keyCursor_) {
-                        deselect();
+                        const auto from = chess::squareOf(
+                            keyCursor_.first, keyCursor_.second);
+                        if (selfCastleMove(hud_.navigator().finalBoard(),
+                                           from))
+                            trySendMove(keyCursor_.first, keyCursor_.second);
+                        else
+                            deselect();
                     } else if (ownPieceAt(keyCursor_.first, keyCursor_.second)) {
                         selectPiece(keyCursor_.first, keyCursor_.second);
                     } else {
@@ -1073,7 +1077,23 @@ void GameScreen::handleEvent(const sf::Event& event)
                     }
                 } else if (hl_.selectedSquare) {
                     if (square && *square == *hl_.selectedSquare) {
-                        deselect();
+                        const Board& live = hud_.navigator().finalBoard();
+                        const auto from =
+                            chess::squareOf(square->first, square->second);
+                        if (myTurn_) {
+                            if (selfCastleMove(live, from))
+                                trySendMove(square->first, square->second);
+                            else
+                                deselect();
+                        } else {
+                            Board hypothetical = live;
+                            hypothetical.setSideToMove(myColor_);
+                            if (selfCastleMove(hypothetical, from))
+                                queuePremove(square->first, square->second,
+                                             square->first, square->second);
+                            else
+                                deselect();
+                        }
                     } else if (square && ownPieceAt(square->first, square->second)) {
                         selectPiece(square->first, square->second);
                     } else if (square) {
