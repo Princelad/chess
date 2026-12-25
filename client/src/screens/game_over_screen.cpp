@@ -266,7 +266,7 @@ void GameOverScreen::layoutWidgets()
     {
         const float gap = 10.f;
         constexpr float reasonW = 180.f;
-        constexpr float reportW = 170.f;
+        constexpr float reportW = 190.f;
         constexpr float menuW = 130.f;
         const float total = reasonW + reportW + menuW + 2.f * gap;
         const float left = (App::WindowWidth - total) / 2.f;
@@ -422,8 +422,7 @@ void GameOverScreen::cycleReportReason()
 
 void GameOverScreen::updateReportReasonLabel()
 {
-    reportReasonBtn_.setLabel(format(tr("Reason: {0}"),
-        {tr(report::reasonAt(reportReason_))}));
+    reportReasonBtn_.setLabel(tr(report::reasonAt(reportReason_)));
 }
 
 void GameOverScreen::activateReportPlayer()
