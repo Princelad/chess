@@ -103,6 +103,7 @@ if(BUILD_TESTING)
         client/persona_test.cpp
         client/lobby_format_test.cpp
         client/sparkline_test.cpp
+        client/report_reasons_test.cpp
         client/explorer_format_test.cpp
         client/daily_games_test.cpp
         server/bot_personas_test.cpp
