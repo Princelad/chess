@@ -68,7 +68,8 @@ private:
     // either way — sent, or dropped as "now illegal".
     void queuePremove(int fromFile, int fromRank, int toFile, int toRank);
     // Crazyhouse (20.3): a pocket piece is selected from the strip beside the
-    // own card; clicking an empty square commits the drop. No pocket premoves.
+    // own card; clicking an empty square commits the drop, or dragging the
+    // piece onto the board drops it directly. No pocket premoves.
     void selectPocket(chess::PieceType type);
     std::optional<chess::PieceType> pocketAt(sf::Vector2f local);
     void drawPockets(sf::RenderWindow& window);
@@ -121,6 +122,7 @@ private:
     BoardAnnotations annotations_;
     DragTracker drag_;
     std::optional<std::pair<int, int>> dragFrom_;
+    std::optional<chess::PieceType> dragPocket_;
     std::optional<std::pair<int, int>> rightPress_;
     sf::Vector2f cursor_{0.f, 0.f};
     std::pair<int, int> keyCursor_{4, 4};

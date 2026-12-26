@@ -173,5 +173,25 @@ TEST(SelfCastleMove, NoSelfCastleForOrdinaryKing)
     EXPECT_FALSE(selfCastleMove(board, chess::squareOf(4, 0)).has_value());
 }
 
+TEST(FindDropMove, ResolvesLegalDropAndRefusesBadSquares)
+{
+    auto board = chess::Board::fromStartPos();
+    board.setVariant(chess::Variant::Crazyhouse);
+    board.setPocketCount(Color::White, PieceType::Knight, 1);
+    board.setPocketCount(Color::White, PieceType::Pawn, 1);
+
+    auto knight = findDropMove(board, PieceType::Knight, 5, 2); // N@f3
+    ASSERT_TRUE(knight.has_value());
+    EXPECT_TRUE(knight->isDrop());
+    EXPECT_EQ(knight->to, chess::squareOf(5, 2));
+    EXPECT_EQ(knight->promotion, PieceType::Knight);
+
+    // Pawns cannot drop on the first or eighth rank; occupied squares refuse.
+    EXPECT_FALSE(findDropMove(board, PieceType::Pawn, 0, 0).has_value());
+    EXPECT_FALSE(findDropMove(board, PieceType::Pawn, 4, 1).has_value());
+    // A type with an empty pocket has no drop move.
+    EXPECT_FALSE(findDropMove(board, PieceType::Queen, 5, 2).has_value());
+}
+
 } // namespace
 } // namespace chess::client

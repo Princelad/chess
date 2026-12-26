@@ -95,4 +95,15 @@ inline std::optional<chess::Move> autoQueenMove(const std::vector<chess::Move>& 
     return std::nullopt;
 }
 
+// Crazyhouse (20.3): the legal drop of `type` onto (file, rank), if any.
+inline std::optional<chess::Move> findDropMove(
+    const chess::Board& board, chess::PieceType type, int file, int rank)
+{
+    const Square to = chess::squareOf(file, rank);
+    for (const auto& m : chess::generateLegalMoves(board))
+        if (m.isDrop() && m.promotion == type && m.to == to)
+            return m;
+    return std::nullopt;
+}
+
 } // namespace chess::client
