@@ -1100,9 +1100,9 @@ dashboard, PGN import and local studies; suite green.
   - [x] Save/reopen the current analysis as a study: mainline + per-ply annotations, stored under the config dir (client-local, no wire)
   - Tests: import round-trip, junk refusal, study save/load round-trip (`Study.*` + composer row pins)
 
-- [ ] **21.4 Lessons (optional, may defer)** — DEFERRED for `v2.4.0` (explicit non-goal in AGENTS.md: the analysis board's study loop already covers load/annotate/save)
-  - [ ] Bundled annotated lesson PGNs + a lesson browser that steps through comments/highlights
-  - [x] If deferred, record it in AGENTS.md as an explicit non-goal of `v2.4.0`
+- [x] **21.4 Lessons** — shipped in the 2026-12-26 gap-closure pass. `PgnGame` preserves `{...}` comments; pure `client/src/lessons.{h,cpp}` parses Lichess-style `[%csl]`/`[%cal]` highlights; bundled `assets/lessons.pgn`; `LessonScreen` steps comments/highlights from the play hub and legacy menu
+  - [x] Bundled annotated lesson PGNs + a lesson browser that steps through comments/highlights
+  - [x] Originally deferred for `v2.4.0`; later recorded in AGENTS.md as a non-goal of that release and now implemented separately
 
 - [x] **21.5 Consistency + release pass**
   - [x] Tokens-only new panels; README + AGENTS; version table + `kAppVersion = "2.4.0"`
@@ -1225,10 +1225,16 @@ Daily games entry, 23.5 report reason selection on the game-over screen, and
 23.5 reporting a player from the profile screen with the same reason picker.
 The remaining skipped/deferred items are listed below.
 
+Gap-closure pass (2026-12-26, round 5): closed 21.4 bundled annotated lessons
+with the comment/highlight browser, and 12.4 the live spectator list (watcher
+names carried in `SpectateStateMsg`, broadcast via the append-only v2
+`SpectateListMsg`, shown on the white seat card). 20.3 drag-to-drop pockets
+remains deliberately deferred — the task text makes click-to-drop the scope.
+The remaining skipped/deferred items are listed below.
+
 ### Still open
 
-- [ ] **21.4 Lessons** — deferred; the analysis board's study loop covers the
-      load/annotate/save need.
+_None._
 
 ### Skipped / deferred tasks
 
@@ -1253,8 +1259,6 @@ work (details in the sections below and in the phase notes):
       server-supplied messages (chat/system notices, protocol errors) stay
       server English, and Spanish text width/layout was not visually verified
       on every screen (headless suite only).
-- [ ] **21.4 Bundled lesson PGNs + lesson browser** — deferred for v2.4.0;
-      the analysis study loop is the substitute.
 - [ ] **22.2 Weekend/holiday pauses** — out of scope for v2.5.0; daily
       deadlines are plain wall-clock days.
 - [ ] **22.4 Screen-level daily tests** — headless suite covers only the
@@ -1262,8 +1266,8 @@ work (details in the sections below and in the phase notes):
       ConnectScreen "Daily games" button ships alongside the hub card.
       Deadline labels now tick live in `DailyScreen::update` and the hub
       badge refreshes from server-pushed `ProfileMsg`s after daily actions.
-- [ ] **12.4 Spectator list** — only the watcher count ships (list optional).
-- [ ] **20.3 Drag-to-drop pockets** — click-only by design (task text).
+- [ ] **20.3 Drag-to-drop pockets** — click-only by design (task text);
+      drag-from-pocket remains a deliberately skipped polish item.
 - [ ] **21.2 Server-side puzzle rating storage** — ratings stay client-local
       (Elo K=32); the all-themes accuracy breakdown is client-side now.
 - [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
@@ -1291,9 +1295,6 @@ work (details in the sections below and in the phase notes):
       badge from `ProfileMsg.dailyYourMove` (now refreshed server-side after
       daily actions). Client tests cover the pure `daily_games` helpers only
       (headless suite has no screen render).
-- [~] **12.4 Spectator list** — only the count ships
-      (`Hud::setWatcherCount`); there is no list of who is watching. The task
-      text already calls the list optional.
 - [~] **20.3 Drag-to-drop pockets** — click-only; drag-from-pocket was
       deliberately not shipped (the task text says so).
 - [~] **21.2 Server-side puzzle rating storage** — ratings are client-local
