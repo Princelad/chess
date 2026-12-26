@@ -327,6 +327,7 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     hl_.legalMoveTargets.clear();
     selectedPocket_.reset();
     dragFrom_.reset();
+    dragPocket_.reset();
     rightPress_.reset();
     promo_.reset();
     premove_.reset();
@@ -518,12 +519,10 @@ void GameScreen::trySendMove(int targetFile, int targetRank)
             return;
         }
         const Board& live = hud_.navigator().finalBoard();
-        const Square to = squareOf(targetFile, targetRank);
-        for (const auto& m : chess::generateLegalMoves(live)) {
-            if (m.isDrop() && m.promotion == *selectedPocket_ && m.to == to) {
-                commitMove(m);
-                return;
-            }
+        if (auto drop = findDropMove(live, *selectedPocket_, targetFile,
+                                     targetRank)) {
+            commitMove(*drop);
+            return;
         }
         hud_.setStatus(tr("Illegal drop"), 2.f);
         deselect();
@@ -696,6 +695,7 @@ void GameScreen::clearBoardInput()
 {
     drag_.cancel();
     dragFrom_.reset();
+    dragPocket_.reset();
     rightPress_.reset();
     selectedPocket_.reset();
 }
@@ -938,7 +938,12 @@ void GameScreen::handleEvent(const sf::Event& event)
             autoQueenCheck_.handleEvent(event, local);
             return;
         }
-        if (drag_.isActive()) drag_.move(local.x, local.y);
+        if (drag_.isActive()) {
+            drag_.move(local.x, local.y);
+            if (dragPocket_ && drag_.isDragging()
+                && (!selectedPocket_ || *selectedPocket_ != *dragPocket_))
+                selectPocket(*dragPocket_);
+        }
     }
 
     if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
@@ -1014,8 +1019,9 @@ void GameScreen::handleEvent(const sf::Event& event)
             annotations_.clear();
             if (gameOver_) return;
 
-            // Crazyhouse (20.3): a click on the own pocket strip picks (or
-            // unpicks) that piece; the drop square is the next board click.
+            // Crazyhouse (20.3): pressing the own pocket strip picks (or
+            // unpicks) that piece on release; moving past the threshold drags
+            // the piece onto the board for a direct drop.
             if (auto type = pocketAt(local)) {
                 if (!hud_.navigator().atEnd()) {
                     hud_.navigator().goEnd();
@@ -1026,6 +1032,10 @@ void GameScreen::handleEvent(const sf::Event& event)
                     hud_.setStatus(tr("Pockets wait for your turn"), 2.f);
                     return;
                 }
+                dragFrom_.reset();
+                dragPocket_ = *type;
+                drag_.press(local.x, local.y);
+                cursor_ = local;
                 if (selectedPocket_ && *selectedPocket_ == *type)
                     deselect();
                 else
@@ -1064,6 +1074,18 @@ void GameScreen::handleEvent(const sf::Event& event)
             auto square = boardView_.pixelToSquare(local);
             cursor_ = local;
 
+            if (dragPocket_) {
+                if (wasDragging) {
+                    if (square) {
+                        selectPocket(*dragPocket_);
+                        trySendMove(square->first, square->second);
+                    } else {
+                        deselect();
+                    }
+                }
+                dragPocket_.reset();
+                return;
+            }
             if (dragFrom_ && selectedPocket_) {
                 if (square)
                     trySendMove(square->first, square->second);
@@ -1174,6 +1196,7 @@ void GameScreen::update(float dtSec)
                 hl_.selectedSquare.reset();
                 hl_.legalMoveTargets.clear();
                 selectedPocket_.reset();
+                dragPocket_.reset();
                 if (spectator_) {
                     // The watcher count hops with the move relay (12.4).
                     if (move->spectators != spectatorCount_) {
@@ -1458,6 +1481,7 @@ void GameScreen::applyResume(const chess::net::ResumeStateMsg& msg)
     // Drop leftover interaction state from before the drop.
     deselect();
     dragFrom_.reset();
+    dragPocket_.reset();
     rightPress_.reset();
     promo_.reset();
     premove_.reset();
@@ -1509,6 +1533,7 @@ void GameScreen::applyTakeback(const std::vector<std::string>& sans)
     hl_.legalMoveTargets.clear();
     selectedPocket_.reset();
     dragFrom_.reset();
+    dragPocket_.reset();
     rightPress_.reset();
     promo_.reset();
     premove_.reset();
@@ -1743,7 +1768,10 @@ void GameScreen::draw(sf::RenderWindow& window)
 
     boardView_.drawAnnotations(window, annotations_.arrows(), annotations_.circles());
 
-    if (drag_.isDragging() && dragFrom_) {
+    if (drag_.isDragging() && dragPocket_) {
+        boardView_.drawDraggedPiece(window, font,
+            Piece(myColor_, *dragPocket_), cursor_, app_);
+    } else if (drag_.isDragging() && dragFrom_) {
         Piece dragged = hud_.navigator().finalBoard().pieceAt(
             squareOf(dragFrom_->first, dragFrom_->second));
         if (!dragged.isNone() && dragged.color == myColor_)
