@@ -134,6 +134,30 @@ TEST_F(SpectatorE2eTest, SpectatorCannotPlay)
     EXPECT_EQ(watchMove->san, "e4");
 }
 
+TEST_F(SpectatorE2eTest, WatcherRosterBroadcastsToSeats)
+{
+    sf::TcpSocket white = connectClient();
+    sf::TcpSocket black = connectClient();
+    joinBoth(white, black, "Alice", "Bob");
+
+    sf::TcpSocket watcher = connectClient();
+    auto snap = spectate(watcher, "Alice");
+    ASSERT_TRUE(snap.has_value());
+    ASSERT_EQ(snap->spectators, 1);
+    ASSERT_EQ(snap->spectatorNames.size(), 1u);
+    EXPECT_EQ(snap->spectatorNames[0], "Guest");
+
+    auto roster = await<chess::net::SpectateListMsg>(white);
+    ASSERT_TRUE(roster.has_value());
+    ASSERT_EQ(roster->names.size(), 1u);
+    EXPECT_EQ(roster->names[0], "Guest");
+
+    sendMsg(watcher, chess::net::SpectateStopMsg{});
+    auto cleared = await<chess::net::SpectateListMsg>(white);
+    ASSERT_TRUE(cleared.has_value());
+    EXPECT_TRUE(cleared->names.empty());
+}
+
 TEST_F(SpectatorE2eTest, StopReleasesTheWatch)
 {
     sf::TcpSocket white = connectClient();

@@ -213,6 +213,35 @@ TEST_F(SpectatorMatchTest, SnapshotCarriesCurrentChain)
     EXPECT_EQ(snap.spectators, 1);
 }
 
+TEST_F(SpectatorMatchTest, SnapshotCarriesWatcherNames)
+{
+    attachSpectator();
+    auto anon = std::make_unique<Client>();
+    anon->name.clear();
+    ASSERT_TRUE(match_->addSpectator(*anon));
+    watchers_.push_back(std::move(anon));
+
+    const auto snap = match_->spectateSnapshot();
+    ASSERT_EQ(snap.spectatorNames.size(), 2u);
+    EXPECT_EQ(snap.spectatorNames[0], "Watch0");
+    EXPECT_EQ(snap.spectatorNames[1], "Guest");
+}
+
+TEST_F(SpectatorMatchTest, BroadcastSpectatorListReachesSeatsAndWatchers)
+{
+    attachSpectator();
+    match_->broadcastSpectatorList();
+
+    for (sf::TcpSocket* sock : {clientSocks_[0].get(), clientSocks_[2].get()}) {
+        auto msg = recvOnClient(*sock);
+        ASSERT_TRUE(msg.has_value());
+        auto* list = std::get_if<chess::net::SpectateListMsg>(&*msg);
+        ASSERT_NE(list, nullptr);
+        ASSERT_EQ(list->names.size(), 1u);
+        EXPECT_EQ(list->names[0], "Watch0");
+    }
+}
+
 TEST_F(SpectatorMatchTest, StandsHaveACap)
 {
     // addSpectator refuses past Match::MaxSpectators. The extra watchers

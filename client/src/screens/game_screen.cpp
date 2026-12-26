@@ -283,6 +283,7 @@ void GameScreen::applySpectateState(const chess::net::SpectateStateMsg& msg)
     hud_.setSpectatorMode(true);
     hud_.setSpectatorNames(msg.whiteName, msg.blackName);
     hud_.setWatcherCount(msg.spectators);
+    hud_.setWatcherNames(msg.spectatorNames);
     // localRating_ renders the WHITE card's suffix and opponentRating_ the
     // BLACK one — with the White orientation both land on the right seat,
     // so the player-flow refreshRatingsHud is deliberately NOT called.
@@ -1259,6 +1260,13 @@ void GameScreen::update(float dtSec)
         else if (auto* spectateState = std::get_if<chess::net::SpectateStateMsg>(&msg)) {
             // The live view has landed (12.4): repaint as a watcher.
             applySpectateState(*spectateState);
+        }
+        else if (auto* watchers = std::get_if<chess::net::SpectateListMsg>(&msg)) {
+            // Live watcher roster (12.4): seats and watchers refresh both
+            // the count and the names without waiting for a move.
+            spectatorCount_ = static_cast<int>(watchers->names.size());
+            hud_.setWatcherCount(spectatorCount_);
+            hud_.setWatcherNames(watchers->names);
         }
         else if (auto* reconn = std::get_if<chess::net::OpponentReconnectingMsg>(&msg)) {
             // Audit 2.4: write the state member — update() projects it

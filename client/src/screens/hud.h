@@ -53,6 +53,10 @@ public:
     {
         watcherCount_ = count > 0 ? count : 0;
     }
+    void setWatcherNames(std::vector<std::string> names)
+    {
+        watcherNames_ = std::move(names);
+    }
     // 20.4: spectator variant tag on the Moves header row (empty = standard).
     void setVariantLabel(std::string label)
     {
@@ -106,6 +110,7 @@ private:
     std::string spectatorWhite_;
     std::string spectatorBlack_;
     int watcherCount_ = 0;
+    std::vector<std::string> watcherNames_;
 
     // 15.2 card affordances.
     int opponentConnection_ = 0; // Link icon: 0 none / 1 connected / 2 away

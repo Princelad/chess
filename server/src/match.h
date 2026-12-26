@@ -78,6 +78,14 @@ public:
     // now; applyTakeback re-sends it to current watchers because the
     // plies the rollback retractes never air as Move broadcasts.
     chess::net::SpectateStateMsg spectateSnapshot() const;
+    // Watcher display names in stand order (12.4); anonymous watchers
+    // surface as "Guest".
+    std::vector<std::string> spectatorNames() const;
+    // Broadcasts the current roster to both present seats and every
+    // watcher. The server calls this after membership changes (add/remove)
+    // — deliberately not from addSpectator, so Match-level unit tests
+    // observe only game traffic.
+    void broadcastSpectatorList();
 
     // Currently connected player of a color, or nullptr while absent —
     // the pre-seats API shape callers know (server loop, hooks).
