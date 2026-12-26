@@ -60,6 +60,41 @@ TEST(PgnTest, ParseSkipsComments)
     EXPECT_EQ(game->moves.size(), 4u);
 }
 
+TEST(PgnTest, ParsePreservesCommentsByPly)
+{
+    std::string pgn = R"([Event "Test"]
+[Result "1-0"]
+
+{Before the first move} 1. e4 {King's pawn} e5
+2. Nf3 {Develops} Nc6 1-0
+)";
+
+    auto game = chess::parsePgn(pgn);
+    ASSERT_TRUE(game.has_value());
+    ASSERT_EQ(game->comments.size(), game->moves.size() + 1);
+    EXPECT_EQ(game->comments[0], "Before the first move");
+    EXPECT_EQ(game->comments[1], "King's pawn");
+    EXPECT_EQ(game->comments[2], "");
+    EXPECT_EQ(game->comments[3], "Develops");
+    EXPECT_EQ(game->comments[4], "");
+}
+
+TEST(PgnTest, ParseCommentsSkipVariationsAndNesting)
+{
+    std::string pgn = R"([Event "Test"]
+[Result "*"]
+
+1. e4 {outer {nested} text} (1. d4 {ignored variation comment} d5) e5 *
+)";
+
+    auto game = chess::parsePgn(pgn);
+    ASSERT_TRUE(game.has_value());
+    ASSERT_EQ(game->moves.size(), 2u);
+    ASSERT_EQ(game->comments.size(), 3u);
+    EXPECT_EQ(game->comments[1], "outer nested text");
+    EXPECT_EQ(game->comments[2], "");
+}
+
 TEST(PgnTest, ParseSkipsVariations)
 {
     std::string pgn = R"([Event "Test"]

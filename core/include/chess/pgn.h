@@ -15,6 +15,10 @@ struct PgnGame {
     std::vector<Move> moves;
     std::string result;
     std::string startPosition;
+    // Mainline `{...}` comments, parallel to positions: comments[k] is the
+    // comment (or space-joined comments) attached to the position after k
+    // plies (index 0 = before the first move). Always moves.size() + 1.
+    std::vector<std::string> comments;
 };
 
 std::optional<PgnGame> parsePgn(std::string_view pgn);

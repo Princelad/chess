@@ -106,6 +106,7 @@ if(BUILD_TESTING)
         client/report_reasons_test.cpp
         client/explorer_format_test.cpp
         client/daily_games_test.cpp
+        client/lessons_test.cpp
         server/bot_personas_test.cpp
         server/invites_test.cpp
         server/fair_play_test.cpp)

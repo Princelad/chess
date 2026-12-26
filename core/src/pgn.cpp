@@ -18,29 +18,61 @@ bool isResultToken(const std::string& token)
     return token == "1-0" || token == "0-1" || token == "1/2-1/2" || token == "*";
 }
 
-std::string cleanMovetext(std::string_view movetext)
+constexpr char CommentMarker = '\x01';
+
+std::string trimComment(const std::string& text)
+{
+    const auto first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos)
+        return {};
+    const auto last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1);
+}
+
+std::string cleanMovetext(std::string_view movetext,
+                          std::vector<std::string>& comments)
 {
     std::string result;
     result.reserve(movetext.size());
 
     int commentDepth = 0;
     int variationDepth = 0;
+    bool capture = false;
+    std::string captured;
     std::size_t i = 0;
 
     while (i < movetext.size()) {
         char c = movetext[i];
 
         if (c == '{') {
+            if (commentDepth == 0 && variationDepth == 0) {
+                capture = true;
+                captured.clear();
+            }
             ++commentDepth;
             ++i;
             continue;
         }
         if (c == '}') {
-            if (commentDepth > 0) --commentDepth;
+            if (commentDepth > 0) {
+                --commentDepth;
+                if (commentDepth == 0 && capture) {
+                    comments.push_back(trimComment(captured));
+                    result += ' ';
+                    result += CommentMarker;
+                    result += std::to_string(comments.size() - 1);
+                    result += CommentMarker;
+                    result += ' ';
+                    capture = false;
+                    captured.clear();
+                }
+            }
             ++i;
             continue;
         }
         if (commentDepth > 0) {
+            if (capture)
+                captured += c;
             ++i;
             continue;
         }
@@ -80,6 +112,11 @@ std::vector<std::string> tokenize(const std::string& text)
     std::istringstream iss(text);
     std::string token;
     while (iss >> token) {
+        if (token.size() >= 3 && token.front() == CommentMarker
+            && token.back() == CommentMarker) {
+            tokens.push_back(token);
+            continue;
+        }
         if (isResultToken(token))
             continue;
 
@@ -173,7 +210,8 @@ std::optional<PgnGame> parsePgn(std::string_view pgn)
     }
 
     std::string movetext(remaining);
-    std::string cleaned = cleanMovetext(movetext);
+    std::vector<std::string> commentTexts;
+    std::string cleaned = cleanMovetext(movetext, commentTexts);
 
     auto resultPos = cleaned.rfind("1/2-1/2");
     if (resultPos == std::string::npos) {
@@ -225,13 +263,31 @@ std::optional<PgnGame> parsePgn(std::string_view pgn)
         board = *b;
     }
 
-    for (const auto& san : sanTokens) {
-        auto move = san::fromSan(board, san);
+    // Comment markers ride the cleaned text between SAN tokens; each lands on
+    // the position slot for the plies already parsed. A slot may collect more
+    // than one comment (before/after a move number, for example).
+    game.comments.emplace_back();
+    for (const auto& token : sanTokens) {
+        if (token.size() >= 3 && token.front() == CommentMarker
+            && token.back() == CommentMarker) {
+            const int index = std::stoi(token.substr(1, token.size() - 2));
+            if (index >= 0 && index < static_cast<int>(commentTexts.size())
+                && !commentTexts[index].empty()) {
+                std::string& slot = game.comments.back();
+                if (!slot.empty())
+                    slot += ' ';
+                slot += commentTexts[index];
+            }
+            continue;
+        }
+
+        auto move = san::fromSan(board, token);
         if (!move.has_value())
             return std::nullopt;
 
         game.moves.push_back(*move);
         board.makeMove(*move);
+        game.comments.emplace_back();
     }
 
     return game;

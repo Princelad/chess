@@ -1,5 +1,6 @@
 #include "menu_screen.h"
 #include "connect_screen.h"
+#include "lesson_screen.h"
 #include "local_game_screen.h"
 #include "persona_select_screen.h"
 #include "play_hub_screen.h"
@@ -32,6 +33,7 @@ MenuScreen::MenuScreen(App& app)
         "Play vs Computer",
         "Puzzles",
         "Puzzle Rush",
+        "Lessons",
         "Settings"
     };
     for (int i = 0; i < EntryCount; ++i) {
@@ -50,6 +52,8 @@ MenuScreen::MenuScreen(App& app)
             } else if (i == 4) {
                 app_.pushScreen(std::make_unique<RushScreen>(app_));
             } else if (i == 5) {
+                app_.pushScreen(std::make_unique<LessonScreen>(app_));
+            } else if (i == 6) {
                 app_.pushScreen(std::make_unique<SettingsScreen>(app_));
             }
         });

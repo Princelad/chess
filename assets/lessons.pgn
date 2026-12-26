@@ -1,0 +1,21 @@
+[Event "Opening principles"]
+[Description "Control the center, develop minor pieces and castle early."]
+[Result "*"]
+
+{White aims to control the center and develop quickly. [%csl Gd4,Gd5,Ge4,Ge5]} 1. e4 {Claims the center and opens lines for the bishop and queen. [%cal Ge2e4]} 1... e5 {Black mirrors the claim.} 2. Nf3 {Develops a knight and attacks e5. [%cal Gg1f3]} 2... Nc6 {Defends e5 and develops.} 3. Bc4 {Targets f7 and develops toward the center. [%cal Gf1c4]} 3... Bc5 {Black copies the plan.} 4. c3 {Prepares d4 to build a pawn center.} 4... Nf6 {Develops and attacks e4.} 5. d4 {Strikes in the center.} 5... exd4 {Black captures.} 6. cxd4 {White recaptures with a strong center.} 6... Bb4+ {Checks to disrupt castling. [%cal Gc5b4]} 7. Nc3 {Blocks the check and develops.} 7... Nxe4 {Greedy; the knight is now offside. [%cal Gf6e4]} 8. O-O {Castles to safety. White has a lead in development.} *
+
+[Event "Ladder mate"]
+[Description "Two rooks cut off the king and finish on the back rank."]
+[Result "1-0"]
+[SetUp "1"]
+[FEN "7k/R7/8/8/8/8/8/1R5K w - - 0 1"]
+
+{The a7 rook seals the seventh rank while the king sits on h8. [%csl Gh8,Gg8,Gg7,Gh7]} 1. Rb8# {The b-file rook seals the eighth rank and delivers mate: the king has no escape squares. [%cal Gb1b8] [%csl Rh8]} 1-0
+
+[Event "Cutting off the king"]
+[Description "Queen and bishop combine to trap the lone king."]
+[Result "1-0"]
+[SetUp "1"]
+[FEN "4k3/3p4/1Q6/8/7N/B7/8/2K5 w - - 0 1"]
+
+{The black king is boxed in near the edge. [%csl Ge8,Gd8,Gd7,Ge7]} 1. Qd6 {Cuts off the d-pawn and covers d8. [%cal Gb6d6]} 1... Kd8 {The only way to stay near the center.} 2. Qb8# {The queen delivers mate on the back rank. [%cal Gd6b8] [%csl Rd8]} 1-0

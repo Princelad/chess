@@ -523,6 +523,19 @@ const std::vector<Entry> kCatalog = {
     S("Puzzle Rush - {0}", "Puzzle Rush - {0}"),
     S("Solved {0}   streak {1}   best {2}", "Resueltos {0}   racha {1}   mejor {2}"),
     S("{0}   NEW BEST!", "{0}   \u00a1NUEVO R\u00c9CORD!"),
+    S("Lessons", "Lecciones"),
+    S("Lesson {0} of {1}", "Lecci\u00f3n {0} de {1}"),
+    S("Move {0} of {1}", "Jugada {0} de {1}"),
+    S("Start position", "Posici\u00f3n inicial"),
+    S("Previous move", "Jugada anterior"),
+    S("Next move", "Jugada siguiente"),
+    S("Previous lesson", "Lecci\u00f3n anterior"),
+    S("Next lesson", "Lecci\u00f3n siguiente"),
+    S("No lessons found (missing lessons.pgn)", "No se encontraron lecciones (falta lessons.pgn)"),
+    S("Lesson shortcuts", "Atajos de lecciones"),
+    S("Left/Right or [ ] - previous/next move", "Izquierda/Derecha o [ ] - jugada anterior/siguiente"),
+    S("PageUp/PageDown - previous/next lesson", "ReP\u00e1g/AvP\u00e1g - lecci\u00f3n anterior/siguiente"),
+    S("Esc - back", "Esc - volver"),
 };
 #undef S
 

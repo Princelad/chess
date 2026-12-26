@@ -12,6 +12,7 @@ src/connection.cpp
     src/study.cpp
     src/rush.cpp
     src/daily.cpp
+    src/lessons.cpp
     src/bot_personas.cpp
     src/widgets/label.cpp
     src/widgets/panel.cpp
@@ -31,6 +32,7 @@ src/connection.cpp
     src/screens/game_over_screen.cpp
     src/screens/history_screen.cpp
     src/screens/leaderboard_screen.cpp
+    src/screens/lesson_screen.cpp
     src/screens/profile_screen.cpp
     src/screens/friends_screen.cpp
     src/screens/local_game_screen.cpp
