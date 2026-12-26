@@ -1053,8 +1053,8 @@ append-only). Crazyhouse ships separately as 20.3.
 
 - [x] **20.3 Crazyhouse**
   - [x] Pockets in `State` per color; captures flip the captured piece into the capturer's pocket; drop moves (`P@e4`, `N@f3`) with pawns barred from the first/eighth rank; movegen + make/unmake + SAN parse/format
-  - [x] Client pockets UI (counts beside each player card) with click-to-drop (drag-to-drop is polish, deliberately not shipped); the shared legal-target dots highlight drop squares
-  - Tests: drop generation/legality, pocket capture/restore, SAN round-trips, pocket-aware insufficient material, drop-safe SAN/move history
+  - [x] Client pockets UI (counts beside each player card) with click-to-drop and drag-to-drop onto the board; the shared legal-target dots highlight drop squares. Pocket premoves remain unsupported
+  - Tests: drop generation/legality, pocket capture/restore, SAN round-trips, pocket-aware insufficient material, drop-safe SAN/move history, `findDropMove` target resolution
 
 - [x] **20.4 Variant-aware protocol + UI**
   - [x] `sanitizeVariant` accepts every shipped exact tag through `variantFromTag` (Crazyhouse stays unknown until 20.3); the shared connect-drawer cycler lists them and stamps `general.variant`; queue/challenge/invite/arena/Swiss keys carry the canonical tag unchanged; the WelcomeMsg now sends the canonical tag, not the raw payload
@@ -1228,9 +1228,13 @@ The remaining skipped/deferred items are listed below.
 Gap-closure pass (2026-12-26, round 5): closed 21.4 bundled annotated lessons
 with the comment/highlight browser, and 12.4 the live spectator list (watcher
 names carried in `SpectateStateMsg`, broadcast via the append-only v2
-`SpectateListMsg`, shown on the white seat card). 20.3 drag-to-drop pockets
-remains deliberately deferred — the task text makes click-to-drop the scope.
-The remaining skipped/deferred items are listed below.
+`SpectateListMsg`, shown on the white seat card).
+
+Gap-closure pass (2026-12-26, round 6): closed 20.3 drag-to-drop pockets
+(pressing an own pocket piece arms the existing drag threshold, dragging draws
+it at the cursor, releasing on a square sends the legal drop; click-to-select
+and the shared `findDropMove` helper stay). The remaining skipped/deferred
+items are listed below.
 
 ### Still open
 
@@ -1266,8 +1270,6 @@ work (details in the sections below and in the phase notes):
       ConnectScreen "Daily games" button ships alongside the hub card.
       Deadline labels now tick live in `DailyScreen::update` and the hub
       badge refreshes from server-pushed `ProfileMsg`s after daily actions.
-- [ ] **20.3 Drag-to-drop pockets** — click-only by design (task text);
-      drag-from-pocket remains a deliberately skipped polish item.
 - [ ] **21.2 Server-side puzzle rating storage** — ratings stay client-local
       (Elo K=32); the all-themes accuracy breakdown is client-side now.
 - [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
@@ -1295,8 +1297,6 @@ work (details in the sections below and in the phase notes):
       badge from `ProfileMsg.dailyYourMove` (now refreshed server-side after
       daily actions). Client tests cover the pure `daily_games` helpers only
       (headless suite has no screen render).
-- [~] **20.3 Drag-to-drop pockets** — click-only; drag-from-pocket was
-      deliberately not shipped (the task text says so).
 - [~] **21.2 Server-side puzzle rating storage** — ratings are client-local
       for everyone; schema rev 7 was never shipped (daily took rev 8). The
       math is Elo K=32 (`client/src/puzzle_tactics.h`), not Glicko-2 as the
