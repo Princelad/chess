@@ -1595,8 +1595,9 @@ TEST(ProtocolRoundTrip, ServerSpectateState)
     snap.sans = {"e4", "e5", "Nf3"};
     snap.whiteRemainingMs = 300000;
     snap.blackRemainingMs = 295000;
-    snap.spectators = 1;
+    snap.spectators = 2;
     snap.variant = "kingofthehill";
+    snap.spectatorNames = {"Ada", "Guest"};
     ServerMessage msg = snap;
     sf::Packet p = freshPacket(serializeServer(msg));
     auto result = deserializeServer(p);
@@ -1615,8 +1616,66 @@ TEST(ProtocolRoundTrip, ServerSpectateState)
     EXPECT_EQ(m->sans[2], "Nf3");
     EXPECT_EQ(m->whiteRemainingMs, 300000);
     EXPECT_EQ(m->blackRemainingMs, 295000);
-    EXPECT_EQ(m->spectators, 1);
+    EXPECT_EQ(m->spectators, 2);
     EXPECT_EQ(m->variant, "kingofthehill");
+    ASSERT_EQ(m->spectatorNames.size(), 2u);
+    EXPECT_EQ(m->spectatorNames[0], "Ada");
+    EXPECT_EQ(m->spectatorNames[1], "Guest");
+}
+
+TEST(ProtocolRoundTrip, ServerSpectateList)
+{
+    ServerMessage msg = SpectateListMsg{{"Ada", "Guest", "Bob"}};
+    sf::Packet p = freshPacket(serializeServer(msg));
+    auto result = deserializeServer(p);
+    ASSERT_TRUE(result.has_value());
+    auto* m = std::get_if<SpectateListMsg>(&*result);
+    ASSERT_NE(m, nullptr);
+    ASSERT_EQ(m->names.size(), 3u);
+    EXPECT_EQ(m->names[2], "Bob");
+    EXPECT_FALSE(debugString(ServerMessage{SpectateListMsg{}}).empty());
+}
+
+TEST(ProtocolGarbage, SpectateStateLegacyShapeWithoutNamesFails)
+{
+    // Raw pre-12.4-list SpectateState packet: ends right after `variant`.
+    sf::Packet p;
+    p << ProtocolVersion << static_cast<uint8_t>(23)
+      << std::string("A") << std::string("B")
+      << double(1500) << double(350) << double(1500) << double(350)
+      << std::string("") << std::string("")
+      << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << static_cast<int32_t>(0)
+      << static_cast<int32_t>(0) << std::string("");
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, SpectateStateEmptyWatcherNameFails)
+{
+    SpectateStateMsg snap;
+    snap.whiteName = "A";
+    snap.blackName = "B";
+    snap.spectatorNames = {""};
+    ServerMessage msg = snap;
+    sf::Packet p = freshPacket(serializeServer(msg));
+    EXPECT_FALSE(deserializeServer(p).has_value());
+}
+
+TEST(ProtocolGarbage, SpectateListBadCountsAndNamesFail)
+{
+    // Tag 36 is SpectateList (appended after DailyNotice).
+    for (int32_t badCount : {-1, 1025}) {
+        sf::Packet p;
+        p << ProtocolVersion << static_cast<uint8_t>(36) << badCount;
+        EXPECT_FALSE(deserializeServer(p).has_value());
+    }
+    for (const std::string& badName : {std::string(""),
+                                       std::string(65, 'x')}) {
+        sf::Packet p;
+        p << ProtocolVersion << static_cast<uint8_t>(36)
+          << static_cast<int32_t>(1) << badName;
+        EXPECT_FALSE(deserializeServer(p).has_value());
+    }
 }
 
 TEST(ProtocolRoundTrip, ServerSpectateStateEmptyChain)

@@ -206,6 +206,7 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         }
         white.myTurn = live && whiteToMove;
         white.watcherCount = watcherCount_;
+        white.watcherNames = &watcherNames_;
         localCard_.draw(window, font, app_, white);
     } else {
         PlayerCardState opponent;
@@ -223,6 +224,12 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         }
         opponent.thinking = opponentThinking_ && !gameOver_;
         opponent.connection = opponentConnection_;
+        // The stands annotate the WHITE seat card (12.4); in a seated game
+        // that card is the opponent's when playing Black.
+        if (myColor_ == Color::Black) {
+            opponent.watcherCount = watcherCount_;
+            opponent.watcherNames = &watcherNames_;
+        }
         opponentCard_.draw(window, font, app_, opponent);
 
         PlayerCardState local;
@@ -242,6 +249,10 @@ void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
         }
         local.myTurn = myTurn_ && !gameOver_;
         local.premovePending = premovePending_;
+        if (myColor_ == Color::White) {
+            local.watcherCount = watcherCount_;
+            local.watcherNames = &watcherNames_;
+        }
         localCard_.draw(window, font, app_, local);
     }
 

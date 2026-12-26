@@ -109,10 +109,14 @@ static ClientVec::iterator disconnectClient(
     else if (client.state == ClientState::InMatch
              || client.state == ClientState::GameOver)
         client.match->handleDisconnect(client);
-    // A dropped watcher (12.4) just leaves the stands; the relay on the
-    // next move carries the shrunk count to everyone else.
-    if (client.spectating)
-        client.spectating->removeSpectator(client);
+    // A dropped watcher (12.4) leaves the stands; refresh the roster for
+    // the seats and the remaining watchers.
+    if (client.spectating) {
+        Match* watched = client.spectating;
+        watched->removeSpectator(client);
+        client.spectating = nullptr;
+        watched->broadcastSpectatorList();
+    }
     // A dropped challenge dies with its creator (18.1); a dropped invite
     // dies with its sender (19.4, accept re-validates regardless).
     challenges.removeFor(client);
@@ -343,8 +347,10 @@ static bool isArenaIdle(const Client& client)
 static void unbindSpectator(Client& client)
 {
     if (client.spectating) {
-        client.spectating->removeSpectator(client);
+        Match* watched = client.spectating;
+        watched->removeSpectator(client);
         client.spectating = nullptr;
+        watched->broadcastSpectatorList();
     }
 }
 
@@ -556,10 +562,7 @@ static void handleSpectate(Client& client, const chess::net::SpectateMsg& msg,
 
     // Switching games? Release the current watch first so membership and
     // the count stay consistent either way the lookup below lands.
-    if (client.spectating) {
-        client.spectating->removeSpectator(client);
-        client.spectating = nullptr;
-    }
+    unbindSpectator(client);
 
     Match* target = chess::server::selectSpectateTarget(matches, msg.name);
 
@@ -578,6 +581,7 @@ static void handleSpectate(Client& client, const chess::net::SpectateMsg& msg,
     client.spectating = target;
     auto snapshot = spectateSnapshotOf(*target);
     sendTo(client, snapshot);
+    target->broadcastSpectatorList();
     LOG_INFO("Spectate: " + client.name + " -> " + snapshot.whiteName
              + " vs " + snapshot.blackName + " (watchers="
              + std::to_string(target->spectatorCount()) + ")");
@@ -2523,10 +2527,7 @@ unsigned short runServer(const ServerConfig& config, std::atomic<bool>& shutdown
                         else if (std::get_if<chess::net::SpectateStopMsg>(&*msg)) {
                             // Leave the stands; the connection stays open
                             // for spectating something else (or idling).
-                            if (client.spectating) {
-                                client.spectating->removeSpectator(client);
-                                client.spectating = nullptr;
-                            }
+                            unbindSpectator(client);
                         }
                         else if (auto* create = std::get_if<
                                      chess::net::ChallengeCreateMsg>(&*msg)) {

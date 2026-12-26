@@ -328,6 +328,7 @@ const std::vector<Entry> kCatalog = {
     S("Connection lost - move not sent", "Conexi\u00f3n perdida - jugada no enviada"),
     S("Connection lost - chat not sent", "Conexi\u00f3n perdida - mensaje no enviado"),
     S("{0} watching", "{0} espectadores"),
+    S("Watching: {0}", "Mirando: {0}"),
     S("Opponent offers a draw", "El rival ofrece tablas"),
     S("Draw offer received", "Oferta de tablas recibida"),
     S("Draw offer declined", "Oferta de tablas rechazada"),

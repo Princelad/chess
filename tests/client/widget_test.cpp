@@ -455,6 +455,7 @@ TEST(WidgetPlayerCard, StateDefaultsAreQuiet)
     EXPECT_EQ(state.connection, 0);
     EXPECT_FALSE(state.premovePending);
     EXPECT_EQ(state.watcherCount, 0);
+    EXPECT_EQ(state.watcherNames, nullptr);
     EXPECT_FALSE(state.remainingMs.has_value()); // unlimited game
     EXPECT_EQ(state.captured, nullptr);
     EXPECT_EQ(state.materialDiff, 0);

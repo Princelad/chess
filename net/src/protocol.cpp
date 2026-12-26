@@ -99,6 +99,7 @@ enum class ServerMsgType : uint8_t {
     DailyList,
     DailyState,
     DailyNotice,
+    SpectateList,
 };
 
 // Refuses absurd archive counts on deserialize: a corrupt or hostile packet
@@ -766,7 +767,19 @@ bool writeServer(sf::Packet& packet, const SpectateStateMsg& msg)
     if (!static_cast<bool>(packet))
         return false;
     packet << msg.whiteRemainingMs << msg.blackRemainingMs
-           << msg.spectators << msg.variant;
+           << msg.spectators << msg.variant
+           << static_cast<int32_t>(msg.spectatorNames.size());
+    for (const auto& name : msg.spectatorNames)
+        packet << name;
+    return static_cast<bool>(packet);
+}
+
+bool writeServer(sf::Packet& packet, const SpectateListMsg& msg)
+{
+    packet << static_cast<uint8_t>(ServerMsgType::SpectateList)
+           << static_cast<int32_t>(msg.names.size());
+    for (const auto& name : msg.names)
+        packet << name;
     return static_cast<bool>(packet);
 }
 
@@ -1681,6 +1694,38 @@ std::optional<ServerMessage> deserializeServer(sf::Packet& packet)
             packet >> msg.variant;
             if (!static_cast<bool>(packet)) return std::nullopt;
             msg.variant = sanitizeVariant(msg.variant);
+            int32_t nameCount = 0;
+            packet >> nameCount;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (nameCount < 0 || nameCount > MaxSpectatorCount)
+                return std::nullopt;
+            msg.spectatorNames.reserve(static_cast<std::size_t>(nameCount));
+            for (int32_t i = 0; i < nameCount; ++i) {
+                std::string name;
+                packet >> name;
+                if (!static_cast<bool>(packet)) return std::nullopt;
+                if (name.empty() || name.size() > MaxFriendNameLength)
+                    return std::nullopt;
+                msg.spectatorNames.push_back(std::move(name));
+            }
+            return msg;
+        }
+        case ServerMsgType::SpectateList: {
+            SpectateListMsg msg;
+            int32_t nameCount = 0;
+            packet >> nameCount;
+            if (!static_cast<bool>(packet)) return std::nullopt;
+            if (nameCount < 0 || nameCount > MaxSpectatorCount)
+                return std::nullopt;
+            msg.names.reserve(static_cast<std::size_t>(nameCount));
+            for (int32_t i = 0; i < nameCount; ++i) {
+                std::string name;
+                packet >> name;
+                if (!static_cast<bool>(packet)) return std::nullopt;
+                if (name.empty() || name.size() > MaxFriendNameLength)
+                    return std::nullopt;
+                msg.names.push_back(std::move(name));
+            }
             return msg;
         }
         case ServerMsgType::ChallengeCreated: {
@@ -2177,6 +2222,8 @@ std::string debugString(const ServerMessage& msg)
         else if constexpr (std::is_same_v<T, DailyNoticeMsg>)
             return "DailyNotice{id=" + std::to_string(m.id) + ", kind="
                 + std::to_string(m.kind) + "}";
+        else if constexpr (std::is_same_v<T, SpectateListMsg>)
+            return "SpectateList{names=" + std::to_string(m.names.size()) + "}";
     }, msg);
 }
 

@@ -654,6 +654,16 @@ struct SpectateStateMsg {
     // Rules variant of the watched game (20.x): exact tag, empty = standard.
     // Trailing appended field — legacy-shaped packets fail as intended.
     std::string variant;
+    // Watcher display names (12.4), same length as `spectators`; anonymous
+    // watchers arrive as "Guest". Trailing appended field.
+    std::vector<std::string> spectatorNames;
+};
+
+// Live watcher roster (12.4) broadcast to both seats and every watcher off
+// the stands whenever someone joins, leaves or switches games. `names`
+// holds the display names in stand order; anonymous watchers are "Guest".
+struct SpectateListMsg {
+    std::vector<std::string> names;
 };
 
 // The live challenge just registered for ChallengeCreateMsg: the code to
@@ -866,7 +876,8 @@ using ServerMessage = std::variant<
     ExplorerReplyMsg,
     DailyListMsg,
     DailyStateMsg,
-    DailyNoticeMsg
+    DailyNoticeMsg,
+    SpectateListMsg
 >;
 
 } // namespace net

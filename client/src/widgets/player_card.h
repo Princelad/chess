@@ -69,6 +69,9 @@ struct PlayerCardState {
     int connection = 0;          // 0 none, 1 connected, 2 away
     bool premovePending = false; // ghost badge after the captured row
     int watcherCount = 0;        // spectator stands (12.4), white card
+    // Watcher display names (12.4), painted as a compact "Watching: ..."
+    // line on the white card's captured row; nullptr/empty = no line.
+    const std::vector<std::string>* watcherNames = nullptr;
 };
 
 class PlayerCard {

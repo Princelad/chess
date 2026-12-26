@@ -186,7 +186,28 @@ chess::net::SpectateStateMsg Match::spectateSnapshot() const
     snapshot.whiteRemainingMs = clocks.first;
     snapshot.blackRemainingMs = clocks.second;
     snapshot.spectators = static_cast<std::int32_t>(spectators_.size());
+    snapshot.spectatorNames = spectatorNames();
     return snapshot;
+}
+
+std::vector<std::string> Match::spectatorNames() const
+{
+    std::vector<std::string> names;
+    names.reserve(spectators_.size());
+    for (Client* spectator : spectators_)
+        if (spectator)
+            names.push_back(spectator->name.empty() ? "Guest" : spectator->name);
+    return names;
+}
+
+void Match::broadcastSpectatorList()
+{
+    chess::net::SpectateListMsg list{spectatorNames()};
+    for (auto& seat : seats_)
+        sendToPresent(seat.present, list);
+    for (Client* spectator : spectators_)
+        if (spectator)
+            sendTo(*spectator, list);
 }
 
 Client* Match::white() const { return seats_[0].present; }

@@ -2,6 +2,7 @@
 
 #include "avatars.h"
 #include "motion.h"
+#include "spectators.h"
 #include "ui/icons.h"
 #include "ui/rounded_rect.h"
 #include "ui/spinner.h"
@@ -264,6 +265,20 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
         badge.setFillColor(ui::pal::warnSoft);
         badge.setPosition({capX + (state.captured ? 4.f : 0.f), capY - 1.f});
         window.draw(badge);
+    }
+
+    if (state.watcherNames != nullptr && !state.watcherNames->empty()) {
+        // Watcher roster (12.4): right-aligned on the captured row, clear
+        // of the captured-piece glyphs on the left.
+        const std::string line =
+            spectators::spectatorLine(*state.watcherNames);
+        sf::Text names(font, line, BadgeTextSize);
+        names.setFillColor(ui::pal::textFaded);
+        const float namesW = names.getLocalBounds().size.x;
+        names.setPosition(
+            {capturedSlot().position.x + capturedSlot().size.x - namesW,
+             capY - 1.f});
+        window.draw(names);
     }
 }
 
