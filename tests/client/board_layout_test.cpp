@@ -271,6 +271,29 @@ TEST(BoardLayout, DailyStackPinsMoveListActionsAndConfirmRow)
     EXPECT_LT(l.dailyBackY + 30.f, l.boardSize + 20.f);
 }
 
+TEST(BoardLayout, LessonStackPinsHeaderCommentAndNavRows)
+{
+    BoardFixture f;
+    BoardLayout l = composeBoardLayout(
+        WinW, WinH, f.board,
+        {false, false, false, false, false, false, true});
+
+    EXPECT_FLOAT_EQ(l.lessonTitleY, 30.f);
+    EXPECT_FLOAT_EQ(l.lessonProgressY, 54.f);
+    EXPECT_FLOAT_EQ(l.lessonDescriptionY, 78.f);
+    EXPECT_FLOAT_EQ(l.lessonCommentY, 102.f);
+    EXPECT_FLOAT_EQ(l.lessonCommentBottom, 426.f);
+    EXPECT_FLOAT_EQ(l.lessonNavY, 440.f);
+    EXPECT_FLOAT_EQ(l.lessonLessonNavY, 480.f);
+    EXPECT_FLOAT_EQ(l.lessonBackY, 520.f);
+    EXPECT_FLOAT_EQ(l.hintY, WinH - 40.f);
+
+    // Non-lesson rows stay zeroed.
+    BoardLayout plain = composeBoardLayout(WinW, WinH, f.board, {});
+    EXPECT_FLOAT_EQ(plain.lessonTitleY, 0.f);
+    EXPECT_FLOAT_EQ(plain.lessonBackY, 0.f);
+}
+
 TEST(BoardLayout, ComposeFormulaHoldsForOtherWindowShapes)
 {
     // The existing clock/perft discipline: formulas, not magic screen

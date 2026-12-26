@@ -30,6 +30,7 @@ struct BoardLayoutOptions {
                            // legend, worst-move rows
     bool daily = false;    // 22.4 daily correspondence game: label pile,
                            // move list, action rows, confirm box, back row
+    bool lesson = false;   // 21.4 read-only annotated lesson browser
 };
 
 struct BoardLayout {
@@ -156,6 +157,17 @@ struct BoardLayout {
     float dailyAction2Y = 0.f;
     float dailyConfirmY = 0.f;
     float dailyBackY = 0.f;
+
+    // Lesson stack (21.4): title / progress / description pile, wrapped
+    // comment body, move-step navigation, lesson navigation and Back.
+    float lessonTitleY = 0.f;
+    float lessonProgressY = 0.f;
+    float lessonDescriptionY = 0.f;
+    float lessonCommentY = 0.f;
+    float lessonCommentBottom = 0.f;
+    float lessonNavY = 0.f;
+    float lessonLessonNavY = 0.f;
+    float lessonBackY = 0.f;
 
     // Board rect passthrough read from the BoardView — consumers get the
     // full picture from one struct.

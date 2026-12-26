@@ -176,6 +176,20 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
         l.dailyBackY = 566.f;
     }
 
+    // Lesson stack (21.4): the board's side panel hosts the comment body
+    // between the header pile and the two navigation rows + Back button.
+    if (options.lesson) {
+        l.lessonTitleY = 30.f;
+        l.lessonProgressY = 54.f;
+        l.lessonDescriptionY = 78.f;
+        l.lessonCommentY = 102.f;
+        l.lessonCommentBottom = 426.f;
+        l.lessonNavY = 440.f;
+        l.lessonLessonNavY = 480.f;
+        l.lessonBackY = 520.f;
+        l.hintY = windowHeight - 40.f;
+    }
+
     return l;
 }
 

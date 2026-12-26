@@ -1,6 +1,7 @@
 #include "play_hub_screen.h"
 
 #include "avatars.h"
+#include "lesson_screen.h"
 #include "local_game_screen.h"
 #include "menu_screen.h"
 #include "persona_select_screen.h"
@@ -116,6 +117,15 @@ PlayHubScreen::PlayHubScreen(App& app)
     friendsBtn_.setRect(sf::FloatRect(
         {LeftX + QuickCardW + QuickGap, 410.f}, {QuickCardW, 40.f}));
     friendsBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Friends); });
+
+    lessonsBtn_.setLabel(tr("Lessons"));
+    lessonsBtn_.setStyle(ui::buttonPlum());
+    lessonsBtn_.setRect(sf::FloatRect(
+        {LeftX, 464.f}, {QuickCardW * 2.f + QuickGap, 40.f}));
+    lessonsBtn_.setOnClick([this] {
+        leaveQueueIfAny();
+        app_.switchScreen(std::make_unique<LessonScreen>(app_));
+    });
 
     drawerBtn_.setLabel(tr("Connect..."));
     drawerBtn_.setStyle(ui::buttonConnect());
@@ -291,6 +301,7 @@ void PlayHubScreen::handleEvent(const sf::Event& event)
     if (drawerBtn_.handleEvent(event, local)) return;
     if (friendBtn_.handleEvent(event, local)) return;
     if (friendsBtn_.handleEvent(event, local)) return;
+    if (lessonsBtn_.handleEvent(event, local)) return;
     if (sideBtn_.handleEvent(event, local)) return;
     for (auto& b : toolBtns_)
         if (b.handleEvent(event, local)) return;
@@ -316,6 +327,7 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     arenaBtn_.setEnabled(!drawerOpen_);
     friendBtn_.setEnabled(!drawerOpen_);
     friendsBtn_.setEnabled(!drawerOpen_);
+    lessonsBtn_.setEnabled(!drawerOpen_);
     drawerBtn_.setEnabled(!drawerOpen_);
 
     // ── Left zone: always visible ───────────────────────────────────────
@@ -339,6 +351,7 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     arenaBtn_.draw(window, font);
     friendBtn_.draw(window, font);
     friendsBtn_.draw(window, font);
+    lessonsBtn_.draw(window, font);
 
     drawerBtn_.draw(window, font);
     std::string summary = app_.lastHost().empty()
