@@ -1,5 +1,6 @@
 #include "daily_screen.h"
 
+#include "canvas_layout.h"
 #include "daily_games.h"
 #include "game_screen.h"
 #include "keyboard.h"
@@ -23,11 +24,9 @@ using ui::strings::tr;
 
 namespace {
 
-constexpr float ListPanelX = 170.f;
 constexpr float ListPanelY = 40.f;
 constexpr float ListPanelW = 620.f;
 constexpr float ListPanelH = 560.f;
-constexpr float ListLeftX = ListPanelX + 20.f;
 constexpr float ListRowH = 28.f;
 constexpr float ListRowStep = 30.f;
 constexpr float ListRowsY = 232.f;
@@ -50,7 +49,8 @@ std::int64_t nowSeconds()
 
 DailyScreen::DailyScreen(App& app)
     : app_(app)
-    , bg_(sf::FloatRect(sf::Vector2f(ListPanelX, ListPanelY),
+    , panelX_(canvas::centeredX(app.canvasWidth(), ListPanelW))
+    , bg_(sf::FloatRect(sf::Vector2f(panelX_, ListPanelY),
                         sf::Vector2f(ListPanelW, ListPanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
 {
@@ -102,29 +102,43 @@ DailyScreen::DailyScreen(App& app)
     backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { leaveScreen(); });
 
-    title_.setPosition({ListLeftX, ListPanelY + 16.f});
-    status_.setPosition({ListLeftX, ListPanelY + 54.f});
+    layoutWidgets();
+    request();
+}
+
+void DailyScreen::relayout()
+{
+    panelX_ = canvas::centeredX(app_.canvasWidth(), ListPanelW);
+    layoutWidgets();
+    rebuildRows();
+}
+
+void DailyScreen::layoutWidgets()
+{
+    const float leftX = panelX_ + 20.f;
+    bg_.setRect(sf::FloatRect(sf::Vector2f(panelX_, ListPanelY),
+                              sf::Vector2f(ListPanelW, ListPanelH)));
+    title_.setPosition({leftX, ListPanelY + 16.f});
+    status_.setPosition({leftX, ListPanelY + 54.f});
     variantBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX, ListPanelY + 84.f),
+        sf::Vector2f(leftX, ListPanelY + 84.f),
         sf::Vector2f(200.f, 32.f)));
     daysBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX + 208.f, ListPanelY + 84.f),
+        sf::Vector2f(leftX + 208.f, ListPanelY + 84.f),
         sf::Vector2f(100.f, 32.f)));
     createBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX + 316.f, ListPanelY + 84.f),
+        sf::Vector2f(leftX + 316.f, ListPanelY + 84.f),
         sf::Vector2f(140.f, 32.f)));
     joinField_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX, ListPanelY + 126.f),
+        sf::Vector2f(leftX, ListPanelY + 126.f),
         sf::Vector2f(260.f, 32.f)));
     joinBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX + 268.f, ListPanelY + 126.f),
+        sf::Vector2f(leftX + 268.f, ListPanelY + 126.f),
         sf::Vector2f(100.f, 32.f)));
     backBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListPanelX + ListPanelW - 90.f,
+        sf::Vector2f(panelX_ + ListPanelW - 90.f,
                      ListPanelY + ListPanelH - 42.f),
         sf::Vector2f(70.f, 30.f)));
-
-    request();
 }
 
 void DailyScreen::updateCycleLabels()
@@ -180,7 +194,7 @@ void DailyScreen::rebuildRows()
         const auto& row = rows_[i];
         rowButtons_.emplace_back(
             sf::FloatRect(
-                sf::Vector2f(ListLeftX,
+                sf::Vector2f(panelX_ + 20.f,
                              ListRowsY
                                  + static_cast<float>(i - topRow_) * ListRowStep),
                 sf::Vector2f(ListPanelW - 40.f, ListRowH)),
@@ -391,7 +405,7 @@ void DailyScreen::draw(sf::RenderWindow& window)
 
     ui::ScaledText header(font, tr("My games - click to open"), 14);
     header.setFillColor(ui::pal::textMuted);
-    header.setPosition({ListLeftX, ListRowsY - 24.f});
+    header.setPosition({panelX_ + 20.f, ListRowsY - 24.f});
     header.draw(window);
 
     for (auto& rowButton : rowButtons_)
@@ -1243,9 +1257,8 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::RectangleShape dim(
-        {static_cast<float>(App::WindowWidth),
-         static_cast<float>(App::WindowHeight)});
+    const float canvasW = app_.canvasWidth();
+    sf::RectangleShape dim({canvasW, static_cast<float>(App::WindowHeight)});
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
@@ -1277,7 +1290,7 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     const float panelW = maxW + 2.f * PadX;
     const float panelH = RowH * static_cast<float>(Count) + 2.f * PadY;
-    const float px = (static_cast<float>(App::WindowWidth) - panelW) / 2.f;
+    const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
     sf::RectangleShape bg({panelW, panelH});

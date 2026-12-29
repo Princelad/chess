@@ -21,6 +21,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     enum class Phase { Busy, List };
@@ -37,6 +38,7 @@ private:
 
     static constexpr int PageRows = 15;
 
+    float panelX_ = 170.f;
     Panel bg_;
     Label title_;
     Label status_;

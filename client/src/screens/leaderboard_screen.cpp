@@ -1,6 +1,7 @@
 #include "leaderboard_screen.h"
 
 #include "avatars.h"
+#include "canvas_layout.h"
 #include "profile_screen.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
@@ -19,7 +20,6 @@ using ui::strings::tr;
 
 namespace {
 
-constexpr float PanelX = 170.f;
 constexpr float PanelY = 40.f;
 constexpr float PanelW = 620.f;
 constexpr float PanelH = 560.f;
@@ -48,7 +48,8 @@ std::string rowLabel(std::size_t rank, const chess::net::LeaderboardEntryMsg& en
 
 LeaderboardScreen::LeaderboardScreen(App& app)
     : app_(app)
-    , bg_(sf::FloatRect(sf::Vector2f(PanelX, PanelY),
+    , panelX_(canvas::centeredX(app.canvasWidth(), PanelW))
+    , bg_(sf::FloatRect(sf::Vector2f(panelX_, PanelY),
                         sf::Vector2f(PanelW, PanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
 {
@@ -88,12 +89,20 @@ void LeaderboardScreen::leaveScreen()
     app_.goBack();
 }
 
+void LeaderboardScreen::relayout()
+{
+    panelX_ = canvas::centeredX(app_.canvasWidth(), PanelW);
+    layoutRows();
+}
+
 void LeaderboardScreen::layoutRows()
 {
-    title_.setPosition({PanelX + 20.f, PanelY + 16.f});
-    status_.setPosition({PanelX + 20.f, PanelY + 64.f});
+    bg_.setRect(sf::FloatRect(sf::Vector2f(panelX_, PanelY),
+                              sf::Vector2f(PanelW, PanelH)));
+    title_.setPosition({panelX_ + 20.f, PanelY + 16.f});
+    status_.setPosition({panelX_ + 20.f, PanelY + 64.f});
     backBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + PanelW - 90.f, PanelY + PanelH - 42.f),
+        sf::Vector2f(panelX_ + PanelW - 90.f, PanelY + PanelH - 42.f),
         sf::Vector2f(70.f, 30.f)));
 
     rowButtons_.clear();
@@ -112,7 +121,7 @@ void LeaderboardScreen::layoutRows()
         if (own)
             label += tr("  (you)");
         rowButtons_.emplace_back(
-            sf::FloatRect(sf::Vector2f(PanelX + 20.f, y),
+            sf::FloatRect(sf::Vector2f(panelX_ + 20.f, y),
                           sf::Vector2f(PanelW - 40.f, RowH)),
             label);
         Button& row = rowButtons_.back();
@@ -252,7 +261,7 @@ void LeaderboardScreen::draw(sf::RenderWindow& window)
         const auto r = rowButtons_[i].rect();
         avatars::drawAvatar(window, app_.avatarPack(),
             avatars::seedFromName(entries_[entryIdx].name),
-            {PanelX + 26.f, r.position.y + (r.size.y - 20.f) * 0.5f},
+            {panelX_ + 26.f, r.position.y + (r.size.y - 20.f) * 0.5f},
             20.f, &font, entries_[entryIdx].name);
     }
     backBtn_.draw(window, font);
