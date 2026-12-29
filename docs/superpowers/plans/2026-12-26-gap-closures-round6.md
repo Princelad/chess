@@ -10,8 +10,6 @@ that is feasible in this workspace:
 
 Reviewed and deliberately left deferred (recorded in `TODO.md`):
 
-- **21.2 Server-side puzzle rating storage** — needs an authenticated puzzle
-  entry point plus schema/protocol work; puzzle play stays offline/client-local.
 - **22.2 Weekend/holiday pauses** — no pause policy/configuration is defined;
   the phase task explicitly scopes daily deadlines to plain wall-clock days.
 - **23.1 / 23.2 Windows/macOS runtime verification** — no local Windows or macOS

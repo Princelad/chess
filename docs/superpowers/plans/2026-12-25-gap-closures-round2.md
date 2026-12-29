@@ -67,7 +67,7 @@ Workflow: one branch + commit per task, merge `--no-ff` into `master`, a final d
 
 **Files:** `TODO.md`
 
-- Record the 2026-12-25 gap-closure pass and move 20.4, the all-themes 21.2 dashboard, and 8.3 queueing out of the skipped/partial lists (21.2 server-side puzzle rating storage stays listed).
-- Keep all remaining skipped/deferred items in the consolidated list (12.4, 20.3, 21.2 server-side ratings, 21.3, 21.4, 22.2, 12.1, 5.3, 13.2, 15.x, 23.x verification/i18n limits, screen-level daily tests).
+- Record the 2026-12-25 gap-closure pass and move 20.4, the all-themes 21.2 dashboard, and 8.3 queueing out of the skipped/partial lists.
+- Keep all remaining skipped/deferred items in the consolidated list (12.4, 20.3, 21.3, 21.4, 22.2, 12.1, 5.3, 13.2, 15.x, 23.x verification/i18n limits, screen-level daily tests).
 
 **Verify:** full `ctest --test-dir build`; merge each branch with `--no-ff`; push `master`.
