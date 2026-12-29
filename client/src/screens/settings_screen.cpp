@@ -1,4 +1,5 @@
 #include "settings_screen.h"
+#include "canvas_layout.h"
 #include "ui/icons.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
@@ -197,10 +198,11 @@ void SettingsScreen::layoutRows()
     constexpr float RowH = 34.f;
     constexpr float RowGap = 8.f;
     constexpr float PadX = 14.f;
-    constexpr float ColLX = 80.f;
-    constexpr float ColLW = 380.f;
-    constexpr float ColRX = 500.f;
-    constexpr float ColRW = 380.f;
+    const auto cols = canvas::settingsColumns(app_.canvasWidth());
+    const float ColLX = cols.leftX;
+    const float ColLW = cols.width;
+    const float ColRX = cols.rightX;
+    const float ColRW = cols.width;
     constexpr float BtnW = 48.f;
     constexpr float BtnH = 30.f;
     constexpr float LabelH = 24.f;   // section caption strip above a panel
@@ -672,7 +674,7 @@ void SettingsScreen::draw(sf::RenderWindow& window)
 
     auto titleBounds = title_.bounds(font);
     title_.setPosition({
-        (App::WindowWidth - titleBounds.size.x) / 2.f - titleBounds.position.x,
+        (app_.canvasWidth() - titleBounds.size.x) / 2.f - titleBounds.position.x,
         60.f
     });
     title_.draw(window, font);
