@@ -5,6 +5,7 @@
 #include "local_game_screen.h"
 #include "menu_screen.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "widgets/player_card.h"
 
@@ -109,15 +110,15 @@ void PersonaSelectScreen::draw(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::Text title(font, tr("Play vs Computer"), ui::type::Display);
+    ui::ScaledText title(font, tr("Play vs Computer"), ui::type::Display);
     title.setFillColor(ui::pal::textPrimary);
     title.setPosition({40.f, 60.f});
-    window.draw(title);
+    title.draw(window);
 
-    sf::Text sub(font, tr("Pick an opponent"), ui::type::Body);
+    ui::ScaledText sub(font, tr("Pick an opponent"), ui::type::Body);
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({40.f, 100.f});
-    window.draw(sub);
+    sub.draw(window);
 
     const auto& cast = personas::all();
     for (std::size_t i = 0; i < cast.size(); ++i) {
@@ -144,13 +145,13 @@ void PersonaSelectScreen::draw(sf::RenderWindow& window)
 
         std::string blurb = format("{0}  -  ~{1}",
             {tr(p.blurb), std::to_string(p.approxElo)});
-        sf::Text blurbText(font, blurb, 14);
+        ui::ScaledText blurbText(font, blurb, 14);
         blurbText.setFillColor(ui::pal::textGhost);
         const auto lb = blurbText.getLocalBounds();
         blurbText.setPosition({
             BlurbX,
             band.position.y + (band.size.y - lb.size.y) / 2.f - lb.position.y});
-        window.draw(blurbText);
+        blurbText.draw(window);
     }
 
     sideBtn_.draw(window, font);

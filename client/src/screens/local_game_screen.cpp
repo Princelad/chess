@@ -3,6 +3,7 @@
 #include "entrance.h"
 #include "motion.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "game_over_screen.h"
 #include "keyboard.h"
@@ -779,14 +780,14 @@ void LocalGameScreen::draw(sf::RenderWindow& window)
                 const char letters[] = { 'P', 'N', 'B', 'R', 'Q', 'K' };
                 unsigned int letterSize = static_cast<unsigned int>(c.size * 0.5f);
                 if (letterSize < 12) letterSize = 12;
-                sf::Text letter(font, std::string(1, letters[static_cast<int>(pt)]), letterSize);
+                ui::ScaledText letter(font, std::string(1, letters[static_cast<int>(pt)]), letterSize);
                 letter.setFillColor(ui::overlay::cellGlyph);
                 auto lb = letter.getLocalBounds();
                 letter.setPosition({
                     c.pos.x + (c.size - lb.size.x) / 2.f - lb.position.x,
                     c.pos.y + (c.size - lb.size.y) / 2.f - lb.position.y
                 });
-                window.draw(letter);
+                letter.draw(window);
             }
         }
 
@@ -837,7 +838,7 @@ void LocalGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float maxW = 0.f;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         maxW = std::max(maxW, t.getLocalBounds().size.x);
     }
 
@@ -855,14 +856,14 @@ void LocalGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float y = py + PadY;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         t.setFillColor(i == 0 ? ui::pal::white : ui::pal::textCell);
         auto lb = t.getLocalBounds();
         t.setPosition({
             px + (panelW - lb.size.x) / 2.f - lb.position.x,
             y - lb.position.y
         });
-        window.draw(t);
+        t.draw(window);
         y += RowH;
     }
 }

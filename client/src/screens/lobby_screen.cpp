@@ -4,6 +4,7 @@
 #include "lobby_format.h"
 #include "profile_screen.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 
@@ -460,29 +461,29 @@ void LobbyScreen::draw(sf::RenderWindow& window)
             return safeTruncate(text, chatMaxChars(right - x));
         };
 
-        sf::Text timeTag(font, "[" + chatTimestamp(entry.epochSec) + "] ", 13);
+        ui::ScaledText timeTag(font, "[" + chatTimestamp(entry.epochSec) + "] ", 13);
         timeTag.setFillColor(ui::pal::textGhost);
         timeTag.setPosition({left, y});
-        window.draw(timeTag);
+        timeTag.draw(window);
 
         float x = left + timeTag.getLocalBounds().size.x;
         if (entry.name.empty()) {
-            sf::Text line(font, fits(x, entry.text), 13);
+            ui::ScaledText line(font, fits(x, entry.text), 13);
             line.setFillColor(ui::pal::textSoft);
             line.setPosition({x, y});
-            window.draw(line);
+            line.draw(window);
         } else {
-            sf::Text namePart(font, entry.name + ": ", 13);
+            ui::ScaledText namePart(font, entry.name + ": ", 13);
             namePart.setFillColor(entry.name == guestName_
                 ? ui::pal::goldChatSelf : chatNameColor(entry.name));
             namePart.setPosition({x, y});
-            window.draw(namePart);
+            namePart.draw(window);
 
-            sf::Text line(font, fits(x + namePart.getLocalBounds().size.x,
+            ui::ScaledText line(font, fits(x + namePart.getLocalBounds().size.x,
                                      entry.text), 13);
             line.setFillColor(ui::pal::textSecondary);
             line.setPosition({x + namePart.getLocalBounds().size.x, y});
-            window.draw(line);
+            line.draw(window);
         }
         y += ChatLineH;
     }

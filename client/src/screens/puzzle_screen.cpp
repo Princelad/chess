@@ -4,6 +4,7 @@
 #include "motion.h"
 #include "puzzle_tactics.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "asset_paths.h"
 #include "keyboard.h"
@@ -948,7 +949,7 @@ void PuzzleScreen::drawBoardLayer(sf::RenderWindow& window)
             const char letters[] = {'P', 'N', 'B', 'R', 'Q', 'K'};
             unsigned int letterSize = static_cast<unsigned int>(c.size * 0.5f);
             if (letterSize < 12) letterSize = 12;
-            sf::Text letter(font,
+            ui::ScaledText letter(font,
                             std::string(1, letters[static_cast<int>(pt)]),
                             letterSize);
             letter.setFillColor(ui::overlay::cellGlyph);
@@ -956,7 +957,7 @@ void PuzzleScreen::drawBoardLayer(sf::RenderWindow& window)
             letter.setPosition({
                 c.pos.x + (c.size - lb.size.x) / 2.f - lb.position.x,
                 c.pos.y + (c.size - lb.size.y) / 2.f - lb.position.y});
-            window.draw(letter);
+            letter.draw(window);
         }
     }
 }
@@ -998,13 +999,13 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
                        {std::to_string(pos), std::to_string(count), side,
                         std::to_string(puzzle->mateIn())});
     }
-    sf::Text titleText(font, title, 15);
+    ui::ScaledText titleText(font, title, 15);
     titleText.setFillColor(ui::pal::textPrimary);
     titleText.setPosition({px + panelLayout_.buttonInsetX,
                            panelLayout_.puzzleTitleY});
-    window.draw(titleText);
+    titleText.draw(window);
 
-    sf::Text streakText(font,
+    ui::ScaledText streakText(font,
                         format("Streak {0}   best {1}",
                                {std::to_string(streak_.current),
                                 std::to_string(streak_.best)}),
@@ -1012,14 +1013,14 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
     streakText.setFillColor(ui::pal::streakSage);
     streakText.setPosition({px + panelLayout_.buttonInsetX,
                             panelLayout_.puzzleStreakY});
-    window.draw(streakText);
+    streakText.draw(window);
 
-    sf::Text statusText(font, status_, 14);
+    ui::ScaledText statusText(font, status_, 14);
     statusText.setFillColor(solved_ ? ui::pal::ok
                                     : ui::pal::warnBanner);
     statusText.setPosition({px + panelLayout_.buttonInsetX,
                             panelLayout_.puzzleStatusY});
-    window.draw(statusText);
+    statusText.draw(window);
 
     if (!playedSans_.empty()) {
         std::string line;
@@ -1027,17 +1028,17 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
             if (!line.empty()) line += ' ';
             line += s;
         }
-        sf::Text lineText(font, safeTruncate(line, 32), 14);
+        ui::ScaledText lineText(font, safeTruncate(line, 32), 14);
         lineText.setFillColor(ui::pal::solutionSlate);
         lineText.setPosition({px + panelLayout_.buttonInsetX,
                               panelLayout_.puzzleSolutionY});
-        window.draw(lineText);
+        lineText.draw(window);
     }
 
     // 17.2 daily stats line: chain-alive streak + all-time solve count.
     {
         const int allTime = app_.config().getInt("puzzle.solved_total", 0);
-        sf::Text dailyText(font,
+        ui::ScaledText dailyText(font,
                            format("Daily streak {0}  -  all-time {1}",
                                   {std::to_string(dailyStreak_),
                                    std::to_string(allTime)}),
@@ -1045,14 +1046,14 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
         dailyText.setFillColor(ui::pal::textGhost);
         dailyText.setPosition({px + panelLayout_.buttonInsetX,
                                panelLayout_.puzzleDailyY});
-        window.draw(dailyText);
+        dailyText.draw(window);
     }
 
     // 21.2 tactics dashboard: rating plus the active theme's accuracy.
     {
         const int rating =
             app_.config().getInt("puzzle.rating", tactics::kInitialRating);
-        sf::Text ratingText(font,
+        ui::ScaledText ratingText(font,
                             format("Rating {0}  -  {1}",
                                    {std::to_string(rating),
                                     themeAccuracyLine()}),
@@ -1060,7 +1061,7 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
         ratingText.setFillColor(ui::pal::textGhost);
         ratingText.setPosition({px + panelLayout_.buttonInsetX,
                                 panelLayout_.puzzleThemeY});
-        window.draw(ratingText);
+        ratingText.draw(window);
     }
 
     // 21.2 all-themes accuracy breakdown under the dashboard line.
@@ -1081,10 +1082,10 @@ void PuzzleScreen::draw(sf::RenderWindow& window)
                     {row.theme, std::to_string(row.solved),
                      std::to_string(row.attempts),
                      std::to_string(row.percent())});
-            sf::Text rowText(font, line, 12);
+            ui::ScaledText rowText(font, line, 12);
             rowText.setFillColor(ui::pal::textGhost);
             rowText.setPosition({px + panelLayout_.buttonInsetX, y});
-            window.draw(rowText);
+            rowText.draw(window);
             y += panelLayout_.puzzleBreakdownStep;
         }
     }
@@ -1135,7 +1136,7 @@ void PuzzleScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float maxW = 0.f;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         maxW = std::max(maxW, t.getLocalBounds().size.x);
     }
 
@@ -1153,13 +1154,13 @@ void PuzzleScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float y = py + PadY;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         t.setFillColor(i == 0 ? ui::pal::white : ui::pal::textCell);
         auto lb = t.getLocalBounds();
         t.setPosition({
             px + (panelW - lb.size.x) / 2.f - lb.position.x,
             y - lb.position.y});
-        window.draw(t);
+        t.draw(window);
         y += RowH;
     }
 }

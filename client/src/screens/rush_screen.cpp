@@ -2,6 +2,7 @@
 
 #include "ui/rounded_rect.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 #include "widgets/player_card.h"
@@ -307,15 +308,15 @@ void RushScreen::drawSelectPanel(sf::RenderWindow& window)
 
     const float px = panelLayout_.panelX + panelLayout_.buttonInsetX;
 
-    sf::Text title(font, tr("Puzzle Rush"), 16);
+    ui::ScaledText title(font, tr("Puzzle Rush"), 16);
     title.setFillColor(ui::pal::textPrimary);
     title.setPosition({px, panelLayout_.puzzleTitleY});
-    window.draw(title);
+    title.draw(window);
 
-    sf::Text sub(font, tr("Solve as many as you can"), 14);
+    ui::ScaledText sub(font, tr("Solve as many as you can"), 14);
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({px, panelLayout_.puzzleStreakY});
-    window.draw(sub);
+    sub.draw(window);
 
     for (int i = 0; i < 3; ++i) {
         const auto mode = static_cast<rush::Mode>(i);
@@ -335,18 +336,18 @@ void RushScreen::drawRunPanel(sf::RenderWindow& window)
     const float px = panelLayout_.panelX + panelLayout_.buttonInsetX;
     const auto* puzzle = current();
 
-    sf::Text title(font,
+    ui::ScaledText title(font,
                    format("Puzzle Rush - {0}", {tr(rush::label(run_.mode))}),
                    15);
     title.setFillColor(ui::pal::textPrimary);
     title.setPosition({px, panelLayout_.puzzleTitleY});
-    window.draw(title);
+    title.draw(window);
 
     // Time pill (11.1's clock styling): heat color as the clock drains.
     if (rush::timed(run_.mode)) {
         const double ms = static_cast<double>(run_.remainingSec) * 1000.0;
         const std::string text = formatClockText(ms);
-        sf::Text clockText(font, text, 14);
+        ui::ScaledText clockText(font, text, 14);
         clockText.setFillColor(clockHeatColor(ms));
         const auto lb = clockText.getLocalBounds();
         constexpr float PillW = 64.f;
@@ -362,7 +363,7 @@ void RushScreen::drawRunPanel(sf::RenderWindow& window)
         clockText.setPosition({
             pill.getPosition().x + (PillW - lb.size.x) / 2.f - lb.position.x,
             pill.getPosition().y + (PillH - lb.size.y) / 2.f - lb.position.y});
-        window.draw(clockText);
+        clockText.draw(window);
     }
 
     std::string runLine = format("Solved {0}   streak {1}   best {2}",
@@ -370,18 +371,18 @@ void RushScreen::drawRunPanel(sf::RenderWindow& window)
          std::to_string(run_.best)});
     if (run_.beatBest)
         runLine = format("{0}   NEW BEST!", {runLine});
-    sf::Text runText(font, runLine, 14);
+    ui::ScaledText runText(font, runLine, 14);
     runText.setFillColor(run_.beatBest ? ui::pal::warnBanner
                                        : ui::pal::streakSage);
     runText.setPosition({px, panelLayout_.puzzleStreakY});
-    window.draw(runText);
+    runText.draw(window);
 
-    sf::Text statusText(font, status_, 14);
+    ui::ScaledText statusText(font, status_, 14);
     statusText.setFillColor(run_.over ? ui::pal::ok
                                       : (solved_ ? ui::pal::ok
                                                  : ui::pal::warnBanner));
     statusText.setPosition({px, panelLayout_.puzzleStatusY});
-    window.draw(statusText);
+    statusText.draw(window);
 
     if (!playedSans_.empty()) {
         std::string line;
@@ -389,10 +390,10 @@ void RushScreen::drawRunPanel(sf::RenderWindow& window)
             if (!line.empty()) line += ' ';
             line += s;
         }
-        sf::Text lineText(font, safeTruncate(line, 32), 14);
+        ui::ScaledText lineText(font, safeTruncate(line, 32), 14);
         lineText.setFillColor(ui::pal::solutionSlate);
         lineText.setPosition({px, panelLayout_.puzzleSolutionY});
-        window.draw(lineText);
+        lineText.draw(window);
     }
 
     // Action column: Skip + Show solution while live, Play again when over.

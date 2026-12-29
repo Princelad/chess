@@ -6,6 +6,7 @@
 #include "move_quality.h"
 #include "ui/rounded_rect.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "ui/rounded_rect.h"
 #include "game_over_screen.h"
@@ -501,11 +502,11 @@ void GameScreen::drawPockets(sf::RenderWindow& window)
                 window.draw(sprite);
             }
             if (count > 1) {
-                sf::Text label(font, std::to_string(count), 11);
+                ui::ScaledText label(font, std::to_string(count), 11);
                 label.setFillColor(ui::pal::textBright);
                 label.setPosition({ slot.position.x + slot.size.x - 8.f,
                                     slot.position.y + slot.size.y - 13.f });
-                window.draw(label);
+                label.draw(window);
             }
         }
     }
@@ -1701,23 +1702,23 @@ void GameScreen::drawChat(sf::RenderWindow& window)
             return safeTruncate(text, chatMaxChars(right - x));
         };
 
-        sf::Text timeTag(font, "[" + chatTimestamp(entry.epochSec) + "] ", 13);
+        ui::ScaledText timeTag(font, "[" + chatTimestamp(entry.epochSec) + "] ", 13);
         timeTag.setFillColor(ui::pal::textGhost);
         timeTag.setPosition({left, y});
-        window.draw(timeTag);
+        timeTag.draw(window);
 
         float x = left + timeTag.getLocalBounds().size.x;
         if (entry.name.empty()) {
-            sf::Text line(font, fits(x, entry.text), 13);
+            ui::ScaledText line(font, fits(x, entry.text), 13);
             line.setFillColor(ui::pal::textSoft);
             line.setPosition({x, y});
-            window.draw(line);
+            line.draw(window);
         } else {
-            sf::Text namePart(font, entry.name + ": ", 13);
+            ui::ScaledText namePart(font, entry.name + ": ", 13);
             namePart.setFillColor(entry.name == YouName()
                 ? ui::pal::goldChatSelf : chatNameColor(entry.name));
             namePart.setPosition({x, y});
-            window.draw(namePart);
+            namePart.draw(window);
 
             if (entry.name != YouName()) {
                 chatNameHits_.push_back({
@@ -1726,11 +1727,11 @@ void GameScreen::drawChat(sf::RenderWindow& window)
                     entry.name});
             }
 
-            sf::Text line(font, fits(x + namePart.getLocalBounds().size.x,
+            ui::ScaledText line(font, fits(x + namePart.getLocalBounds().size.x,
                                      entry.text), 13);
             line.setFillColor(ui::pal::textSecondary);
             line.setPosition({x + namePart.getLocalBounds().size.x, y});
-            window.draw(line);
+            line.draw(window);
         }
         y += lineH;
     }
@@ -1812,14 +1813,14 @@ void GameScreen::draw(sf::RenderWindow& window)
                 const char letters[] = { 'P', 'N', 'B', 'R', 'Q', 'K' };
                 unsigned int letterSize = static_cast<unsigned int>(c.size * 0.5f);
                 if (letterSize < 12) letterSize = 12;
-                sf::Text letter(font, std::string(1, letters[static_cast<int>(pt)]), letterSize);
+                ui::ScaledText letter(font, std::string(1, letters[static_cast<int>(pt)]), letterSize);
                 letter.setFillColor(ui::overlay::cellGlyph);
                 auto lb = letter.getLocalBounds();
                 letter.setPosition({
                     c.pos.x + (c.size - lb.size.x) / 2.f - lb.position.x,
                     c.pos.y + (c.size - lb.size.y) / 2.f - lb.position.y
                 });
-                window.draw(letter);
+                letter.draw(window);
             }
         }
 
@@ -1869,7 +1870,7 @@ void GameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float maxW = 0.f;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         maxW = std::max(maxW, t.getLocalBounds().size.x);
     }
 
@@ -1887,14 +1888,14 @@ void GameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float y = py + PadY;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         t.setFillColor(i == 0 ? ui::pal::white : ui::pal::textCell);
         auto lb = t.getLocalBounds();
         t.setPosition({
             px + (panelW - lb.size.x) / 2.f - lb.position.x,
             y - lb.position.y
         });
-        window.draw(t);
+        t.draw(window);
         y += RowH;
     }
 }

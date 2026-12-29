@@ -4,6 +4,7 @@
 #include "game_screen.h"
 #include "keyboard.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 
@@ -388,10 +389,10 @@ void DailyScreen::draw(sf::RenderWindow& window)
     joinField_.draw(window, font);
     joinBtn_.draw(window, font);
 
-    sf::Text header(font, tr("My games - click to open"), 14);
+    ui::ScaledText header(font, tr("My games - click to open"), 14);
     header.setFillColor(ui::pal::textMuted);
     header.setPosition({ListLeftX, ListRowsY - 24.f});
-    window.draw(header);
+    header.draw(window);
 
     for (auto& rowButton : rowButtons_)
         rowButton.draw(window, font);
@@ -1135,7 +1136,7 @@ void DailyGameScreen::drawBoardLayer(sf::RenderWindow& window)
             unsigned int letterSize =
                 static_cast<unsigned int>(cell.size * 0.5f);
             if (letterSize < 12) letterSize = 12;
-            sf::Text letter(font,
+            ui::ScaledText letter(font,
                             std::string(1, letters[static_cast<int>(pt)]),
                             letterSize);
             letter.setFillColor(ui::overlay::cellGlyph);
@@ -1143,7 +1144,7 @@ void DailyGameScreen::drawBoardLayer(sf::RenderWindow& window)
             letter.setPosition({
                 cell.pos.x + (cell.size - lb.size.x) / 2.f - lb.position.x,
                 cell.pos.y + (cell.size - lb.size.y) / 2.f - lb.position.y});
-            window.draw(letter);
+            letter.draw(window);
         }
     }
 }
@@ -1171,16 +1172,16 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
             title += format(" [{0}]",
                 {tr(std::string(chess::variantDisplayName(variant_)))});
     }
-    sf::Text titleText(font, safeTruncate(title, 46), 15);
+    ui::ScaledText titleText(font, safeTruncate(title, 46), 15);
     titleText.setFillColor(ui::pal::textPrimary);
     titleText.setPosition({tx, panelLayout_.dailyTitleY});
-    window.draw(titleText);
+    titleText.draw(window);
 
-    sf::Text statusText(font, safeTruncate(status_, 46), 14);
+    ui::ScaledText statusText(font, safeTruncate(status_, 46), 14);
     statusText.setFillColor(statusWarn_ ? ui::pal::warnBanner
                                         : ui::pal::textSoft);
     statusText.setPosition({tx, panelLayout_.dailyStatusY});
-    window.draw(statusText);
+    statusText.draw(window);
 
     std::string plyLine = tr("No game loaded");
     if (hasState_) {
@@ -1196,10 +1197,10 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
         else
             plyLine += tr("  -  viewing history");
     }
-    sf::Text plyText(font, safeTruncate(plyLine, 46), 13);
+    ui::ScaledText plyText(font, safeTruncate(plyLine, 46), 13);
     plyText.setFillColor(ui::pal::textGhost);
     plyText.setPosition({tx, panelLayout_.dailyPlyY});
-    window.draw(plyText);
+    plyText.draw(window);
 
     navigator_.draw(window, font);
 
@@ -1257,7 +1258,7 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float maxW = 0.f;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         maxW = std::max(maxW, t.getLocalBounds().size.x);
     }
 
@@ -1275,13 +1276,13 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float y = py + PadY;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         t.setFillColor(i == 0 ? ui::pal::white : ui::pal::textCell);
         const auto lb = t.getLocalBounds();
         t.setPosition({
             px + (panelW - lb.size.x) / 2.f - lb.position.x,
             y - lb.position.y});
-        window.draw(t);
+        t.draw(window);
         y += RowH;
     }
 }

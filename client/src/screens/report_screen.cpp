@@ -4,6 +4,7 @@
 #include "eco.h"
 #include "screens/ui_helpers.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "widgets/panel.h"
 
@@ -328,10 +329,10 @@ void ReportScreen::draw(sf::RenderWindow& window)
 
     auto drawAccuracyRow = [&](float y, const std::string& name,
                                float accuracy, sf::Color fill) {
-        sf::Text nameText(font, name, ui::type::Small);
+        ui::ScaledText nameText(font, name, ui::type::Small);
         nameText.setFillColor(ui::pal::textSecondary);
         nameText.setPosition({panelLayout_.panelX, y});
-        window.draw(nameText);
+        nameText.draw(window);
 
         sf::RectangleShape track(
             {barW - kValueGutter, panelLayout_.accuracyBarH});
@@ -346,10 +347,10 @@ void ReportScreen::draw(sf::RenderWindow& window)
         fillShape.setFillColor(fill);
         window.draw(fillShape);
 
-        sf::Text valueText(font, formatPercent(accuracy), ui::type::Small);
+        ui::ScaledText valueText(font, formatPercent(accuracy), ui::type::Small);
         valueText.setFillColor(ui::pal::textCell);
         valueText.setPosition({barX + barW - kValueGutter, y});
-        window.draw(valueText);
+        valueText.draw(window);
     };
 
     if (quality_) {
@@ -361,25 +362,25 @@ void ReportScreen::draw(sf::RenderWindow& window)
         const std::string legend = legendLine(quality_->white) + "  |  "
             + legendLine(quality_->black);
         if (!legend.empty()) {
-            sf::Text legendText(font, legend, ui::type::Caption);
+            ui::ScaledText legendText(font, legend, ui::type::Caption);
             legendText.setFillColor(ui::pal::textMuted);
             legendText.setPosition(
                 {panelLayout_.panelX, panelLayout_.legendY});
-            window.draw(legendText);
+            legendText.draw(window);
         }
 
-        sf::Text worstHeader(font, tr("Worst moves"), ui::type::Small);
+        ui::ScaledText worstHeader(font, tr("Worst moves"), ui::type::Small);
         worstHeader.setFillColor(ui::pal::textSecondary);
         worstHeader.setPosition({panelLayout_.panelX,
                                  panelLayout_.worstHeaderY});
-        window.draw(worstHeader);
+        worstHeader.draw(window);
 
         for (int i = 0; i < worstCount_; ++i) {
-            sf::Text line(font, worstLines_[i], ui::type::Small);
+            ui::ScaledText line(font, worstLines_[i], ui::type::Small);
             line.setFillColor(ui::pal::textCell);
             line.setPosition({panelLayout_.panelX, panelLayout_.worstTop
                 + static_cast<float>(i) * panelLayout_.worstStep});
-            window.draw(line);
+            line.draw(window);
         }
     }
 

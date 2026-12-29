@@ -9,6 +9,7 @@
 #include "rush_screen.h"
 #include "settings_screen.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "version.h"
 #include "widgets/player_card.h"
@@ -331,20 +332,20 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     drawerBtn_.setEnabled(!drawerOpen_);
 
     // ── Left zone: always visible ───────────────────────────────────────
-    sf::Text title(font, tr("Chess"), ui::type::Display);
+    ui::ScaledText title(font, tr("Chess"), ui::type::Display);
     title.setFillColor(ui::pal::white);
     title.setPosition({LeftX, 30.f});
-    window.draw(title);
+    title.draw(window);
 
-    sf::Text sub(font, tr("Play hub"), ui::type::Heading);
+    ui::ScaledText sub(font, tr("Play hub"), ui::type::Heading);
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({LeftX, 92.f});
-    window.draw(sub);
+    sub.draw(window);
 
-    sf::Text quickHeader(font, tr("Quick pair"), ui::type::Body);
+    ui::ScaledText quickHeader(font, tr("Quick pair"), ui::type::Body);
     quickHeader.setFillColor(ui::pal::textSecondary);
     quickHeader.setPosition({LeftX, 122.f});
-    window.draw(quickHeader);
+    quickHeader.draw(window);
 
     for (auto& b : quickBtns_) b.draw(window, font);
     variantBtn_.draw(window, font);
@@ -360,16 +361,16 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
             ? format("{0}:{1}", {app_.lastHost(), app_.lastPort()})
             : format("{0}:{1}  -  {2}",
                 {app_.lastHost(), app_.lastPort(), app_.lastName()}));
-    sf::Text summaryText(font, summary, ui::type::Body);
+    ui::ScaledText summaryText(font, summary, ui::type::Body);
     summaryText.setFillColor(ui::pal::textGhost);
     summaryText.setPosition(
         {LeftX + QuickCardW + QuickGap, DrawerRowY + 11.f});
-    window.draw(summaryText);
+    summaryText.draw(window);
 
-    sf::Text version(font, format("chess v{0}", {kAppVersion}), 12);
+    ui::ScaledText version(font, format("chess v{0}", {kAppVersion}), 12);
     version.setFillColor(ui::pal::textGhost);
     version.setPosition({LeftX, 614.f});
-    window.draw(version);
+    version.draw(window);
 
     if (drawerOpen_) {
         // The drawer covers the right zone entirely: draw it last so its
@@ -379,10 +380,10 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     }
 
     // ── Right zone: persona rows + tool cards ───────────────────────────
-    sf::Text botHeader(font, tr("Play vs Computer"), ui::type::Body);
+    ui::ScaledText botHeader(font, tr("Play vs Computer"), ui::type::Body);
     botHeader.setFillColor(ui::pal::textSecondary);
     botHeader.setPosition({RightX, 122.f});
-    window.draw(botHeader);
+    botHeader.draw(window);
     sideBtn_.draw(window, font);
 
     const auto& cast = personas::all();
@@ -411,13 +412,13 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
 
         std::string blurb =
             "~" + std::to_string(p.approxElo);
-        sf::Text blurbText(font, blurb, 14);
+        ui::ScaledText blurbText(font, blurb, 14);
         blurbText.setFillColor(ui::pal::textGhost);
         const auto lb = blurbText.getLocalBounds();
         blurbText.setPosition({
             band.position.x + band.size.x + 12.f,
             band.position.y + (band.size.y - lb.size.y) / 2.f - lb.position.y});
-        window.draw(blurbText);
+        blurbText.draw(window);
     }
 
     for (auto& b : toolBtns_) b.draw(window, font);
@@ -439,13 +440,13 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
                 : std::to_string(app_.profile()->dailyYourMove);
         const unsigned int badgeFont =
             count.size() > 2 ? 9u : (count.size() > 1 ? 10u : 12u);
-        sf::Text badgeText(font, count, badgeFont);
+        ui::ScaledText badgeText(font, count, badgeFont);
         badgeText.setFillColor(ui::pal::bgDeep);
         const auto tb = badgeText.getLocalBounds();
         badgeText.setPosition({
             r.position.x + r.size.x - 4.f - tb.size.x / 2.f - tb.position.x,
             r.position.y + 4.f - tb.size.y / 2.f - tb.position.y});
-        window.draw(badgeText);
+        badgeText.draw(window);
     }
 }
 
