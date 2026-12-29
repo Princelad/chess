@@ -68,3 +68,24 @@ TEST(CanvasLayout, CenteringHelpers)
                 0.001f);
     EXPECT_FLOAT_EQ(baseOffsetX(960.f), 0.f);
 }
+
+#include "ui/text.h"
+
+TEST(TextScale, RasterSizeRoundsPhysicalPixels)
+{
+    EXPECT_EQ(chess::client::ui::rasterSize(14, 1.0f), 14u);
+    EXPECT_EQ(chess::client::ui::rasterSize(14, 1.615625f), 23u);
+    EXPECT_EQ(chess::client::ui::rasterSize(8, 1.0f), 8u);
+    EXPECT_EQ(chess::client::ui::rasterSize(1, 0.2f), 1u);
+}
+
+TEST(TextScale, LogicalBoundsDivideByScale)
+{
+    const sf::FloatRect pixel({ 0.f, 0.f }, { 23.f, 40.f });
+    const sf::FloatRect logical =
+        chess::client::ui::logicalBounds(pixel, 2.f);
+    EXPECT_FLOAT_EQ(logical.position.x, 0.f);
+    EXPECT_FLOAT_EQ(logical.position.y, 0.f);
+    EXPECT_FLOAT_EQ(logical.size.x, 11.5f);
+    EXPECT_FLOAT_EQ(logical.size.y, 20.f);
+}

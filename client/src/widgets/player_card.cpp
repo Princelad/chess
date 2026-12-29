@@ -7,6 +7,7 @@
 #include "ui/rounded_rect.h"
 #include "ui/spinner.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "app.h"
 
@@ -117,7 +118,7 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
     // Name row: avatar slot, then the name line (with the card's own
     // rating suffix appended here so the measurement stays exact).
     const std::string nameText = state.nameLine + cardRatingSuffix(state.rating);
-    sf::Text name(font, nameText, NameTextSize);
+    ui::ScaledText name(font, nameText, NameTextSize);
     name.setFillColor(state.nameColor);
     const float nameY = nameSlot().position.y;
     const auto nb = name.getLocalBounds();
@@ -133,7 +134,7 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
         nameX = contentLeft + AvatarSize + NameGap;
     }
     name.setPosition({nameX, nameY});
-    window.draw(name);
+    name.draw(window);
 
     // Right-side row, built from the outer edge inward like the HUD's
     // original composition: clock pill, watcher count, material diff.
@@ -143,7 +144,7 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
         const std::string text = formatClockText(*state.remainingMs);
         const sf::Color heat = clockHeatColor(*state.remainingMs);
 
-        sf::Text figure(font, text, 14);
+        ui::ScaledText figure(font, text, 14);
         figure.setFillColor(heat);
         const float figW = figure.getLocalBounds().size.x;
 
@@ -164,7 +165,7 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
 
         const float figY = nameY + nb.position.y + (nb.size.y - 17.f) * 0.5f;
         figure.setPosition({pill.position.x + pill.size.x - PillPadX - figW, figY});
-        window.draw(figure);
+        figure.draw(window);
 
         ui::icons::drawIcon(window, ui::icons::IconKind::Clock,
                             {pill.position.x + PillPadX,
@@ -176,11 +177,11 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
     if (state.watcherCount > 0) {
         // Spectator stands (12.4): eye + count on the white card's name
         // row, between the name text and the clock figure.
-        sf::Text count(font, std::to_string(state.watcherCount), 14);
+        ui::ScaledText count(font, std::to_string(state.watcherCount), 14);
         count.setFillColor(ui::pal::textFaded);
         const float countW = count.getLocalBounds().size.x;
         count.setPosition({right - countW, nameY});
-        window.draw(count);
+        count.draw(window);
 
         const float iconS = ui::icons::iconBox(14);
         const auto cb = count.getLocalBounds();
@@ -192,10 +193,10 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
     }
 
     if (state.materialDiff > 0) {
-        sf::Text diff(font, "+" + std::to_string(state.materialDiff), 14);
+        ui::ScaledText diff(font, "+" + std::to_string(state.materialDiff), 14);
         diff.setFillColor(ui::pal::okDim);
         diff.setPosition({right - diff.getLocalBounds().size.x, nameY});
-        window.draw(diff);
+        diff.draw(window);
         right -= diff.getLocalBounds().size.x + 8.f;
     }
 
@@ -250,21 +251,21 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
                 window.draw(sprite);
             } else {
                 const char letters[] = { 'P', 'N', 'B', 'R', 'Q', 'K' };
-                sf::Text letter(font, std::string(1, letters[static_cast<int>(piece.type)]), 13);
+                ui::ScaledText letter(font, std::string(1, letters[static_cast<int>(piece.type)]), 13);
                 letter.setFillColor(piece.color == Color::White
                     ? ui::pal::textBody : ui::pal::textFaded);
                 letter.setPosition({capX, capY});
-                window.draw(letter);
+                letter.draw(window);
             }
             capX += CapturedStep;
         }
     }
 
     if (state.premovePending) {
-        sf::Text badge(font, tr("premove"), BadgeTextSize);
+        ui::ScaledText badge(font, tr("premove"), BadgeTextSize);
         badge.setFillColor(ui::pal::warnSoft);
         badge.setPosition({capX + (state.captured ? 4.f : 0.f), capY - 1.f});
-        window.draw(badge);
+        badge.draw(window);
     }
 
     if (state.watcherNames != nullptr && !state.watcherNames->empty()) {
@@ -272,13 +273,13 @@ void PlayerCard::draw(sf::RenderWindow& window, const sf::Font& font,
         // of the captured-piece glyphs on the left.
         const std::string line =
             spectators::spectatorLine(*state.watcherNames);
-        sf::Text names(font, line, BadgeTextSize);
+        ui::ScaledText names(font, line, BadgeTextSize);
         names.setFillColor(ui::pal::textFaded);
         const float namesW = names.getLocalBounds().size.x;
         names.setPosition(
             {capturedSlot().position.x + capturedSlot().size.x - namesW,
              capY - 1.f});
-        window.draw(names);
+        names.draw(window);
     }
 }
 

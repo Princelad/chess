@@ -5,6 +5,7 @@
 #include "screens/play_hub_screen.h"
 #include "ui/fonts.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "version.h"
 
@@ -77,6 +78,7 @@ void App::updateCanvas(unsigned int width, unsigned int height)
     const float previousWidth = metrics_.width;
     metrics_ = canvas::forWindow(static_cast<float>(width),
                                  static_cast<float>(height));
+    ui::setRenderScale(metrics_.scale);
     buildView(width, height);
     if (metrics_.width != previousWidth) {
         if (screen_) screen_->relayout();

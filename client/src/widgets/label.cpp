@@ -1,6 +1,7 @@
 #include "label.h"
 
 #include "ui/fonts.h"
+#include "ui/text.h"
 
 namespace chess::client {
 
@@ -21,7 +22,7 @@ const sf::Font& labelFont(const sf::Font& regular, unsigned size)
 
 sf::FloatRect Label::bounds(const sf::Font& font) const
 {
-    return sf::Text(labelFont(font, fontSize_), text_, fontSize_).getLocalBounds();
+    return ui::ScaledText(labelFont(font, fontSize_), text_, fontSize_).getLocalBounds();
 }
 
 sf::Vector2f Label::size(const sf::Font& font) const
@@ -32,10 +33,10 @@ sf::Vector2f Label::size(const sf::Font& font) const
 
 void Label::draw(sf::RenderWindow& window, const sf::Font& font) const
 {
-    sf::Text drawable(labelFont(font, fontSize_), text_, fontSize_);
+    ui::ScaledText drawable(labelFont(font, fontSize_), text_, fontSize_);
     drawable.setFillColor(color_);
     drawable.setPosition(position_);
-    window.draw(drawable);
+    drawable.draw(window);
 }
 
 } // namespace chess::client
