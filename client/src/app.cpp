@@ -56,12 +56,10 @@ sf::Vector2f App::toLocal(sf::Vector2i pixel) const
 
 void App::buildView(unsigned int width, unsigned int height)
 {
-    const float logicalW = static_cast<float>(WindowWidth);
-    const float logicalH = static_cast<float>(WindowHeight);
-
-    float scale = std::min(static_cast<float>(width) / logicalW,
-                           static_cast<float>(height) / logicalH);
-    if (scale <= 0.f) scale = 1.f;
+    if (width == 0 || height == 0) return;
+    const float logicalW = metrics_.width;
+    const float logicalH = metrics_.height;
+    const float scale = metrics_.scale;
 
     view_ = sf::View({logicalW / 2.f, logicalH / 2.f}, {logicalW, logicalH});
     const float left = (static_cast<float>(width) - logicalW * scale)
@@ -74,6 +72,19 @@ void App::buildView(unsigned int width, unsigned int height)
                      logicalH * scale / static_cast<float>(height))));
 }
 
+void App::updateCanvas(unsigned int width, unsigned int height)
+{
+    const float previousWidth = metrics_.width;
+    metrics_ = canvas::forWindow(static_cast<float>(width),
+                                 static_cast<float>(height));
+    buildView(width, height);
+    if (metrics_.width != previousWidth) {
+        if (screen_) screen_->relayout();
+        for (auto& parked : stack_)
+            if (parked) parked->relayout();
+    }
+}
+
 void App::applyUiScale()
 {
     const int percent = uiScale();
@@ -81,7 +92,7 @@ void App::applyUiScale()
     const unsigned height = accessibility::scaledExtent(WindowHeight, percent);
     window_.setSize({ width, height });
     viewport_ = { width, height };
-    buildView(width, height);
+    updateCanvas(width, height);
 }
 
 void App::loadAssets()
@@ -293,7 +304,7 @@ void App::run()
             }
             if (const auto* resized = event->getIf<sf::Event::Resized>()) {
                 viewport_ = resized->size;
-                buildView(viewport_.x, viewport_.y);
+                updateCanvas(viewport_.x, viewport_.y);
             }
             if (screen_) screen_->handleEvent(*event);
         }
