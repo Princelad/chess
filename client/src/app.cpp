@@ -3,6 +3,7 @@
 #include "asset_paths.h"
 #include "screens/menu_screen.h"
 #include "screens/play_hub_screen.h"
+#include "ui/fonts.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
 #include "version.h"
@@ -143,6 +144,26 @@ void App::loadAssets()
     }
     if (!fontOk)
         std::cerr << "Warning: no font loaded, text may be invisible\n";
+
+    boldFont_.emplace();
+    bool boldOk = false;
+    for (const std::string& root : assetRoots()) {
+        if (boldFont_->openFromFile(root + "fonts/Inter-Bold.ttf")) {
+            boldOk = true;
+            break;
+        }
+    }
+    if (!boldOk) {
+        const char* boldPaths[] = {
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/System/Library/Fonts/Helvetica.ttc",
+        };
+        for (const char* p : boldPaths)
+            if (boldFont_->openFromFile(p)) { boldOk = true; break; }
+    }
+    ui::setBoldFont(boldOk ? &*boldFont_ : &*font_);
     loadPieceTextures();
     avatarPack_ = avatars::loadAvatarPack(); // 14.3 (missing = empty, silent)
 }

@@ -125,7 +125,7 @@ void LeaderboardScreen::layoutRows()
         // Muted colors like the archive list, with a distinct tint for the
         // viewer's own account.
         if (own)
-            row.setStyle(ui::buttonRowSelf());
+            row.setStyle(ui::buttonRowSelected());
         else
             row.setStyle(ui::buttonRow());
         y += RowH + 2.f;

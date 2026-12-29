@@ -77,7 +77,7 @@ ConnectScreen::ConnectScreen(App& app)
     tcLabel_.setText(tr("Time control:"));
     tcLabel_.setFontSize(ui::type::Heading);
     tcLabel_.setColor(ui::pal::textSecondary);
-    tcBtn_.setStyle(ui::buttonCycle());
+    tcBtn_.setStyle(ui::buttonSubtle());
     tcBtn_.setOnClick([this] { selectTimeControl(); });
     updateTimeControlLabel();
     // Game variant presets (12.1 + 20): cycled by the picker beside the
@@ -106,7 +106,7 @@ ConnectScreen::ConnectScreen(App& app)
     variantLabel_.setText(tr("Variant:"));
     variantLabel_.setFontSize(ui::type::Heading);
     variantLabel_.setColor(ui::pal::textSecondary);
-    variantBtn_.setStyle(ui::buttonCycle());
+    variantBtn_.setStyle(ui::buttonSubtle());
     variantBtn_.setOnClick([this] { selectVariant(); });
     updateVariantLabel();
     // Password: masked input, longer allowed than names, guest by default.
@@ -123,40 +123,40 @@ ConnectScreen::ConnectScreen(App& app)
     connectBtn_.setLabel(tr("Connect"));
     connectBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, BtnY),
                                       sf::Vector2f(200.f, 40.f)));
-    connectBtn_.setStyle(ui::buttonConnect());
+    connectBtn_.setStyle(ui::buttonPrimary());
     connectBtn_.setOnClick([this] { tryConnectOrRetry(); });
 
     archiveBtn_.setLabel(tr("Match archive"));
-    archiveBtn_.setStyle(ui::buttonBlue());
+    archiveBtn_.setStyle(ui::buttonSecondary());
     archiveBtn_.setOnClick([this] { startBrowse(BrowseTarget::Archive); });
 
     leaderboardBtn_.setLabel(tr("Leaderboard"));
-    leaderboardBtn_.setStyle(ui::buttonMint());
+    leaderboardBtn_.setStyle(ui::buttonSecondary());
     leaderboardBtn_.setOnClick([this] { startBrowse(BrowseTarget::Leaderboard); });
 
     // Arena (12.3): a third browse-style entry — connect, optionally log
     // in, then switch into the tournament lobby for this tc/variant.
     arenaBtn_.setLabel(tr("Arena"));
-    arenaBtn_.setStyle(ui::buttonBronze());
+    arenaBtn_.setStyle(ui::buttonSecondary());
     arenaBtn_.setOnClick([this] { startBrowse(BrowseTarget::Arena); });
 
     // Watch TV (18.4): connect then spectate the highest-rated live game —
     // the empty sentinel. No name/login needed (watching is anonymous);
     // by-name watching stays on the Lobby's live-game rows.
     watchBtn_.setLabel(tr("Watch TV"));
-    watchBtn_.setStyle(ui::buttonSlate());
+    watchBtn_.setStyle(ui::buttonSecondary());
     watchBtn_.setOnClick([this] { startBrowse(BrowseTarget::Watch); });
 
     // Play a friend (18.1): a browse-style entry like the arena — the name
     // field is the guest display name, TC/variant come from the cyclers.
     challengeBtn_.setLabel(tr("Play a friend"));
-    challengeBtn_.setStyle(ui::buttonMint());
+    challengeBtn_.setStyle(ui::buttonSecondary());
     challengeBtn_.setOnClick([this] { startBrowse(BrowseTarget::Challenge); });
 
     // Daily games (22.4): standalone entry beside the other browse targets;
     // the play hub has its own Daily card and hides this copy in the drawer.
     dailyBtn_.setLabel(tr("Daily games"));
-    dailyBtn_.setStyle(ui::buttonAmber());
+    dailyBtn_.setStyle(ui::buttonSecondary());
     dailyBtn_.setOnClick([this] { startBrowse(BrowseTarget::Daily); });
 
     title_.setText(tr("Chess"));

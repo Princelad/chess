@@ -66,50 +66,50 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
     addField_.setOnCommit([this] { addFriend(); });
 
     addBtn_.setLabel(tr("Add"));
-    addBtn_.setStyle(ui::buttonMint());
+    addBtn_.setStyle(ui::buttonPrimary());
     addBtn_.setRect(sf::FloatRect(
         sf::Vector2f(LeftX + 330.f, PanelY + 52.f),
         sf::Vector2f(90.f, 34.f)));
     addBtn_.setOnClick([this] { addFriend(); });
 
     acceptBtn_.setLabel(tr("Accept"));
-    acceptBtn_.setStyle(ui::buttonSuccess());
+    acceptBtn_.setStyle(ui::buttonPrimary());
     acceptBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             sendVerb(chess::net::FriendAcceptMsg{f->name});
     });
 
     declineBtn_.setLabel(tr("Decline"));
-    declineBtn_.setStyle(ui::buttonPlain());
+    declineBtn_.setStyle(ui::buttonSecondary());
     declineBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             sendVerb(chess::net::FriendDeclineMsg{f->name});
     });
 
     removeBtn_.setLabel(tr("Remove"));
-    removeBtn_.setStyle(ui::buttonDangerMuted());
+    removeBtn_.setStyle(ui::buttonDanger());
     removeBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             sendVerb(chess::net::FriendRemoveMsg{f->name});
     });
 
     watchBtn_.setLabel(tr("Watch"));
-    watchBtn_.setStyle(ui::buttonBlue());
+    watchBtn_.setStyle(ui::buttonSecondary());
     watchBtn_.setOnClick([this] { watchSelected(); });
 
     challengeBtn_.setLabel(tr("Challenge"));
-    challengeBtn_.setStyle(ui::buttonAmber());
+    challengeBtn_.setStyle(ui::buttonSecondary());
     challengeBtn_.setOnClick([this] { challengeSelected(); });
 
     profileBtn_.setLabel(tr("Profile"));
-    profileBtn_.setStyle(ui::buttonSlate());
+    profileBtn_.setStyle(ui::buttonSecondary());
     profileBtn_.setOnClick([this] {
         if (const auto* f = selectedFriend())
             app_.pushScreen(std::make_unique<ProfileScreen>(app_, f->name));
     });
 
     backBtn_.setLabel(tr("Back"));
-    backBtn_.setStyle(ui::buttonPlain());
+    backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { leaveScreen(); });
 
     title_.setPosition({LeftX, PanelY + 16.f});
@@ -162,7 +162,7 @@ void FriendsScreen::rebuildRows()
             rowLabel(friends_[i]));
         Button& row = rowButtons_.back();
         row.setStyle(static_cast<long>(i) == selected_
-            ? ui::buttonRowSelf() : ui::buttonRow());
+            ? ui::buttonRowSelected() : ui::buttonRow());
         const std::size_t index = i;
         // Restyle in place: rebuildRows() from a row's own click would
         // destroy the Button mid-handler.
@@ -170,7 +170,7 @@ void FriendsScreen::rebuildRows()
             selected_ = static_cast<long>(index);
             for (std::size_t r = 0; r < rowButtons_.size(); ++r)
                 rowButtons_[r].setStyle(topRow_ + r == index
-                    ? ui::buttonRowSelf() : ui::buttonRow());
+                    ? ui::buttonRowSelected() : ui::buttonRow());
             refreshActions();
         });
     }

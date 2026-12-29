@@ -113,7 +113,7 @@ GameOverScreen::GameOverScreen(App& app,
     hint_.setColor(ui::pal::textGhost);
 
     rematchBtn_.setLabel(tr("Rematch"));
-    rematchBtn_.setStyle(ui::buttonSuccess());
+    rematchBtn_.setStyle(ui::buttonPrimary());
     rematchBtn_.setOnClick([this] { activateRematch(); });
 
     // Arena game (12.3): the rematch row is the lobby return instead —
@@ -127,15 +127,15 @@ GameOverScreen::GameOverScreen(App& app,
     }
 
     offerAcceptBtn_.setLabel(tr("Accept"));
-    offerAcceptBtn_.setStyle(ui::buttonSuccess());
+    offerAcceptBtn_.setStyle(ui::buttonPrimary());
     offerAcceptBtn_.setOnClick([this] { acceptRematch(); });
 
     offerDeclineBtn_.setLabel(tr("Decline"));
-    offerDeclineBtn_.setStyle(ui::buttonDangerMuted());
+    offerDeclineBtn_.setStyle(ui::buttonDanger());
     offerDeclineBtn_.setOnClick([this] { declineRematch(); });
 
     analyzeBtn_.setLabel(tr("Analyze"));
-    analyzeBtn_.setStyle(ui::buttonInfo());
+    analyzeBtn_.setStyle(ui::buttonSecondary());
     analyzeBtn_.setOnClick([this] { activateAnalyze(); });
 
     // 16.3 + 20: the report needs an engine (spawned on demand, post-game —
@@ -146,26 +146,26 @@ GameOverScreen::GameOverScreen(App& app,
         chess::variantFromTag(arenaVariant_).value_or(chess::Variant::Standard));
     analyzeBtn_.setEnabled(!moves_.empty() && enginePlayable);
     reportBtn_.setLabel(tr("Report"));
-    reportBtn_.setStyle(ui::buttonInfo());
+    reportBtn_.setStyle(ui::buttonSecondary());
     reportBtn_.setOnClick([this] { activateReport(); });
     reportBtn_.setEnabled(!sanMoves_.empty() && enginePlayable
         && app_.evalHarness().ensureEngine()
         && app_.evalHarness().hasEngine());
 
     archiveBtn_.setLabel(tr("Match archive"));
-    archiveBtn_.setStyle(ui::buttonBlue());
+    archiveBtn_.setStyle(ui::buttonSecondary());
     archiveBtn_.setOnClick([this] { activateArchive(); });
     // Browsing needs the live socket of the just-finished game.
     archiveBtn_.setEnabled(
         app_.connection().state() == ConnectionState::Connected);
 
     profileBtn_.setLabel(tr("Profile"));
-    profileBtn_.setStyle(ui::buttonBlue());
+    profileBtn_.setStyle(ui::buttonSecondary());
     profileBtn_.setOnClick([this] { activateProfile(); });
     profileBtn_.setEnabled(!opponentName_.empty()
         && app_.connection().state() == ConnectionState::Connected);
 
-    ui::ButtonStyle reasonStyle = ui::buttonCycle();
+    ui::ButtonStyle reasonStyle = ui::buttonSubtle();
     reasonStyle.textSize = 14;
     reportReasonBtn_.setStyle(reasonStyle);
     reportReasonBtn_.setOnClick([this] { cycleReportReason(); });
@@ -174,14 +174,14 @@ GameOverScreen::GameOverScreen(App& app,
         && app_.connection().state() == ConnectionState::Connected);
 
     reportPlayerBtn_.setLabel(tr("Report player"));
-    reportPlayerBtn_.setStyle(ui::buttonDangerMuted());
+    reportPlayerBtn_.setStyle(ui::buttonDanger());
     reportPlayerBtn_.setOnClick([this] { activateReportPlayer(); });
     reportPlayerBtn_.setEnabled(!opponentName_.empty()
         && app_.connection().state() == ConnectionState::Connected);
 
     menuBtn_.setLabel(tr("Menu"));
     menuBtn_.setIcon(ui::icons::IconKind::ArrowBack);
-    menuBtn_.setStyle(ui::buttonPlain());
+    menuBtn_.setStyle(ui::buttonSecondary());
     menuBtn_.setOnClick([this] { activateMenu(); });
 
     layoutWidgets();

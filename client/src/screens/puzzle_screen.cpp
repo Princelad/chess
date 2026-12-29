@@ -53,7 +53,7 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
     }
     dailyBtn_.setLabel(tr("Daily puzzle"));
     dailyBtn_.setIcon(std::nullopt);
-    dailyBtn_.setStyle(ui::buttonInfo());
+    dailyBtn_.setStyle(ui::buttonSecondary());
     dailyBtn_.setRect(sf::FloatRect(
         {panelLayout_.panelX + panelLayout_.buttonInsetX,
          panelLayout_.buttonY(4)},
@@ -61,7 +61,7 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
     dailyBtn_.setOnClick([this] { enterDailyMode(); });
 
     themeBtn_.setIcon(std::nullopt);
-    themeBtn_.setStyle(ui::buttonCycle());
+    themeBtn_.setStyle(ui::buttonSubtle());
     themeBtn_.setRect(sf::FloatRect(
         {panelLayout_.panelX + panelLayout_.buttonInsetX,
          panelLayout_.buttonY(5)},
@@ -77,17 +77,17 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
 
     hintBtn_.setLabel(tr("Hint"));
     hintBtn_.setIcon(ui::icons::IconKind::Bulb);
-    hintBtn_.setStyle(ui::buttonHint());
+    hintBtn_.setStyle(ui::buttonSecondary());
     place(hintBtn_, 3);
     hintBtn_.setOnClick([this] { hint(); });
 
     solutionBtn_.setLabel(tr("Show solution"));
-    solutionBtn_.setStyle(ui::buttonAmber());
+    solutionBtn_.setStyle(ui::buttonSecondary());
     place(solutionBtn_, 2);
     solutionBtn_.setOnClick([this] { revealSolution(); });
 
     nextBtn_.setLabel(tr("Next puzzle"));
-    nextBtn_.setStyle(ui::buttonGreen());
+    nextBtn_.setStyle(ui::buttonPrimary());
     place(nextBtn_, 1);
     nextBtn_.setOnClick([this] { nextPuzzle(); });
 

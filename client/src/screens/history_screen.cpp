@@ -223,7 +223,7 @@ void HistoryScreen::layoutWidgets()
             Button& row = rowButtons_.back();
             const std::int64_t id = entry.id;
             row.setOnClick([this, id] { openDetail(id); });
-            row.setStyle(ui::buttonRowHistory());
+            row.setStyle(ui::buttonRow());
             y += RowH + 2.f;
         }
     }

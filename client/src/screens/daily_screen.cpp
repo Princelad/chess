@@ -76,7 +76,7 @@ DailyScreen::DailyScreen(App& app)
     status_.setFontSize(15);
     status_.setColor(ui::pal::textSoft);
 
-    ui::ButtonStyle cycle = ui::buttonCycle();
+    ui::ButtonStyle cycle = ui::buttonSubtle();
     cycle.textSize = 15;
 
     variantBtn_.setStyle(cycle);
@@ -86,7 +86,7 @@ DailyScreen::DailyScreen(App& app)
     updateCycleLabels();
 
     createBtn_.setLabel(tr("Create game"));
-    createBtn_.setStyle(ui::buttonGreen());
+    createBtn_.setStyle(ui::buttonPrimary());
     createBtn_.setOnClick([this] { createGame(); });
 
     joinField_.setMaxLength(18);
@@ -94,11 +94,11 @@ DailyScreen::DailyScreen(App& app)
     joinField_.setOnCommit([this] { joinById(); });
 
     joinBtn_.setLabel(tr("Join"));
-    joinBtn_.setStyle(ui::buttonBlue());
+    joinBtn_.setStyle(ui::buttonSecondary());
     joinBtn_.setOnClick([this] { joinById(); });
 
     backBtn_.setLabel(tr("OK"));
-    backBtn_.setStyle(ui::buttonPlain());
+    backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { leaveScreen(); });
 
     title_.setPosition({ListLeftX, ListPanelY + 16.f});
@@ -186,7 +186,7 @@ void DailyScreen::rebuildRows()
             safeTruncate(dailygames::rowLabel(row, now), 70));
         Button& button = rowButtons_.back();
         ui::ButtonStyle style = dailygames::isYourMove(row)
-            ? ui::buttonRowSelf() : ui::buttonRow();
+            ? ui::buttonRowSelected() : ui::buttonRow();
         style.textSize = 15;
         button.setStyle(style);
         const std::int64_t id = row.id;
@@ -422,13 +422,13 @@ DailyGameScreen::DailyGameScreen(App& app,
         panelLayout_.dailyActionY, 0, 92.f));
 
     drawBtn_.setLabel(tr("Draw"));
-    drawBtn_.setStyle(ui::buttonPlum());
+    drawBtn_.setStyle(ui::buttonSecondary());
     drawBtn_.setOnClick([this] { sendDrawOffer(); });
     drawBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyActionY, 1, 92.f));
 
     acceptBtn_.setLabel(tr("Accept"));
-    acceptBtn_.setStyle(ui::buttonGreen());
+    acceptBtn_.setStyle(ui::buttonPrimary());
     acceptBtn_.setOnClick([this] { sendDrawAnswer(true); });
     acceptBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyActionY, 1, 92.f));
@@ -440,13 +440,13 @@ DailyGameScreen::DailyGameScreen(App& app,
         panelLayout_.dailyActionY, 2, 92.f));
 
     confirmBtn_.setLabel(tr("Confirm"));
-    confirmBtn_.setStyle(ui::buttonGreen());
+    confirmBtn_.setStyle(ui::buttonPrimary());
     confirmBtn_.setOnClick([this] { sendPendingMove(); });
     confirmBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyAction2Y, 0, 140.f));
 
     cancelBtn_.setLabel(tr("Cancel"));
-    cancelBtn_.setStyle(ui::buttonPlain());
+    cancelBtn_.setStyle(ui::buttonSecondary());
     cancelBtn_.setOnClick([this] { cancelPendingMove(); });
     cancelBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyAction2Y, 1, 140.f));
@@ -464,7 +464,7 @@ DailyGameScreen::DailyGameScreen(App& app,
     });
 
     backBtn_.setLabel(tr("Back"));
-    backBtn_.setStyle(ui::buttonPlain());
+    backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { app_.goBack(); });
     backBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyBackY, 0, 120.f));

@@ -133,13 +133,15 @@ AnalysisScreen::AnalysisScreen(App& app,
     pathField_.setOnCommit([this] { importPgnFile(pathField_.text()); });
 
     importBtn_.setLabel(tr("Import"));
-    importBtn_.setStyle(ui::buttonCompact());
+    ui::ButtonStyle compact = ui::buttonSubtle();
+    compact.textSize = ui::type::Small;
+    importBtn_.setStyle(compact);
     importBtn_.setOnClick([this] { importPgnFile(pathField_.text()); });
     saveStudyBtn_.setLabel(tr("Save"));
-    saveStudyBtn_.setStyle(ui::buttonCompact());
+    saveStudyBtn_.setStyle(compact);
     saveStudyBtn_.setOnClick([this] { saveStudy(pathField_.text()); });
     openStudyBtn_.setLabel(tr("Open"));
-    openStudyBtn_.setStyle(ui::buttonCompact());
+    openStudyBtn_.setStyle(compact);
     openStudyBtn_.setOnClick([this] { openStudy(pathField_.text()); });
 
     const char* envPath = std::getenv("CHESS_ENGINE_PATH");
