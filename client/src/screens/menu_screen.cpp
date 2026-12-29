@@ -1,4 +1,5 @@
 #include "menu_screen.h"
+#include "canvas_layout.h"
 #include "connect_screen.h"
 #include "lesson_screen.h"
 #include "local_game_screen.h"
@@ -27,6 +28,7 @@ constexpr float MenuStartY = 200.f;
 MenuScreen::MenuScreen(App& app)
     : app_(app)
 {
+    offsetX_ = canvas::baseOffsetX(app_.canvasWidth());
     static const char* Labels[EntryCount] = {
         "Play hub",
         "Play Online",
@@ -81,13 +83,19 @@ void MenuScreen::layoutButtons()
     const float areaTop = MenuStartY - EntryH / 2.f;
     const float areaH = EntryH * EntryCount + EntryGap * (EntryCount - 1);
     const sf::FloatRect area(
-        sf::Vector2f(0.f, areaTop),
+        sf::Vector2f(offsetX_, areaTop),
         sf::Vector2f(App::WindowWidth, areaH));
     const auto rects = layout::vstack(
         area, EntryGap,
         std::vector<sf::Vector2f>(EntryCount, {EntryW, EntryH}));
     for (int i = 0; i < EntryCount; ++i)
         entries_[i].setRect(rects[i]);
+}
+
+void MenuScreen::relayout()
+{
+    offsetX_ = canvas::baseOffsetX(app_.canvasWidth());
+    layoutButtons();
 }
 
 void MenuScreen::focusNext(bool down)
@@ -136,7 +144,8 @@ void MenuScreen::draw(sf::RenderWindow& window)
 
     auto titleBounds = title_.bounds(font);
     title_.setPosition({
-        (App::WindowWidth - titleBounds.size.x) / 2.f - titleBounds.position.x,
+        offsetX_ + (App::WindowWidth - titleBounds.size.x) / 2.f
+            - titleBounds.position.x,
         TitleY
     });
     title_.draw(window, font);
@@ -148,7 +157,8 @@ void MenuScreen::draw(sf::RenderWindow& window)
                         + EntryGap * (EntryCount - 1) + 40.f;
     auto hintBounds = hint_.bounds(font);
     hint_.setPosition({
-        (App::WindowWidth - hintBounds.size.x) / 2.f - hintBounds.position.x,
+        offsetX_ + (App::WindowWidth - hintBounds.size.x) / 2.f
+            - hintBounds.position.x,
         hintY
     });
     hint_.draw(window, font);
@@ -156,7 +166,7 @@ void MenuScreen::draw(sf::RenderWindow& window)
     // 14.5: version badge rides the bottom-right corner.
     auto versionBounds = version_.bounds(font);
     version_.setPosition({
-        App::WindowWidth - versionBounds.size.x - 16.f,
+        offsetX_ + App::WindowWidth - versionBounds.size.x - 16.f,
         App::WindowHeight - versionBounds.size.y - 10.f
             - versionBounds.position.y
     });

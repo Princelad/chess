@@ -313,7 +313,7 @@ void RushScreen::drawSelectPanel(sf::RenderWindow& window)
 {
     auto& font = app_.font();
     // Dimmed board with a centered mode column (mouse, or 1/2/3 keys).
-    sf::RectangleShape dim({static_cast<float>(App::WindowWidth),
+    sf::RectangleShape dim({app_.canvasWidth(),
                             static_cast<float>(App::WindowHeight)});
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);

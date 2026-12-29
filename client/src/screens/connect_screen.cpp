@@ -1,5 +1,6 @@
 #include "connect_screen.h"
 
+#include "canvas_layout.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
@@ -33,9 +34,9 @@ constexpr float BtnY = 148.f + 6.f * RowGap + 10.f;
 constexpr float StatusMaxWidth = 960.f - StartX - 12.f;
 
 void drawClippedLabel(Label& label, sf::RenderWindow& window,
-                      const sf::Font& font, float y)
+                      const sf::Font& font, float x, float y)
 {
-    label.setPosition({StartX, y});
+    label.setPosition({x, y});
     if (label.size(font).x > StatusMaxWidth) {
         // ~9 px per glyph at the status font size; safeTruncate keeps
         // UTF-8 sequences whole and appends the ellipsis.
@@ -174,53 +175,63 @@ ConnectScreen::ConnectScreen(App& app)
     layoutWidgets();
 }
 
+void ConnectScreen::relayout()
+{
+    layoutWidgets();
+}
+
 void ConnectScreen::layoutWidgets()
 {
-    title_.setPosition({50.f, 50.f});
-    hint_.setPosition({50.f, 590.f});
+    offsetX_ = canvas::baseOffsetX(app_.canvasWidth());
+    const float titleX = offsetX_ + 50.f;
+    const float startX = offsetX_ + StartX;
+    const float fieldX = offsetX_ + FieldX;
+    title_.setPosition({titleX, 50.f});
+    hint_.setPosition(embedded_ ? sf::Vector2f{startX, 55.f}
+                                : sf::Vector2f{titleX, 590.f});
     // Below both button rows (Connect + archive on row one, leaderboard
     // on row two) so statuses never render underneath a button.
-    status_.setPosition({StartX, BtnY + 104.f});
-    error_.setPosition({StartX, BtnY + 104.f});
+    status_.setPosition({startX, BtnY + 104.f});
+    error_.setPosition({startX, BtnY + 104.f});
 
     float y = StartY;
     for (int i = 0; i < static_cast<int>(FieldCount); ++i) {
-        labels_[i].setPosition({StartX, y + 6.f});
-        fields_[i].setRect(sf::FloatRect(sf::Vector2f(FieldX, y),
+        labels_[i].setPosition({startX, y + 6.f});
+        fields_[i].setRect(sf::FloatRect(sf::Vector2f(fieldX, y),
                                          sf::Vector2f(FieldW, FieldH)));
         y += RowGap;
     }
-    connectBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, BtnY),
+    connectBtn_.setRect(sf::FloatRect(sf::Vector2f(fieldX, BtnY),
                                       sf::Vector2f(200.f, 40.f)));
     // Side button: browse the server's game archive without queueing.
-    archiveBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX + 210.f, BtnY),
+    archiveBtn_.setRect(sf::FloatRect(sf::Vector2f(fieldX + 210.f, BtnY),
                                       sf::Vector2f(170.f, 40.f)));
     // Row two: leaderboard browsing, same connect-without-queueing flow.
-    leaderboardBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, BtnY + 50.f),
+    leaderboardBtn_.setRect(sf::FloatRect(sf::Vector2f(fieldX, BtnY + 50.f),
                                           sf::Vector2f(200.f, 40.f)));
     // Row two, beside it: the arena lobby (12.3).
-    arenaBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX + 210.f, BtnY + 50.f),
+    arenaBtn_.setRect(sf::FloatRect(sf::Vector2f(fieldX + 210.f, BtnY + 50.f),
                                     sf::Vector2f(170.f, 40.f)));
     // Row three: watch a live game without queueing (12.4). Empty name
     // field = any running game; a typed name follows that player.
-    watchBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX + 210.f, BtnY + 100.f),
+    watchBtn_.setRect(sf::FloatRect(sf::Vector2f(fieldX + 210.f, BtnY + 100.f),
                                     sf::Vector2f(170.f, 40.f)));
     // Row three, beside it: private challenges (18.1).
-    challengeBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, BtnY + 100.f),
+    challengeBtn_.setRect(sf::FloatRect(sf::Vector2f(fieldX, BtnY + 100.f),
                                         sf::Vector2f(200.f, 40.f)));
     // Daily games live in the otherwise empty left column under the title.
-    dailyBtn_.setRect(sf::FloatRect(sf::Vector2f(50.f, 140.f),
+    dailyBtn_.setRect(sf::FloatRect(sf::Vector2f(titleX, 140.f),
                                     sf::Vector2f(200.f, 40.f)));
     // TC picker picks up the row after the last field, buttons shifted one
     // row down: the preset is chosen before pairing, so it needs a slot of
     // its own among the fields. The variant picker (12.1) rides the row
     // below it.
-    tcLabel_.setPosition({StartX, StartY + 4.f * RowGap + 6.f});
-    tcBtn_.setRect(sf::FloatRect(sf::Vector2f(FieldX, StartY + 4.f * RowGap),
+    tcLabel_.setPosition({startX, StartY + 4.f * RowGap + 6.f});
+    tcBtn_.setRect(sf::FloatRect(sf::Vector2f(fieldX, StartY + 4.f * RowGap),
                                  sf::Vector2f(FieldW, FieldH)));
-    variantLabel_.setPosition({StartX, StartY + 5.f * RowGap + 6.f});
+    variantLabel_.setPosition({startX, StartY + 5.f * RowGap + 6.f});
     variantBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(FieldX, StartY + 5.f * RowGap),
+        sf::Vector2f(fieldX, StartY + 5.f * RowGap),
         sf::Vector2f(FieldW, FieldH)));
 }
 
@@ -232,7 +243,7 @@ void ConnectScreen::embedAsDrawer()
     title_.setText("");
     // The hint moves into the drawer's own zone so it stays readable
     // above the fields.
-    hint_.setPosition({StartX, 55.f});
+    layoutWidgets();
 }
 
 void ConnectScreen::cancelAttempt()
@@ -667,11 +678,11 @@ void ConnectScreen::draw(sf::RenderWindow& window)
     float statusY = BtnY + 104.f; // layoutWidgets' status row (below all
                                   // three button rows)
     if (!error_.text().empty()) {
-        drawClippedLabel(error_, window, font, statusY);
+        drawClippedLabel(error_, window, font, offsetX_ + StartX, statusY);
         statusY += 30.f;
     }
     if (!status_.text().empty()) {
-        drawClippedLabel(status_, window, font, statusY);
+        drawClippedLabel(status_, window, font, offsetX_ + StartX, statusY);
     }
 
     title_.draw(window, font);

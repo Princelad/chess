@@ -1,5 +1,6 @@
 #include "game_over_screen.h"
 
+#include "canvas_layout.h"
 #include "report_reasons.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
@@ -186,57 +187,59 @@ GameOverScreen::GameOverScreen(App& app,
 
     layoutWidgets();
 
-    backdrop_.setRect(sf::FloatRect(
-        sf::Vector2f((App::WindowWidth - CardW) / 2.f, CardTop),
-        sf::Vector2f(CardW, CardBottom - CardTop)));
-
     rematchBtn_.setFocused(true);
+}
+
+void GameOverScreen::relayout()
+{
+    layoutWidgets();
 }
 
 void GameOverScreen::layoutWidgets()
 {
-    const sf::FloatRect area(
-        sf::Vector2f(0.f, 0.f),
-        sf::Vector2f(App::WindowWidth, App::WindowHeight));
-    (void)area;
+    const float canvasW = app_.canvasWidth();
     const sf::Vector2f btnSize(BtnW, BtnH);
+
+    backdrop_.setRect(sf::FloatRect(
+        sf::Vector2f(canvas::centeredX(canvasW, CardW), CardTop),
+        sf::Vector2f(CardW, CardBottom - CardTop)));
 
     auto rb = resultLabel_.bounds(app_.font());
     resultLabel_.setPosition({
-        (App::WindowWidth - rb.size.x) / 2.f - rb.position.x, ResultY
+        canvas::centeredX(canvasW, rb.size.x) - rb.position.x, ResultY
     });
 
     auto rr = reasonLabel_.bounds(app_.font());
     reasonLabel_.setPosition({
-        (App::WindowWidth - rr.size.x) / 2.f - rr.position.x, ReasonY
+        canvas::centeredX(canvasW, rr.size.x) - rr.position.x, ReasonY
     });
 
     auto sb = statusLabel_.bounds(app_.font());
     statusLabel_.setPosition({
-        (App::WindowWidth - sb.size.x) / 2.f - sb.position.x, StatusY
+        canvas::centeredX(canvasW, sb.size.x) - sb.position.x, StatusY
     });
 
     // The two answer buttons sit side by side on the offer row.
     const float offerGap = 20.f;
     const float offerTotal = OfferBtnW * 2.f + offerGap;
+    const float offerLeft = canvas::centeredX(canvasW, offerTotal);
     offerAcceptBtn_.setRect(sf::FloatRect(
-        sf::Vector2f((App::WindowWidth - offerTotal) / 2.f, OfferY),
+        sf::Vector2f(offerLeft, OfferY),
         sf::Vector2f(OfferBtnW, BtnH)));
     offerDeclineBtn_.setRect(sf::FloatRect(
-        sf::Vector2f((App::WindowWidth - offerTotal) / 2.f + OfferBtnW
-                     + offerGap, OfferY),
+        sf::Vector2f(offerLeft + OfferBtnW + offerGap, OfferY),
         sf::Vector2f(OfferBtnW, BtnH)));
 
     rematchBtn_.setRect(layout::centerIn(
         sf::FloatRect(sf::Vector2f(0.f, RematchY),
-                      sf::Vector2f(App::WindowWidth, BtnH)), btnSize));
+                      sf::Vector2f(canvasW, BtnH)), btnSize));
 
     // 19.3: Profile | Match archive share the archive row (two half-width
     // buttons like the Analyze | Report pair).
     {
         const float pairGap = 20.f;
         const float pairTotal = OfferBtnW * 2.f + pairGap;
-        const float pairLeft = (App::WindowWidth - pairTotal) / 2.f;
+        const float pairLeft = canvas::centeredX(canvasW, pairTotal);
         profileBtn_.setRect(sf::FloatRect(
             sf::Vector2f(pairLeft, ArchiveBtnY),
             sf::Vector2f(OfferBtnW, BtnH)));
@@ -249,7 +252,7 @@ void GameOverScreen::layoutWidgets()
         // Analyze | Report sit side by side on the analyze row (the offer
         // row's width pair: two 180 px buttons, 20 px apart, centered).
         const float pairTotal = OfferBtnW * 2.f + offerGap;
-        const float pairLeft = (App::WindowWidth - pairTotal) / 2.f;
+        const float pairLeft = canvas::centeredX(canvasW, pairTotal);
         analyzeBtn_.setRect(sf::FloatRect(
             sf::Vector2f(pairLeft, AnalyzeBtnY),
             sf::Vector2f(OfferBtnW, BtnH)));
@@ -269,7 +272,7 @@ void GameOverScreen::layoutWidgets()
         constexpr float reportW = 190.f;
         constexpr float menuW = 130.f;
         const float total = reasonW + reportW + menuW + 2.f * gap;
-        const float left = (App::WindowWidth - total) / 2.f;
+        const float left = canvas::centeredX(canvasW, total);
         reportReasonBtn_.setRect(sf::FloatRect(
             sf::Vector2f(left, MenuBtnY), sf::Vector2f(reasonW, BtnH)));
         reportPlayerBtn_.setRect(sf::FloatRect(
@@ -283,7 +286,7 @@ void GameOverScreen::layoutWidgets()
     const float hintY = MenuBtnY + BtnH + 14.f;
     auto hb = hint_.bounds(app_.font());
     hint_.setPosition({
-        (App::WindowWidth - hb.size.x) / 2.f - hb.position.x, hintY
+        canvas::centeredX(canvasW, hb.size.x) - hb.position.x, hintY
     });
 }
 
@@ -293,7 +296,8 @@ void GameOverScreen::setStatusText(const std::string& text)
     if (!text.empty()) {
         auto sb = statusLabel_.bounds(app_.font());
         statusLabel_.setPosition({
-            (App::WindowWidth - sb.size.x) / 2.f - sb.position.x, StatusY
+            canvas::centeredX(app_.canvasWidth(), sb.size.x) - sb.position.x,
+            StatusY
         });
     }
 }

@@ -1,6 +1,7 @@
 #include "tournament_lobby_screen.h"
 
 #include "avatars.h"
+#include "canvas_layout.h"
 #include "ui/icons.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
@@ -81,29 +82,41 @@ TournamentLobbyScreen::TournamentLobbyScreen(App& app,
     // mode re-joins the other event — the server's move-over path drops the
     // old membership when the new key differs.
     modeBtn_.setStyle(ui::buttonSubtle());
-    modeBtn_.setRect(sf::FloatRect(sf::Vector2f(680.f, 48.f),
-                                   sf::Vector2f(130.f, 34.f)));
     modeBtn_.setOnClick([this] { setMode(rounds_ > 0 ? 0 : 3); });
     roundsBtn_.setStyle(ui::buttonSubtle());
-    roundsBtn_.setRect(sf::FloatRect(sf::Vector2f(820.f, 48.f),
-                                     sf::Vector2f(112.f, 34.f)));
     roundsBtn_.setOnClick([this] {
         setMode(rounds_ >= 7 ? 3 : (rounds_ >= 5 ? 7 : 5));
     });
     refreshCyclers();
-
-    title_.setPosition({NameX, TitleY});
-    subtitle_.setPosition({NameX, SubY});
-    headerName_.setPosition({NameX, HeaderY});
-    headerPoints_.setPosition({PointsX, HeaderY});
-    headerRecord_.setPosition({RecordX, HeaderY});
-    statusLabel_.setPosition({NameX, 520.f});
-    leaveBtn_.setRect(sf::FloatRect(sf::Vector2f(NameX, LeaveY),
-                                    sf::Vector2f(200.f, 40.f)));
+    layoutWidgets();
 
     // Join on entry (idempotent for a member returning here); if the
     // connection is not up yet, update() re-arms the join.
     sendJoin();
+}
+
+void TournamentLobbyScreen::relayout()
+{
+    layoutWidgets();
+}
+
+void TournamentLobbyScreen::layoutWidgets()
+{
+    offsetX_ = canvas::baseOffsetX(app_.canvasWidth());
+    const float nameX = offsetX_ + NameX;
+    title_.setPosition({nameX, TitleY});
+    subtitle_.setPosition({nameX, SubY});
+    headerName_.setPosition({nameX, HeaderY});
+    headerPoints_.setPosition({offsetX_ + PointsX, HeaderY});
+    headerRecord_.setPosition({offsetX_ + RecordX, HeaderY});
+    statusLabel_.setPosition({nameX, 520.f});
+    leaveBtn_.setRect(sf::FloatRect(sf::Vector2f(nameX, LeaveY),
+                                    sf::Vector2f(200.f, 40.f)));
+    modeBtn_.setRect(sf::FloatRect(sf::Vector2f(offsetX_ + 680.f, 48.f),
+                                   sf::Vector2f(130.f, 34.f)));
+    roundsBtn_.setRect(sf::FloatRect(sf::Vector2f(offsetX_ + 820.f, 48.f),
+                                     sf::Vector2f(112.f, 34.f)));
+    layoutRows();
 }
 
 void TournamentLobbyScreen::sendJoin()
@@ -228,11 +241,12 @@ void TournamentLobbyScreen::rebuildRows()
 
 void TournamentLobbyScreen::layoutRows()
 {
+    const float nameX = offsetX_ + NameX;
     float y = TableY;
     for (auto& widgets : rowWidgets_) {
-        widgets.name.setPosition({NameX, y});
-        widgets.points.setPosition({PointsX, y});
-        widgets.record.setPosition({RecordX, y});
+        widgets.name.setPosition({nameX, y});
+        widgets.points.setPosition({offsetX_ + PointsX, y});
+        widgets.record.setPosition({offsetX_ + RecordX, y});
         y += RowH;
     }
 
@@ -246,7 +260,7 @@ void TournamentLobbyScreen::layoutRows()
     const float height = 18.f + RowH + rows * RowH + 14.f
         + (truncated ? RowH : 0.f);
     tablePanel_.setRect(sf::FloatRect(
-        sf::Vector2f(NameX - 50.f, HeaderY - 18.f),
+        sf::Vector2f(nameX - 50.f, HeaderY - 18.f),
         sf::Vector2f(600.f, height)));
     tablePanel_.setFill(ui::pal::bgPanel);
     tablePanel_.setOutline(ui::overlay::panelStroke);
@@ -255,7 +269,7 @@ void TournamentLobbyScreen::layoutRows()
     // visible row (inside the panel), never overlapping the status line
     // at y = 520.
     if (truncated)
-        moreLabel_.setPosition({NameX, TableY + rows * RowH + 3.f});
+        moreLabel_.setPosition({nameX, TableY + rows * RowH + 3.f});
 
     // Status line: round progress of our own row, or the result echo.
     if (mode_ == 1) {
@@ -309,7 +323,8 @@ void TournamentLobbyScreen::layoutRows()
     if (!resultLabel_.text().empty()) {
         auto rb = resultLabel_.bounds(app_.font());
         resultLabel_.setPosition({
-            (App::WindowWidth - rb.size.x) / 2.f - rb.position.x, 500.f});
+            canvas::centeredX(app_.canvasWidth(), rb.size.x) - rb.position.x,
+            500.f});
     }
     refreshCyclers();
 }
@@ -410,7 +425,8 @@ void TournamentLobbyScreen::draw(sf::RenderWindow& window)
         // on the line.
         avatars::drawAvatar(window, app_.avatarPack(),
             avatars::seedFromName(rows_[i].name),
-            {NameX - 28.f, TableY + static_cast<float>(i) * RowH + 3.f},
+            {offsetX_ + NameX - 28.f,
+             TableY + static_cast<float>(i) * RowH + 3.f},
             18.f, &font, rows_[i].name);
     }
 

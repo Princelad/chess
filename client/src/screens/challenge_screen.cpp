@@ -1,5 +1,6 @@
 #include "challenge_screen.h"
 
+#include "canvas_layout.h"
 #include "game_screen.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
@@ -110,28 +111,39 @@ ChallengeScreen::ChallengeScreen(App& app, std::string timeControl,
     layoutWidgets();
 }
 
+void ChallengeScreen::relayout()
+{
+    layoutWidgets();
+}
+
 void ChallengeScreen::layoutWidgets()
 {
-    title_.setPosition({60.f, 50.f});
-    hint_.setPosition({60.f, 100.f});
+    offsetX_ = canvas::baseOffsetX(app_.canvasWidth());
+    const float x60 = offsetX_ + 60.f;
+    const float x200 = offsetX_ + 200.f;
+    const float x230 = offsetX_ + 230.f;
+    const float x560 = offsetX_ + 560.f;
+    const float x650 = offsetX_ + 650.f;
+    title_.setPosition({x60, 50.f});
+    hint_.setPosition({x60, 100.f});
 
-    tcLabel_.setPosition({60.f, 186.f});
-    tcBtn_.setRect(sf::FloatRect({200.f, 180.f}, {260.f, 36.f}));
-    variantLabel_.setPosition({60.f, 238.f});
-    variantBtn_.setRect(sf::FloatRect({200.f, 232.f}, {260.f, 36.f}));
-    colorLabel_.setPosition({60.f, 290.f});
-    colorBtn_.setRect(sf::FloatRect({200.f, 284.f}, {260.f, 36.f}));
-    createBtn_.setRect(sf::FloatRect({200.f, 344.f}, {260.f, 44.f}));
+    tcLabel_.setPosition({x60, 186.f});
+    tcBtn_.setRect(sf::FloatRect({x200, 180.f}, {260.f, 36.f}));
+    variantLabel_.setPosition({x60, 238.f});
+    variantBtn_.setRect(sf::FloatRect({x200, 232.f}, {260.f, 36.f}));
+    colorLabel_.setPosition({x60, 290.f});
+    colorBtn_.setRect(sf::FloatRect({x200, 284.f}, {260.f, 36.f}));
+    createBtn_.setRect(sf::FloatRect({x200, 344.f}, {260.f, 44.f}));
 
-    codeLabel_.setPosition({60.f, 340.f});
-    copyBtn_.setRect(sf::FloatRect({60.f, 396.f}, {150.f, 40.f}));
-    cancelBtn_.setRect(sf::FloatRect({230.f, 396.f}, {150.f, 40.f}));
+    codeLabel_.setPosition({x60, 340.f});
+    copyBtn_.setRect(sf::FloatRect({x60, 396.f}, {150.f, 40.f}));
+    cancelBtn_.setRect(sf::FloatRect({x230, 396.f}, {150.f, 40.f}));
 
-    joinLabel_.setPosition({560.f, 186.f});
-    joinField_.setRect(sf::FloatRect({650.f, 180.f}, {220.f, 36.f}));
-    joinBtn_.setRect(sf::FloatRect({650.f, 232.f}, {220.f, 40.f}));
+    joinLabel_.setPosition({x560, 186.f});
+    joinField_.setRect(sf::FloatRect({x650, 180.f}, {220.f, 36.f}));
+    joinBtn_.setRect(sf::FloatRect({x650, 232.f}, {220.f, 40.f}));
 
-    status_.setPosition({60.f, 500.f});
+    status_.setPosition({x60, 500.f});
 }
 
 void ChallengeScreen::updateLabels()

@@ -14,6 +14,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     static constexpr int EntryCount = 7;
@@ -22,6 +23,7 @@ private:
     static constexpr float EntryGap = 8.f;
 
     App& app_;
+    float offsetX_ = 0.f;
     std::array<Button, EntryCount> entries_;
     int focused_ = 0;
     Label title_;

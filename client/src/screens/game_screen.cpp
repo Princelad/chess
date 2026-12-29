@@ -1852,8 +1852,8 @@ void GameScreen::drawHelpOverlay(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::RectangleShape dim(
-        {static_cast<float>(App::WindowWidth), static_cast<float>(App::WindowHeight)});
+    const float canvasW = app_.canvasWidth();
+    sf::RectangleShape dim({canvasW, static_cast<float>(App::WindowHeight)});
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
@@ -1886,7 +1886,7 @@ void GameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     const float panelW = maxW + 2.f * PadX;
     const float panelH = RowH * static_cast<float>(Count) + 2.f * PadY;
-    const float px = (static_cast<float>(App::WindowWidth) - panelW) / 2.f;
+    const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
     sf::RectangleShape bg({panelW, panelH});
