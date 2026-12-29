@@ -74,17 +74,17 @@ TournamentLobbyScreen::TournamentLobbyScreen(App& app,
     resultLabel_.setColor(ui::pal::ok);
 
     leaveBtn_.setLabel(tr("Leave tournament"));
-    leaveBtn_.setStyle(ui::buttonDangerMuted());
+    leaveBtn_.setStyle(ui::buttonDanger());
     leaveBtn_.setOnClick([this] { leave(); });
 
     // 18.3: format cyclers (argument order: [mode][rounds]). Changing the
     // mode re-joins the other event — the server's move-over path drops the
     // old membership when the new key differs.
-    modeBtn_.setStyle(ui::buttonCycle());
+    modeBtn_.setStyle(ui::buttonSubtle());
     modeBtn_.setRect(sf::FloatRect(sf::Vector2f(680.f, 48.f),
                                    sf::Vector2f(130.f, 34.f)));
     modeBtn_.setOnClick([this] { setMode(rounds_ > 0 ? 0 : 3); });
-    roundsBtn_.setStyle(ui::buttonCycle());
+    roundsBtn_.setStyle(ui::buttonSubtle());
     roundsBtn_.setRect(sf::FloatRect(sf::Vector2f(820.f, 48.f),
                                      sf::Vector2f(112.f, 34.f)));
     roundsBtn_.setOnClick([this] {

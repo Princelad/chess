@@ -37,19 +37,19 @@ LessonScreen::LessonScreen(App& app)
     placePair(prevLessonBtn_, nextLessonBtn_, panelLayout_.lessonLessonNavY);
 
     prevBtn_.setLabel(tr("Previous move"));
-    prevBtn_.setStyle(ui::buttonPlain());
+    prevBtn_.setStyle(ui::buttonSecondary());
     prevBtn_.setOnClick([this] { stepBy(-1); });
 
     nextBtn_.setLabel(tr("Next move"));
-    nextBtn_.setStyle(ui::buttonPlain());
+    nextBtn_.setStyle(ui::buttonSecondary());
     nextBtn_.setOnClick([this] { stepBy(1); });
 
     prevLessonBtn_.setLabel(tr("Previous lesson"));
-    prevLessonBtn_.setStyle(ui::buttonCycle());
+    prevLessonBtn_.setStyle(ui::buttonSubtle());
     prevLessonBtn_.setOnClick([this] { lessonBy(-1); });
 
     nextLessonBtn_.setLabel(tr("Next lesson"));
-    nextLessonBtn_.setStyle(ui::buttonCycle());
+    nextLessonBtn_.setStyle(ui::buttonSubtle());
     nextLessonBtn_.setOnClick([this] { lessonBy(1); });
 
     backBtn_.setLabel(tr("Back"));

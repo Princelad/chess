@@ -69,7 +69,7 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
     status_.setColor(ui::pal::textSoft);
 
     backBtn_.setLabel(tr("Back"));
-    backBtn_.setStyle(ui::buttonPlain());
+    backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { leave(); });
 
     // 19.4: the incoming-invite prompt row sits between the tables and the
@@ -78,13 +78,13 @@ LobbyScreen::LobbyScreen(App& app, std::string guestName)
     inviteLabel_.setColor(ui::pal::warnBanner);
     inviteLabel_.setPosition({LeftX, PanelY + PanelH - 80.f});
     inviteAcceptBtn_.setLabel(tr("Accept"));
-    inviteAcceptBtn_.setStyle(ui::buttonMint());
+    inviteAcceptBtn_.setStyle(ui::buttonPrimary());
     inviteAcceptBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 300.f, PanelY + PanelH - 84.f),
         sf::Vector2f(90.f, 26.f)));
     inviteAcceptBtn_.setOnClick([this] { acceptInvite(); });
     inviteDeclineBtn_.setLabel(tr("Decline"));
-    inviteDeclineBtn_.setStyle(ui::buttonPlain());
+    inviteDeclineBtn_.setStyle(ui::buttonSecondary());
     inviteDeclineBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 200.f, PanelY + PanelH - 84.f),
         sf::Vector2f(90.f, 26.f)));

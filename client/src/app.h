@@ -246,6 +246,7 @@ private:
     // draw (ScreenGraveyard above).
     ScreenGraveyard graveyard_;
     std::optional<sf::Font> font_;
+    std::optional<sf::Font> boldFont_;
     std::array<sf::Texture, 12> pieceTextures_;
     bool piecesLoaded_ = false;
     avatars::AvatarPack avatarPack_;

@@ -55,10 +55,10 @@ struct QuickCardSpec {
 };
 
 constexpr QuickCardSpec QuickSpecs[4] = {
-    {"Bullet - 1+0", "1+0", &ui::buttonBlue},
-    {"Blitz - 3+2", "3+2", &ui::buttonAmber},
-    {"Rapid - 10+0", "10+0", &ui::buttonGreen},
-    {"Classical - 30+0", "30+0", &ui::buttonPlum},
+    {"Bullet - 1+0", "1+0", &ui::buttonRow},
+    {"Blitz - 3+2", "3+2", &ui::buttonRow},
+    {"Rapid - 10+0", "10+0", &ui::buttonRow},
+    {"Classical - 30+0", "30+0", &ui::buttonRow},
 };
 
 } // namespace
@@ -90,7 +90,7 @@ PlayHubScreen::PlayHubScreen(App& app)
     const bool chess960 = !app_.config().get("general.variant", "").empty();
     variantBtn_.setLabel(chess960 ? tr("Variant: Chess960")
                                   : tr("Variant: Standard"));
-    variantBtn_.setStyle(ui::buttonCycle());
+    variantBtn_.setStyle(ui::buttonSubtle());
     variantBtn_.setRect(
         sf::FloatRect({LeftX, VariantY}, {QuickCardW, 40.f}));
     variantBtn_.setOnClick([this] {
@@ -101,25 +101,25 @@ PlayHubScreen::PlayHubScreen(App& app)
     });
 
     arenaBtn_.setLabel(tr("Arena lobby"));
-    arenaBtn_.setStyle(ui::buttonBronze());
+    arenaBtn_.setStyle(ui::buttonSecondary());
     arenaBtn_.setRect(sf::FloatRect(
         {LeftX + QuickCardW + QuickGap, VariantY}, {QuickCardW, 40.f}));
     arenaBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Arena); });
 
     friendBtn_.setLabel(tr("Play a friend"));
-    friendBtn_.setStyle(ui::buttonMint());
+    friendBtn_.setStyle(ui::buttonSecondary());
     friendBtn_.setRect(
         sf::FloatRect({LeftX, 410.f}, {QuickCardW, 40.f}));
     friendBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Challenge); });
 
     friendsBtn_.setLabel(tr("Friends"));
-    friendsBtn_.setStyle(ui::buttonSlate());
+    friendsBtn_.setStyle(ui::buttonSecondary());
     friendsBtn_.setRect(sf::FloatRect(
         {LeftX + QuickCardW + QuickGap, 410.f}, {QuickCardW, 40.f}));
     friendsBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Friends); });
 
     lessonsBtn_.setLabel(tr("Lessons"));
-    lessonsBtn_.setStyle(ui::buttonPlum());
+    lessonsBtn_.setStyle(ui::buttonSecondary());
     lessonsBtn_.setRect(sf::FloatRect(
         {LeftX, 464.f}, {QuickCardW * 2.f + QuickGap, 40.f}));
     lessonsBtn_.setOnClick([this] {
@@ -128,13 +128,13 @@ PlayHubScreen::PlayHubScreen(App& app)
     });
 
     drawerBtn_.setLabel(tr("Connect..."));
-    drawerBtn_.setStyle(ui::buttonConnect());
+    drawerBtn_.setStyle(ui::buttonPrimary());
     drawerBtn_.setRect(
         sf::FloatRect({LeftX, DrawerRowY}, {QuickCardW, 40.f}));
     drawerBtn_.setOnClick([this] { toggleDrawer(); });
 
     sideBtn_.setLabel(tr("Play as White"));
-    sideBtn_.setStyle(ui::buttonCycle());
+    sideBtn_.setStyle(ui::buttonSubtle());
     sideBtn_.setRect(sf::FloatRect({RightX, 145.f}, {180.f, 34.f}));
     sideBtn_.setOnClick([this] {
         playBlack_ = !playBlack_;
@@ -151,9 +151,9 @@ PlayHubScreen::PlayHubScreen(App& app)
         "Puzzles", "Archive", "Leaderboard",
         "Settings", "Watch TV", "Lobby"};
     const ui::ButtonStyle toolStyles[ToolCount] = {
-        ui::buttonAmber(), ui::buttonInfo(), ui::buttonAmber(),
-        ui::buttonPlain(), ui::buttonBlue(), ui::buttonMint(),
-        ui::buttonSlate(), ui::buttonSlate(), ui::buttonSlate()};
+        ui::buttonRow(), ui::buttonRow(), ui::buttonRow(),
+        ui::buttonRow(), ui::buttonRow(), ui::buttonRow(),
+        ui::buttonRow(), ui::buttonRow(), ui::buttonRow()};
     for (int i = 0; i < ToolCount; ++i) {
         toolBtns_[i].setLabel(tr(toolLabels[i]));
         toolBtns_[i].setStyle(toolStyles[i]);

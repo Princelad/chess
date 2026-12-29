@@ -28,7 +28,7 @@ RushScreen::RushScreen(App& app)
         tr("Survival"),
     };
     const ui::ButtonStyle styles[3] = {
-        ui::buttonConnect(), ui::buttonBlue(), ui::buttonPlum()};
+        ui::buttonPrimary(), ui::buttonSecondary(), ui::buttonSecondary()};
     for (int i = 0; i < 3; ++i) {
         modeBtns_[i].setLabel(labels[i]);
         modeBtns_[i].setStyle(styles[i]);
@@ -43,7 +43,7 @@ RushScreen::RushScreen(App& app)
     // stays, Next is hidden while a run is live ("Play again" at the end).
     hintBtn_.setLabel(tr("Skip"));
     hintBtn_.setIcon(std::nullopt);
-    hintBtn_.setStyle(ui::buttonAmber());
+    hintBtn_.setStyle(ui::buttonSecondary());
     hintBtn_.setOnClick([this] {
         if (selectState_ || run_.over || !solverTurn())
             return;

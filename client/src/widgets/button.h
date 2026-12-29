@@ -68,7 +68,7 @@ private:
     std::function<void()> onClick_;
     std::optional<ui::icons::IconKind> icon_;
 
-    ui::ButtonStyle style_; // zero-init == theme::buttonNeutral() values
+    ui::ButtonStyle style_; // zero-init == ui::buttonSecondary()
 };
 
 } // namespace chess::client

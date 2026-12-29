@@ -149,21 +149,21 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
     gamesLabel_.setPosition({LeftX, PanelY + 330.f});
 
     okBtn_.setLabel(tr("OK"));
-    okBtn_.setStyle(ui::buttonPlain());
+    okBtn_.setStyle(ui::buttonSecondary());
     okBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 90.f, PanelY + PanelH - 42.f),
         sf::Vector2f(70.f, 30.f)));
     okBtn_.setOnClick([this] { leave(); });
 
     inviteBtn_.setLabel(tr("Invite"));
-    inviteBtn_.setStyle(ui::buttonMint());
+    inviteBtn_.setStyle(ui::buttonPrimary());
     inviteBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 190.f, PanelY + PanelH - 42.f),
         sf::Vector2f(90.f, 30.f)));
     inviteBtn_.setEnabled(false);
     inviteBtn_.setOnClick([this] { invite(); });
 
-    ui::ButtonStyle reasonStyle = ui::buttonCycle();
+    ui::ButtonStyle reasonStyle = ui::buttonSubtle();
     reasonStyle.textSize = 14;
     reportReasonBtn_.setStyle(reasonStyle);
     reportReasonBtn_.setRect(sf::FloatRect(
@@ -173,7 +173,7 @@ ProfileScreen::ProfileScreen(App& app, std::string playerName)
     updateReportReasonLabel();
 
     reportBtn_.setLabel(tr("Report player"));
-    reportBtn_.setStyle(ui::buttonDangerMuted());
+    reportBtn_.setStyle(ui::buttonDanger());
     reportBtn_.setRect(sf::FloatRect(
         sf::Vector2f(PanelX + PanelW - 390.f, PanelY + PanelH - 42.f),
         sf::Vector2f(190.f, 30.f)));

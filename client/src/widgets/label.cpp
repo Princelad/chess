@@ -1,5 +1,7 @@
 #include "label.h"
 
+#include "ui/fonts.h"
+
 namespace chess::client {
 
 Label::Label(std::string text, unsigned int fontSize, sf::Color color)
@@ -9,9 +11,17 @@ Label::Label(std::string text, unsigned int fontSize, sf::Color color)
 {
 }
 
+namespace {
+const sf::Font& labelFont(const sf::Font& regular, unsigned size)
+{
+    // 24.1 hierarchy: titles and section/field headers take the bold weight.
+    return ui::selectFont(regular, size >= ui::type::Status);
+}
+} // namespace
+
 sf::FloatRect Label::bounds(const sf::Font& font) const
 {
-    return sf::Text(font, text_, fontSize_).getLocalBounds();
+    return sf::Text(labelFont(font, fontSize_), text_, fontSize_).getLocalBounds();
 }
 
 sf::Vector2f Label::size(const sf::Font& font) const
@@ -22,7 +32,7 @@ sf::Vector2f Label::size(const sf::Font& font) const
 
 void Label::draw(sf::RenderWindow& window, const sf::Font& font) const
 {
-    sf::Text drawable(font, text_, fontSize_);
+    sf::Text drawable(labelFont(font, fontSize_), text_, fontSize_);
     drawable.setFillColor(color_);
     drawable.setPosition(position_);
     window.draw(drawable);

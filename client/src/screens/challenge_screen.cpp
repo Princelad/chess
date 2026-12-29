@@ -75,23 +75,23 @@ ChallengeScreen::ChallengeScreen(App& app, std::string timeControl,
         label->setColor(ui::pal::textSecondary);
     }
 
-    tcBtn_.setStyle(ui::buttonCycle());
+    tcBtn_.setStyle(ui::buttonSubtle());
     tcBtn_.setOnClick([this] { cycleTimeControl(); });
-    variantBtn_.setStyle(ui::buttonCycle());
+    variantBtn_.setStyle(ui::buttonSubtle());
     variantBtn_.setOnClick([this] { cycleVariant(); });
-    colorBtn_.setStyle(ui::buttonCycle());
+    colorBtn_.setStyle(ui::buttonSubtle());
     colorBtn_.setOnClick([this] { cycleColor(); });
 
     createBtn_.setLabel(tr("Create code"));
-    createBtn_.setStyle(ui::buttonConnect());
+    createBtn_.setStyle(ui::buttonPrimary());
     createBtn_.setOnClick([this] { createChallenge(); });
 
     joinBtn_.setLabel(tr("Join"));
-    joinBtn_.setStyle(ui::buttonInfo());
+    joinBtn_.setStyle(ui::buttonSecondary());
     joinBtn_.setOnClick([this] { joinChallenge(); });
 
     copyBtn_.setLabel(tr("Copy"));
-    copyBtn_.setStyle(ui::buttonMint());
+    copyBtn_.setStyle(ui::buttonSecondary());
     copyBtn_.setOnClick([this] {
         sf::Clipboard::setString(code_);
         status_.setText(tr("Code copied."));
@@ -99,7 +99,7 @@ ChallengeScreen::ChallengeScreen(App& app, std::string timeControl,
     });
 
     cancelBtn_.setLabel(tr("Cancel"));
-    cancelBtn_.setStyle(ui::buttonDangerMuted());
+    cancelBtn_.setStyle(ui::buttonDanger());
     cancelBtn_.setOnClick([this] { cancelChallenge(); });
 
     joinField_.setMaxLength(16);

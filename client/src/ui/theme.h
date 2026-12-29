@@ -93,24 +93,24 @@ struct Palette {
     sf::Color ecoBronze;
 };
 
-// Dark background family (app clear color = warm graphite). 14.5 stepped
-// the family down so the floor for body text clears it comfortably.
+// Dark background family (app clear color = cool slate). 24.1 retuned the
+// neutral surfaces and text ramp so hierarchy clears the contrast floors.
 inline constexpr Palette normalPalette{
-    { 40, 38, 36 }, { 30, 30, 30 }, { 25, 25, 25 }, { 28, 28, 30 },
-    { 24, 24, 26 }, { 38, 38, 40 }, { 255, 255, 255, 18 },
-    { 52, 52, 56 }, { 58, 58, 62 }, { 70, 70, 70 }, { 58, 56, 54 },
-    { 255, 255, 255 }, { 235, 235, 235 }, { 240, 240, 240 },
-    { 236, 236, 236 }, { 224, 224, 224 }, { 210, 210, 210 },
-    { 200, 200, 200 }, { 170, 170, 170 }, { 160, 160, 160 },
-    { 150, 150, 150 }, { 130, 130, 130 }, { 140, 140, 140 },
-    { 100, 100, 100 }, { 120, 120, 120 }, { 90, 90, 90 },
-    { 68, 66, 64 }, { 80, 80, 80 }, { 120, 120, 120 }, { 180, 180, 180 },
-    { 140, 220, 140 }, { 140, 200, 140 }, { 76, 175, 80 },
-    { 255, 200, 60 }, { 190, 180, 120 }, { 220, 200, 130 },
-    { 255, 90, 90 }, { 255, 190, 70 }, { 255, 215, 120 },
-    { 255, 230, 130 }, { 0, 120, 215 }, { 120, 120, 120 },
-    { 0, 180, 0 }, { 24, 26, 30 }, { 160, 190, 130 },
-    { 150, 150, 165 }, { 40, 40, 40 }, { 50, 50, 50 }, { 150, 140, 110 },
+    { 17, 19, 24 }, { 11, 13, 17 }, { 13, 16, 21 }, { 20, 24, 32 },
+    { 23, 28, 38 }, { 27, 32, 43 }, { 255, 255, 255, 18 },
+    { 37, 45, 61 }, { 32, 39, 53 }, { 38, 47, 63 }, { 35, 43, 58 },
+    { 255, 255, 255 }, { 245, 248, 252 }, { 237, 241, 247 },
+    { 248, 250, 252 }, { 213, 220, 232 }, { 201, 210, 226 },
+    { 179, 191, 210 }, { 154, 166, 187 }, { 141, 154, 177 },
+    { 127, 141, 165 }, { 114, 128, 152 }, { 96, 110, 133 },
+    { 109, 122, 145 }, { 82, 94, 114 }, { 84, 95, 113 },
+    { 35, 42, 55 }, { 53, 64, 83 }, { 85, 101, 127 }, { 125, 156, 222 },
+    { 88, 197, 140 }, { 72, 160, 118 }, { 99, 214, 156 },
+    { 242, 184, 75 }, { 201, 168, 106 }, { 240, 209, 140 },
+    { 240, 106, 106 }, { 242, 169, 59 }, { 255, 216, 122 },
+    { 242, 196, 107 }, { 59, 130, 246 }, { 100, 116, 139 },
+    { 74, 222, 128 }, { 18, 24, 34 }, { 155, 196, 154 },
+    { 161, 168, 188 }, { 42, 49, 64 }, { 52, 61, 79 }, { 201, 179, 122 },
 };
 
 // 23.3 high-contrast UI palette: near-black surfaces, bright text/strokes
@@ -213,13 +213,13 @@ namespace pal {
 
 // Shared dialog/overlay chrome (promotion picker, help overlay, dim layerish)
 namespace overlay {
-    inline constexpr sf::Color dim{ 0, 0, 0, 120 };
-    inline constexpr sf::Color panelFill{ 30, 30, 30, 235 };
-    inline constexpr sf::Color panelStroke{ 90, 90, 90 };
-    inline constexpr sf::Color cellFill{ 40, 38, 35, 220 };
-    inline constexpr sf::Color cellStroke{ 180, 180, 180, 180 };
+    inline constexpr sf::Color dim{ 0, 0, 0, 140 };
+    inline constexpr sf::Color panelFill{ 20, 24, 32, 238 };
+    inline constexpr sf::Color panelStroke{ 60, 72, 94 };
+    inline constexpr sf::Color cellFill{ 27, 32, 43, 230 };
+    inline constexpr sf::Color cellStroke{ 160, 178, 205, 190 };
     inline constexpr sf::Color cellHover{ 255, 255, 255, 30 };
-    inline constexpr sf::Color cellGlyph{ 240, 240, 240 };
+    inline constexpr sf::Color cellGlyph{ 245, 248, 252 };
     // 15.6 promotion picker: cells read bigger than the board square they
     // ride on, and the stroke width rides a token (was a hardcoded 1 px).
     inline constexpr float promoCellScale = 1.15f;
@@ -276,9 +276,9 @@ namespace chips {
 namespace type {
     constexpr unsigned Display = 36; // screen titles
     constexpr unsigned Result = 30;  // game-over result line
-    constexpr unsigned Big = 28;     // settings title
-    constexpr unsigned Status = 18;  // connection status line
-    constexpr unsigned Heading = 20; // buttons, section headers
+    constexpr unsigned Big = 24;     // settings title
+    constexpr unsigned Heading = 18; // section headers, buttons
+    constexpr unsigned Status = 16;  // field labels, status lines
     constexpr unsigned Body = 14;    // labels, hints
     constexpr unsigned Small = 13;   // checkboxes, dense rows
     constexpr unsigned Caption = 12; // spectators/metadata lines
@@ -292,9 +292,9 @@ namespace space {
     constexpr float Xs = 4.f;
     constexpr float Sm = 8.f;
     constexpr float Md = 12.f;
-    constexpr float Lg = 16.f;
-    constexpr float Xl = 24.f;
-    constexpr float Xxl = 32.f;
+    constexpr float Lg = 20.f;
+    constexpr float Xl = 28.f;
+    constexpr float Xxl = 40.f;
 } // namespace space
 
 // ---------------------------------------------------------------------------
@@ -310,16 +310,17 @@ namespace shape {
 
 struct ButtonStyle
 {
-    sf::Color idleFill{ 58, 56, 54 };
-    sf::Color hoverFill{ 70, 68, 66 };
-    sf::Color pressedFill{ 50, 48, 46 };
-    sf::Color disabledFill{ 40, 38, 36 };
-    sf::Color disabledLabel{ 90, 90, 90 };
-    sf::Color label{ 220, 220, 220 };
-    sf::Color outline{ 80, 78, 76 };
-    sf::Color activeOutline{ 140, 140, 140 };
-    sf::Color focusOutline{ 180, 180, 180 };
+    sf::Color idleFill{ 27, 32, 43 };
+    sf::Color hoverFill{ 36, 43, 57 };
+    sf::Color pressedFill{ 22, 27, 36 };
+    sf::Color disabledFill{ 20, 24, 32 };
+    sf::Color disabledLabel{ 88, 98, 115 };
+    sf::Color label{ 218, 224, 236 };
+    sf::Color outline{ 53, 64, 83 };
+    sf::Color activeOutline{ 92, 108, 138 };
+    sf::Color focusOutline{ 145, 170, 215 };
     unsigned textSize = type::Heading;
+    bool bold = false;
 
     constexpr bool operator==(const ButtonStyle& other) const
     {
@@ -327,30 +328,31 @@ struct ButtonStyle
                pressedFill == other.pressedFill && disabledFill == other.disabledFill &&
                disabledLabel == other.disabledLabel && label == other.label &&
                outline == other.outline && activeOutline == other.activeOutline &&
-               focusOutline == other.focusOutline && textSize == other.textSize;
+               focusOutline == other.focusOutline && textSize == other.textSize &&
+               bold == other.bold;
     }
 };
 
-// 14.5: the field look — dark inset fill, no side outline, the accent is
-// the underline bar (idle thin + gray, focused bold + bright).
+// 24.1 field look: dark inset fill, no side outline, the accent is the
+// underline bar (idle thin + muted, focused bold + accent).
 struct TextFieldStyle
 {
-    sf::Color fillIdle{ 40, 40, 44 };      // unfocused + enabled
-    sf::Color strokeIdle{ 110, 112, 118 }; // underline when idle
-    sf::Color fillFocused{ 50, 50, 55 };   // focused
-    sf::Color strokeFocused{ 180, 180, 180 };
-    sf::Color fillDimmed{ 34, 34, 38 };    // disabled
-    sf::Color strokeDimmed{ 68, 66, 64 };
-    sf::Color textDisabled{ 100, 100, 100 };
-    sf::Color placeholder{ 110, 110, 110 };
-    sf::Color text{ 255, 255, 255 };
-    sf::Color caret{ 255, 255, 255 };
+    sf::Color fillIdle{ 18, 22, 30 };      // unfocused + enabled
+    sf::Color strokeIdle{ 84, 98, 124 };   // underline when idle
+    sf::Color fillFocused{ 25, 31, 43 };   // focused
+    sf::Color strokeFocused{ 140, 170, 225 };
+    sf::Color fillDimmed{ 15, 18, 24 };    // disabled
+    sf::Color strokeDimmed{ 48, 58, 74 };
+    sf::Color textDisabled{ 91, 104, 124 };
+    sf::Color placeholder{ 107, 120, 142 };
+    sf::Color text{ 245, 248, 252 };
+    sf::Color caret{ 140, 170, 225 };
 };
 
 struct PanelStyle
 {
-    sf::Color fill{ 30, 30, 30 };
-    sf::Color outline{ 80, 80, 80 };
+    sf::Color fill{ 20, 24, 32 };
+    sf::Color outline{ 48, 58, 74 };
     float outlineThickness = 1.f;
 };
 
@@ -362,247 +364,72 @@ struct LabelStyle
 
 struct CheckboxStyle
 {
-    sf::Color fillChecked{ 60, 140, 60 };
-    sf::Color fillUnchecked{ 50, 50, 50 };
-    sf::Color strokeFocused{ 180, 180, 180 };
-    sf::Color strokeHovered{ 120, 120, 120 };
-    sf::Color strokeIdle{ 80, 80, 80 };
-    sf::Color mark{ 240, 240, 240 };
-    sf::Color textFocused{ 240, 240, 240 };
-    sf::Color textEnabled{ 200, 200, 200 };
-    sf::Color textDisabled{ 90, 90, 90 };
+    sf::Color fillChecked{ 59, 130, 246 };
+    sf::Color fillUnchecked{ 18, 22, 30 };
+    sf::Color strokeFocused{ 150, 180, 235 };
+    sf::Color strokeHovered{ 105, 124, 154 };
+    sf::Color strokeIdle{ 66, 81, 104 };
+    sf::Color mark{ 245, 248, 252 };
+    sf::Color textFocused{ 245, 248, 252 };
+    sf::Color textEnabled{ 213, 220, 232 };
+    sf::Color textDisabled{ 91, 104, 124 };
     unsigned textSize = type::Small;
 };
 
 // ---------------------------------------------------------------------------
-// Named button variants — each copies a trio literally present across the
-// screens today (pure refactor; do NOT "improve" the derivations here, the
-// 14.5 restyle retunes values intentionally).
+// 24.1 semantic button set: primary CTA, secondary surface, quiet subtle
+// control, destructive danger, and the two list-row states. Screens no
+// longer carry their own one-off colors.
 // ---------------------------------------------------------------------------
 
-// Button/widget defaults (Button/TextField mnemonics, LocalGame takeback row)
-constexpr ButtonStyle buttonNeutral()
+constexpr ButtonStyle buttonPrimary()
+{
+    return { sf::Color{ 59, 111, 216 },  sf::Color{ 73, 127, 232 },
+             sf::Color{ 47, 91, 180 },   sf::Color{ 35, 46, 66 },
+             sf::Color{ 95, 108, 128 },  sf::Color{ 245, 248, 255 },
+             sf::Color{ 75, 125, 225 },  sf::Color{ 130, 170, 245 },
+             sf::Color{ 185, 210, 255 }, type::Heading, true };
+}
+
+constexpr ButtonStyle buttonSecondary()
 {
     return {};
 }
 
-// "Resign"/"Back"/"Decline (game screen)" red — shared by 5 screens
+constexpr ButtonStyle buttonSubtle()
+{
+    return { sf::Color{ 18, 22, 29 },   sf::Color{ 30, 37, 49 },
+             sf::Color{ 14, 17, 23 },   sf::Color{ 17, 20, 26 },
+             sf::Color{ 76, 85, 99 },   sf::Color{ 188, 198, 214 },
+             sf::Color{ 34, 42, 55 },   sf::Color{ 72, 86, 110 },
+             sf::Color{ 125, 155, 215 }, type::Heading, false };
+}
+
 constexpr ButtonStyle buttonDanger()
 {
-    return { sf::Color{ 160, 55, 55 },  sf::Color{ 185, 65, 65 },
-             sf::Color{ 135, 45, 45 },  sf::Color{ 70, 45, 45 },
-             sf::Color{ 140, 90, 90 },  sf::Color{ 240, 240, 240 },
-             sf::Color{ 90, 60, 60 },   sf::Color{ 210, 120, 120 },
-             sf::Color{ 180, 140, 140 }, type::Heading };
+    return { sf::Color{ 89, 39, 45 },   sf::Color{ 112, 48, 55 },
+             sf::Color{ 71, 31, 36 },   sf::Color{ 42, 31, 34 },
+             sf::Color{ 111, 91, 95 },  sf::Color{ 255, 238, 239 },
+             sf::Color{ 125, 57, 64 },  sf::Color{ 190, 92, 100 },
+             sf::Color{ 245, 160, 165 }, type::Heading, true };
 }
 
-// "Decline"/"Leave" (game over, arena lobby) — muted red
-constexpr ButtonStyle buttonDangerMuted()
-{
-    return { sf::Color{ 140, 70, 60 },  sf::Color{ 165, 90, 80 },
-             sf::Color{ 115, 60, 50 },  sf::Color{ 95, 48, 40 },
-             sf::Color{ 150, 120, 120 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 100, 100, 100 }, sf::Color{ 200, 200, 200 },
-             sf::Color{ 160, 160, 160 }, type::Heading };
-}
-
-// "Rematch"/"Accept" (game over screen)
-constexpr ButtonStyle buttonSuccess()
-{
-    return { sf::Color{ 60, 130, 60 },  sf::Color{ 80, 160, 80 },
-             sf::Color{ 50, 110, 50 },  sf::Color{ 40, 90, 40 },
-             sf::Color{ 120, 150, 120 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 100, 100, 100 }, sf::Color{ 200, 200, 200 },
-             sf::Color{ 160, 160, 160 }, type::Heading };
-}
-
-// 15.4 quick-message chips — quiet card chips at the small type size
-constexpr ButtonStyle buttonChip()
-{
-    return { sf::Color{ 38, 38, 40 },  sf::Color{ 58, 58, 62 },
-             sf::Color{ 30, 30, 30 },  sf::Color{ 40, 38, 36 },
-             sf::Color{ 90, 90, 90 },  sf::Color{ 200, 200, 200 },
-             sf::Color{ 68, 66, 64 },  sf::Color{ 140, 140, 140 },
-             sf::Color{ 180, 180, 180 }, type::Small };
-}
-
-// "Accept" (draw/takeback offer, game screen)
-constexpr ButtonStyle buttonSuccessBright()
-{
-    return { sf::Color{ 60, 140, 60 },  sf::Color{ 75, 165, 75 },
-             sf::Color{ 48, 115, 48 },  sf::Color{ 45, 80, 45 },
-             sf::Color{ 110, 140, 110 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 70, 100, 70 },  sf::Color{ 140, 200, 140 },
-             sf::Color{ 180, 220, 180 }, type::Heading };
-}
-
-// "Leave game" (game screen) — muted green-gray
-constexpr ButtonStyle buttonLeave()
-{
-    return { sf::Color{ 70, 90, 70 },   sf::Color{ 85, 110, 85 },
-             sf::Color{ 55, 72, 55 },   sf::Color{ 42, 55, 42 },
-             sf::Color{ 105, 125, 105 }, sf::Color{ 235, 240, 235 },
-             sf::Color{ 75, 95, 75 },   sf::Color{ 140, 165, 140 },
-             sf::Color{ 175, 200, 175 }, type::Heading };
-}
-
-// "Analyze" (game over)
-constexpr ButtonStyle buttonInfo()
-{
-    return { sf::Color{ 60, 80, 120 },  sf::Color{ 80, 100, 140 },
-             sf::Color{ 50, 70, 100 },  sf::Color{ 40, 55, 80 },
-             sf::Color{ 120, 130, 150 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 100, 100, 100 },  sf::Color{ 200, 200, 200 },
-             sf::Color{ 160, 160, 160 }, type::Heading };
-}
-
-// "Copy PGN"/"Archive" — deeper blue with bluey focus wash
-constexpr ButtonStyle buttonBlue()
-{
-    return { sf::Color{ 60, 90, 160 },  sf::Color{ 75, 105, 180 },
-             sf::Color{ 52, 80, 140 },  sf::Color{ 45, 60, 90 },
-             sf::Color{ 120, 130, 150 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 52, 78, 135 },  sf::Color{ 160, 190, 240 },
-             sf::Color{ 210, 230, 255 }, type::Heading };
-}
-
-// Puzzle "Hint"
-constexpr ButtonStyle buttonHint()
-{
-    return { sf::Color{ 60, 90, 140 },  sf::Color{ 75, 105, 160 },
-             sf::Color{ 50, 75, 115 },  sf::Color{ 70, 70, 70 },
-             sf::Color{ 140, 140, 140 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 90, 90, 90 },   sf::Color{ 200, 200, 200 },
-             sf::Color{ 180, 180, 180 }, type::Heading };
-}
-
-// Puzzle "Solution" / amber accents
-constexpr ButtonStyle buttonAmber()
-{
-    return { sf::Color{ 140, 110, 40 }, sf::Color{ 160, 130, 50 },
-             sf::Color{ 110, 88, 32 },  sf::Color{ 70, 70, 70 },
-             sf::Color{ 140, 140, 140 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 90, 90, 90 },   sf::Color{ 200, 200, 200 },
-             sf::Color{ 180, 180, 180 }, type::Heading };
-}
-
-// Puzzle "Next"
-constexpr ButtonStyle buttonGreen()
-{
-    return { sf::Color{ 60, 120, 60 },  sf::Color{ 75, 140, 75 },
-             sf::Color{ 48, 95, 48 },   sf::Color{ 70, 70, 70 },
-             sf::Color{ 140, 140, 140 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 90, 90, 90 },   sf::Color{ 200, 200, 200 },
-             sf::Color{ 180, 180, 180 }, type::Heading };
-}
-
-// Game-over "Menu" — flat gray
-constexpr ButtonStyle buttonPlain()
-{
-    return { sf::Color{ 80, 80, 80 },   sf::Color{ 100, 100, 100 },
-             sf::Color{ 70, 70, 70 },   sf::Color{ 60, 60, 60 },
-             sf::Color{ 130, 130, 130 }, sf::Color{ 240, 240, 240 },
-             sf::Color{ 100, 100, 100 }, sf::Color{ 200, 200, 200 },
-             sf::Color{ 160, 160, 160 }, type::Heading };
-}
-
-// Dense inline controls (analysis PGN/study row): neutral family at the
-// small type size so a 20 px row stays readable.
-constexpr ButtonStyle buttonCompact()
-{
-    ButtonStyle style = buttonNeutral();
-    style.textSize = type::Small;
-    return style;
-}
-
-// Connect screen cycle buttons (time control / variant)
-constexpr ButtonStyle buttonCycle()
-{
-    return { sf::Color{ 70, 74, 96 },   sf::Color{ 84, 88, 112 },
-             sf::Color{ 58, 62, 82 },   sf::Color{ 45, 48, 66 },
-             sf::Color{ 150, 150, 150 }, sf::Color{ 255, 255, 255 },
-             sf::Color{ 60, 64, 86 },   sf::Color{ 160, 168, 200 },
-             sf::Color{ 200, 208, 240 }, type::Heading };
-}
-
-// Draw-offer / takeback row (game screen) — plum-gray
-constexpr ButtonStyle buttonPlum()
-{
-    return { sf::Color{ 70, 70, 95 },   sf::Color{ 85, 85, 115 },
-             sf::Color{ 58, 58, 78 },   sf::Color{ 45, 45, 58 },
-             sf::Color{ 105, 105, 120 }, sf::Color{ 230, 230, 235 },
-             sf::Color{ 80, 80, 100 },  sf::Color{ 150, 150, 175 },
-             sf::Color{ 180, 180, 205 }, type::Heading };
-}
-
-// Connect screen "Connect" — bright action green
-constexpr ButtonStyle buttonConnect()
-{
-    return { sf::Color{ 76, 175, 80 },  sf::Color{ 90, 190, 95 },
-             sf::Color{ 60, 150, 70 },  sf::Color{ 40, 80, 45 },
-             sf::Color{ 150, 150, 150 }, sf::Color{ 255, 255, 255 },
-             sf::Color{ 60, 140, 65 },  sf::Color{ 160, 220, 160 },
-             sf::Color{ 220, 255, 220 }, type::Heading };
-}
-
-// Connect screen "Leaderboard" — mint green
-constexpr ButtonStyle buttonMint()
-{
-    return { sf::Color{ 46, 62, 58 },   sf::Color{ 58, 78, 72 },
-             sf::Color{ 52, 70, 64 },   sf::Color{ 40, 55, 52 },
-             sf::Color{ 150, 150, 150 }, sf::Color{ 240, 250, 240 },
-             sf::Color{ 70, 110, 90 },  sf::Color{ 140, 200, 170 },
-             sf::Color{ 180, 235, 205 }, type::Heading };
-}
-
-// Connect screen "Arena" — bronze
-constexpr ButtonStyle buttonBronze()
-{
-    return { sf::Color{ 96, 74, 50 },   sf::Color{ 118, 92, 60 },
-             sf::Color{ 80, 62, 42 },   sf::Color{ 66, 52, 35 },
-             sf::Color{ 150, 150, 150 }, sf::Color{ 255, 250, 240 },
-             sf::Color{ 70, 110, 90 },  sf::Color{ 140, 200, 170 },
-             sf::Color{ 180, 235, 205 }, type::Heading };
-}
-
-// Connect screen "Watch" — cool slate
-constexpr ButtonStyle buttonSlate()
-{
-    return { sf::Color{ 60, 80, 130 },  sf::Color{ 74, 98, 160 },
-             sf::Color{ 50, 68, 110 },  sf::Color{ 40, 55, 88 },
-             sf::Color{ 150, 160, 180 }, sf::Color{ 240, 245, 255 },
-             sf::Color{ 55, 85, 130 },  sf::Color{ 130, 170, 230 },
-             sf::Color{ 180, 210, 250 }, type::Heading };
-}
-
-// Leaderboard non-own row
 constexpr ButtonStyle buttonRow()
 {
-    return { sf::Color{ 42, 42, 44 },   sf::Color{ 58, 58, 62 },
-             sf::Color{ 52, 52, 56 },   sf::Color{ 42, 42, 44 },
-             sf::Color{ 120, 120, 120 }, sf::Color{ 220, 220, 220 },
-             sf::Color{ 90, 90, 90 },   sf::Color{ 200, 200, 120 },
-             sf::Color{ 220, 220, 140 }, type::Heading };
+    return { sf::Color{ 27, 32, 43 },   sf::Color{ 35, 42, 56 },
+             sf::Color{ 31, 37, 49 },   sf::Color{ 24, 28, 37 },
+             sf::Color{ 90, 100, 117 }, sf::Color{ 213, 220, 232 },
+             sf::Color{ 34, 42, 55 },   sf::Color{ 76, 95, 130 },
+             sf::Color{ 135, 165, 220 }, type::Heading, false };
 }
 
-// Leaderboard own row (green-tinted)
-constexpr ButtonStyle buttonRowSelf()
+constexpr ButtonStyle buttonRowSelected()
 {
-    return { sf::Color{ 46, 62, 58 },   sf::Color{ 58, 78, 72 },
-             sf::Color{ 52, 70, 64 },   sf::Color{ 46, 62, 58 },
-             sf::Color{ 150, 150, 150 }, sf::Color{ 230, 245, 230 },
-             sf::Color{ 70, 110, 90 },  sf::Color{ 120, 190, 150 },
-             sf::Color{ 150, 220, 180 }, type::Heading };
-}
-
-// History list row
-constexpr ButtonStyle buttonRowHistory()
-{
-    return { sf::Color{ 42, 42, 44 },   sf::Color{ 58, 58, 62 },
-             sf::Color{ 52, 52, 56 },   sf::Color{ 42, 42, 44 },
-             sf::Color{ 120, 120, 120 }, sf::Color{ 220, 220, 220 },
-             sf::Color{ 90, 90, 90 },   sf::Color{ 200, 200, 120 },
-             sf::Color{ 220, 220, 140 }, type::Heading };
+    return { sf::Color{ 28, 48, 79 },   sf::Color{ 34, 58, 94 },
+             sf::Color{ 23, 40, 67 },   sf::Color{ 26, 36, 52 },
+             sf::Color{ 105, 120, 142 }, sf::Color{ 235, 242, 255 },
+             sf::Color{ 45, 79, 128 },  sf::Color{ 111, 152, 225 },
+             sf::Color{ 170, 200, 255 }, type::Heading, true };
 }
 
 } // namespace chess::client::ui

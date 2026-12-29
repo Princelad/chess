@@ -149,7 +149,9 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
         tr("Good luck"), tr("Good game"), tr("Thanx for the game") };
     for (int i = 0; i < 3; ++i) {
         chatChips_[i].setLabel(chips[i]);
-        chatChips_[i].setStyle(ui::buttonChip());
+        ui::ButtonStyle chip = ui::buttonSubtle();
+        chip.textSize = ui::type::Small;
+        chatChips_[i].setStyle(chip);
         const std::string phrase = chips[i];
         chatChips_[i].setOnClick([this, phrase] { sendQuickChat(phrase); });
     }
@@ -168,7 +170,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
 
     offerDrawBtn_.setLabel(tr("Draw"));
     offerDrawBtn_.setIcon(ui::icons::IconKind::HandDraw);
-    offerDrawBtn_.setStyle(ui::buttonPlum());
+    offerDrawBtn_.setStyle(ui::buttonSecondary());
     offerDrawBtn_.setOnClick([this] {
         if (gameOver_) return;
         if (!app_.connection().send(chess::net::DrawOfferMsg{})) {
@@ -199,7 +201,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     });
 
     acceptBtn_.setLabel(tr("Accept"));
-    acceptBtn_.setStyle(ui::buttonSuccessBright());
+    acceptBtn_.setStyle(ui::buttonPrimary());
     acceptBtn_.setOnClick([this] {
         if (offer::showsDraw(offerPrompt_)) {
             if (!app_.connection().send(chess::net::DrawAcceptMsg{})) {
@@ -217,7 +219,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     });
 
     takebackBtn_.setLabel(tr("Takeback"));
-    takebackBtn_.setStyle(ui::buttonPlum());    takebackBtn_.setOnClick([this] {
+    takebackBtn_.setStyle(ui::buttonSecondary());    takebackBtn_.setOnClick([this] {
         if (gameOver_) return;
         if (!app_.connection().send(chess::net::TakebackRequestMsg{})) {
             hud_.setStatus(tr("Connection lost - request not sent"), 3.f);
@@ -231,11 +233,11 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
     // adds a Next-game hop once the watched game ends.
     leaveBtn_.setLabel(tr("Leave"));
     leaveBtn_.setIcon(ui::icons::IconKind::ArrowBack);
-    leaveBtn_.setStyle(ui::buttonLeave());
+    leaveBtn_.setStyle(ui::buttonSecondary());
     leaveBtn_.setOnClick([this] { leaveWatch(); });
 
     nextGameBtn_.setLabel(tr("Next game"));
-    nextGameBtn_.setStyle(ui::buttonSuccess());
+    nextGameBtn_.setStyle(ui::buttonPrimary());
     nextGameBtn_.setOnClick([this] { watchNextGame(); });
 
     if (spectator_) {

@@ -1201,18 +1201,18 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 ## Phase 24 — UI/visual overhaul (`client/`)
 
 **Goal:** replace the dated, cluttered look with a minimal modern one: a
-restrained palette, clear type hierarchy, and card-based composition instead
-of rows of loud colored buttons. Design direction still pending approval.
+restrained cool-slate palette, clear type hierarchy, and card-based
+composition instead of rows of loud colored buttons.
 
 **Exit version:** `v2.7.0` — every primary screen restyled, screenshots
 refreshed, token audit and contrast floors green.
 
-- [ ] **24.1 Design system v3**
-  - [ ] Retune `ui::theme` palette, spacing and type scale; use the bundled
+- [x] **24.1 Design system v3**
+  - [x] Retune `ui::theme` palette, spacing and type scale; use the bundled
         Inter-Bold alongside Inter-Regular for hierarchy; collapse the
         per-screen button-variant spread into a small semantic set
-  - [ ] Keep `ui::applyHighContrast`, reduced-motion and i18n contracts intact
-  - Tests: existing contrast floors + token audit stay green
+  - [x] Keep `ui::applyHighContrast`, reduced-motion and i18n contracts intact
+  - Tests: existing contrast floors + token audit stay green (suite 1270 green; token audit clean)
 
 - [ ] **24.2 Screen recomposition**
   - [ ] Play hub, game/local/daily screens, analysis/report, puzzle/rush,
@@ -1345,6 +1345,9 @@ work (details in the sections below and in the phase notes):
       ConnectScreen "Daily games" button ships alongside the hub card.
       Deadline labels now tick live in `DailyScreen::update` and the hub
       badge refreshes from server-pushed `ProfileMsg`s after daily actions.
+- [ ] **24.1 Visual verification** — headless suite only; the cool-slate
+      palette, type hierarchy and Inter-Bold rendering were not screenshot
+      reviewed locally (24.3 refreshes stale screenshots).
 - [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon
@@ -1405,7 +1408,7 @@ work (details in the sections below and in the phase notes):
 - **14.3** — the shipped avatar pack is Twemoji CC BY 4.0, not CC0.
 - **11.5** — the ECO table is compiled into `client/src/eco.h`, not a bundled
   asset.
-- **14.1** — `theme.h` defines 23 button-style factories, not 15.
+- **14.1 / 24.1** — `theme.h` now defines 6 semantic button factories (`buttonPrimary/Secondary/Subtle/Danger/Row/RowSelected`), not the old 15/23 per-screen set.
 - **15.1** — there is no `SpectateScreen`; spectating is a `GameScreen` mode
   (`spectator_`) that uses the same composer.
 - **16.4** — classification marks are a 2 px colored underline bar under the

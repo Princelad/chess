@@ -107,8 +107,8 @@ TEST(ThemePalette, HighContrastSwitchesAndRestoresRuntimeTokens)
 
     ui::applyHighContrast(false);
     EXPECT_FALSE(ui::highContrast());
-    EXPECT_EQ(ui::pal::bgApp, (sf::Color(40, 38, 36)));
-    EXPECT_EQ(ui::pal::textBody, (sf::Color(224, 224, 224)));
+    EXPECT_EQ(ui::pal::bgApp, (sf::Color(17, 19, 24)));
+    EXPECT_EQ(ui::pal::textBody, (sf::Color(213, 220, 232)));
 }
 
 TEST(ThemeBoard, ColorblindAndHighContrastPalettesHaveSeparationFloors)
@@ -145,9 +145,9 @@ TEST(ThemeSpacing, ScaleIsRising)
 
 TEST(ThemeButtons, VariantsAreStateful)
 {
-    // A sane button distinguishes all four interaction states (listed row
-    // buttons deliberately reuse disabled == idle — they are read-only rows).
-    for (auto make : { ui::buttonDanger, ui::buttonSuccessBright, ui::buttonInfo }) {
+    for (auto make : { ui::buttonPrimary, ui::buttonDanger,
+                       ui::buttonSecondary, ui::buttonSubtle,
+                       ui::buttonRow, ui::buttonRowSelected }) {
         const auto s = make();
         EXPECT_FALSE(s.idleFill == s.hoverFill);
         EXPECT_FALSE(s.hoverFill == s.pressedFill);
@@ -157,15 +157,14 @@ TEST(ThemeButtons, VariantsAreStateful)
 
 TEST(ThemeButtons, SemanticFamiliesAreDistinct)
 {
-    // Danger/success/info + connect variants must not collide into one blob.
+    // 24.1 collapsed the old per-screen palette into semantic roles.
     const std::pair<sf::Color, sf::Color> pairs[] = {
-        { ui::buttonDanger().idleFill, ui::buttonSuccess().idleFill },
-        { ui::buttonSuccess().idleFill, ui::buttonInfo().idleFill },
-        { ui::buttonConnect().idleFill, ui::buttonCycle().idleFill },
-        { ui::buttonMint().idleFill, ui::buttonBronze().idleFill },
-        { ui::buttonBlue().idleFill, ui::buttonSlate().idleFill },
-        { ui::buttonPlum().idleFill, ui::buttonLeave().idleFill },
-        { ui::buttonHint().idleFill, ui::buttonAmber().idleFill },
+        { ui::buttonPrimary().idleFill, ui::buttonSecondary().idleFill },
+        { ui::buttonSecondary().idleFill, ui::buttonSubtle().idleFill },
+        { ui::buttonSubtle().idleFill, ui::buttonDanger().idleFill },
+        { ui::buttonDanger().idleFill, ui::buttonPrimary().idleFill },
+        { ui::buttonRow().idleFill, ui::buttonRowSelected().idleFill },
+        { ui::buttonPrimary().idleFill, ui::buttonRowSelected().idleFill },
     };
     for (const auto& [a, b] : pairs)
         EXPECT_FALSE(a == b);
@@ -175,12 +174,19 @@ TEST(ThemeButtons, VariantDefaultsMatchTheWidgetDefaults)
 {
     // The widget-and-factory baseline are the same token set.
     const ui::ButtonStyle widgetDefault{};
-    EXPECT_TRUE(widgetDefault == ui::buttonNeutral());
+    EXPECT_TRUE(widgetDefault == ui::buttonSecondary());
+
+    // 24.1 hierarchy: primary/danger carry the real bold weight, quiet
+    // variants stay regular.
+    EXPECT_TRUE(ui::buttonPrimary().bold);
+    EXPECT_TRUE(ui::buttonDanger().bold);
+    EXPECT_FALSE(ui::buttonSecondary().bold);
+    EXPECT_FALSE(ui::buttonSubtle().bold);
 
     // Opaque fills for the primary family (schema change would break the
     // RectangleShape-based render path).
     EXPECT_EQ(ui::buttonDanger().idleFill.a, 255);
-    EXPECT_EQ(ui::buttonSuccessBright().label.a, 255);
+    EXPECT_EQ(ui::buttonRowSelected().label.a, 255);
 }
 
 // --- 15.5 board-semantics tokens (the 14.1 exclusion of boardview ends) -----

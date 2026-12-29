@@ -35,7 +35,7 @@ PersonaSelectScreen::PersonaSelectScreen(App& app)
     }
 
     sideBtn_.setLabel(tr("Play as White"));
-    sideBtn_.setStyle(ui::buttonConnect());
+    sideBtn_.setStyle(ui::buttonPrimary());
     sideBtn_.setRect(sf::FloatRect({CardX, 490.f}, {200.f, 44.f}));
     sideBtn_.setOnClick([this] {
         playBlack_ = !playBlack_;
