@@ -67,8 +67,7 @@ AnalysisScreen::AnalysisScreen(App& app,
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, true}))
 {
     // Identity + notes hash BEFORE the board is moved into the navigator.
@@ -177,6 +176,14 @@ AnalysisScreen::AnalysisScreen(App& app,
 AnalysisScreen::~AnalysisScreen()
 {
     if (engine_) engine_->quit();
+}
+
+void AnalysisScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, true});
+    layoutPanel();
 }
 
 void AnalysisScreen::layoutPanel()

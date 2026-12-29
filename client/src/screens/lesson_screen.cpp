@@ -23,19 +23,11 @@ LessonScreen::LessonScreen(App& app)
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, false, false, false, false, false,
                                      true}))
 {
     lessons_ = loadLessonsFromDirs(assetRoots());
-
-    auto placePair = [&](Button& first, Button& second, float y) {
-        first.setRect(panelLayout_.actionRectAt(y, 0, 150.f, 6.f));
-        second.setRect(panelLayout_.actionRectAt(y, 1, 150.f, 6.f));
-    };
-    placePair(prevBtn_, nextBtn_, panelLayout_.lessonNavY);
-    placePair(prevLessonBtn_, nextLessonBtn_, panelLayout_.lessonLessonNavY);
 
     prevBtn_.setLabel(tr("Previous move"));
     prevBtn_.setStyle(ui::buttonSecondary());
@@ -56,14 +48,34 @@ LessonScreen::LessonScreen(App& app)
     backBtn_.setLabel(tr("Back"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
-    backBtn_.setRect(panelLayout_.actionRectAt(panelLayout_.lessonBackY, 0,
-                                               150.f, 6.f));
     backBtn_.setOnClick([this] { app_.goBack(); });
+    layoutPanel();
 
     if (!lessons_.empty())
         loadLesson(0);
     else
         refreshBoard();
+}
+
+void LessonScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, false, false, false, false, false,
+                                   true});
+    layoutPanel();
+}
+
+void LessonScreen::layoutPanel()
+{
+    auto placePair = [&](Button& first, Button& second, float y) {
+        first.setRect(panelLayout_.actionRectAt(y, 0, 150.f, 6.f));
+        second.setRect(panelLayout_.actionRectAt(y, 1, 150.f, 6.f));
+    };
+    placePair(prevBtn_, nextBtn_, panelLayout_.lessonNavY);
+    placePair(prevLessonBtn_, nextLessonBtn_, panelLayout_.lessonLessonNavY);
+    backBtn_.setRect(panelLayout_.actionRectAt(panelLayout_.lessonBackY, 0,
+                                               150.f, 6.f));
 }
 
 const Lesson* LessonScreen::currentLesson() const

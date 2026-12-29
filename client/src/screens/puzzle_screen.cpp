@@ -32,8 +32,7 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, false, false, true}))
 {
     puzzles_ = loadPuzzlesFromDirs(assetRoots());
@@ -55,51 +54,57 @@ PuzzleScreen::PuzzleScreen(App& app, bool daily)
     dailyBtn_.setLabel(tr("Daily puzzle"));
     dailyBtn_.setIcon(std::nullopt);
     dailyBtn_.setStyle(ui::buttonSecondary());
-    dailyBtn_.setRect(sf::FloatRect(
-        {panelLayout_.panelX + panelLayout_.buttonInsetX,
-         panelLayout_.buttonY(4)},
-        {panelLayout_.buttonWidth, panelLayout_.buttonHeight}));
     dailyBtn_.setOnClick([this] { enterDailyMode(); });
 
     themeBtn_.setIcon(std::nullopt);
     themeBtn_.setStyle(ui::buttonSubtle());
-    themeBtn_.setRect(sf::FloatRect(
-        {panelLayout_.panelX + panelLayout_.buttonInsetX,
-         panelLayout_.buttonY(5)},
-        {panelLayout_.buttonWidth, panelLayout_.buttonHeight}));
     themeBtn_.setOnClick([this] { cycleThemeFilter(); });
 
+    hintBtn_.setLabel(tr("Hint"));
+    hintBtn_.setIcon(ui::icons::IconKind::Bulb);
+    hintBtn_.setStyle(ui::buttonSecondary());
+    hintBtn_.setOnClick([this] { hint(); });
+
+    solutionBtn_.setLabel(tr("Show solution"));
+    solutionBtn_.setStyle(ui::buttonSecondary());
+    solutionBtn_.setOnClick([this] { revealSolution(); });
+
+    nextBtn_.setLabel(tr("Next puzzle"));
+    nextBtn_.setStyle(ui::buttonPrimary());
+    nextBtn_.setOnClick([this] { nextPuzzle(); });
+
+    backBtn_.setLabel(tr("Menu"));
+    backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
+    backBtn_.setStyle(ui::buttonDanger());
+    backBtn_.setOnClick([this] { backToMenu(); });
+    layoutPanel();
+
+    if (daily)
+        enterDailyMode();
+}
+
+void PuzzleScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, false, false, true});
+    layoutPanel();
+}
+
+void PuzzleScreen::layoutPanel()
+{
     auto place = [&](Button& b, int fromBottom) {
         b.setRect(sf::FloatRect(
             {panelLayout_.panelX + panelLayout_.buttonInsetX,
              panelLayout_.buttonY(fromBottom)},
             {panelLayout_.buttonWidth, panelLayout_.buttonHeight}));
     };
-
-    hintBtn_.setLabel(tr("Hint"));
-    hintBtn_.setIcon(ui::icons::IconKind::Bulb);
-    hintBtn_.setStyle(ui::buttonSecondary());
+    place(dailyBtn_, 4);
+    place(themeBtn_, 5);
     place(hintBtn_, 3);
-    hintBtn_.setOnClick([this] { hint(); });
-
-    solutionBtn_.setLabel(tr("Show solution"));
-    solutionBtn_.setStyle(ui::buttonSecondary());
     place(solutionBtn_, 2);
-    solutionBtn_.setOnClick([this] { revealSolution(); });
-
-    nextBtn_.setLabel(tr("Next puzzle"));
-    nextBtn_.setStyle(ui::buttonPrimary());
     place(nextBtn_, 1);
-    nextBtn_.setOnClick([this] { nextPuzzle(); });
-
-    backBtn_.setLabel(tr("Menu"));
-    backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
-    backBtn_.setStyle(ui::buttonDanger());
     place(backBtn_, 0);
-    backBtn_.setOnClick([this] { backToMenu(); });
-
-    if (daily)
-        enterDailyMode();
 }
 
 const Puzzle* PuzzleScreen::current() const

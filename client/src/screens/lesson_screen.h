@@ -24,6 +24,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     const Lesson* currentLesson() const;
@@ -32,6 +33,7 @@ private:
     void stepBy(int delta);
     void lessonBy(int delta);
     void refreshBoard();
+    void layoutPanel();
     void drawHelpOverlay(sf::RenderWindow& window);
 
     App& app_;

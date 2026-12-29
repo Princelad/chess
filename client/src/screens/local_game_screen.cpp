@@ -71,8 +71,7 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{true, false, false}))
     , hud_(app_, panelLayout_)
     , myTurn_(myColor == Color::White)
@@ -88,12 +87,11 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
     backBtn_.setLabel(tr("Menu"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
-    backBtn_.setRect(panelLayout_.actionRect(0, 140.f, 8.f));
     backBtn_.setOnClick([this] { returnToMenu(); });
 
     takebackBtn_.setLabel(tr("Takeback"));
-    takebackBtn_.setRect(panelLayout_.actionRect(1, 140.f, 8.f));
     takebackBtn_.setOnClick([this] { takeback(); });
+    layoutPanel();
 
     autoQueenCheck_.setOnToggle([this](bool checked) {
         app_.setAutoQueen(checked);
@@ -127,6 +125,21 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
         hud_.setStatus(format("{0} thinking...", {persona_.name}), 999.f);
         engine_->go(persona_.depth, persona_.movetimeMs);
     }
+}
+
+void LocalGameScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{true, false, false});
+    hud_.relayout(panelLayout_);
+    layoutPanel();
+}
+
+void LocalGameScreen::layoutPanel()
+{
+    backBtn_.setRect(panelLayout_.actionRect(0, 140.f, 8.f));
+    takebackBtn_.setRect(panelLayout_.actionRect(1, 140.f, 8.f));
 }
 
 LocalGameScreen::~LocalGameScreen()

@@ -27,6 +27,8 @@ public:
     // owns no rect math, it reads the card-stack rows the composer lays
     // out for the screen.
     Hud(App& app, const layout::BoardLayout& panelLayout);
+    // Adaptive canvas: adopt recomposed panel geometry (no state reset).
+    void relayout(const layout::BoardLayout& panelLayout);
 
     void setGame(const Board& initialBoard, std::vector<chess::Move> moves,
                  std::vector<std::string> sans);

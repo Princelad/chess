@@ -21,8 +21,6 @@ RushScreen::RushScreen(App& app)
 {
     // The base ctor loads puzzles, wires the 12.2 buttons and loads puzzle
     // 0 as the backdrop; the mode-select overlay rides on top of it.
-    const int width = App::WindowWidth;
-    const float cardX = static_cast<float>((width - 280) / 2);
     const std::string labels[3] = {
         tr("3 min"),
         tr("5 min"),
@@ -33,12 +31,11 @@ RushScreen::RushScreen(App& app)
     for (int i = 0; i < 3; ++i) {
         modeBtns_[i].setLabel(labels[i]);
         modeBtns_[i].setStyle(styles[i]);
-        modeBtns_[i].setRect(sf::FloatRect(
-            {cardX, 210.f + static_cast<float>(i) * 64.f}, {280.f, 44.f}));
         modeBtns_[i].setOnClick([this, i] {
             startRun(static_cast<rush::Mode>(i));
         });
     }
+    layoutModeButtons();
 
     // Repurpose the base's action column: Skip replaces Hint, Show solution
     // stays, Next is hidden while a run is live ("Play again" at the end).
@@ -57,6 +54,21 @@ RushScreen::RushScreen(App& app)
         setStatus(tr("Skipped - streak reset."), 3.f);
         armAdvance(0.5f);
     });
+}
+
+void RushScreen::relayout()
+{
+    PuzzleScreen::relayout();
+    layoutModeButtons();
+}
+
+void RushScreen::layoutModeButtons()
+{
+    const float cardX = (app_.canvasWidth() - 280.f) / 2.f;
+    for (int i = 0; i < 3; ++i) {
+        modeBtns_[i].setRect(sf::FloatRect(
+            {cardX, 210.f + static_cast<float>(i) * 64.f}, {280.f, 44.f}));
+    }
 }
 
 void RushScreen::startRun(rush::Mode mode)

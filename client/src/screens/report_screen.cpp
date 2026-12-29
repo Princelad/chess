@@ -72,8 +72,7 @@ ReportScreen::ReportScreen(App& app,
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, false, false, false, true}))
 {
     key_ = evalKeyFor(archiveId_, initialBoard.toFen(), sanMoves);
@@ -138,6 +137,15 @@ ReportScreen::~ReportScreen()
     // Leaving the report parks the job (cached nodes persist, so a
     // re-entry resumes); an untouched harness stop() is a quiet no-op.
     app_.evalHarness().stop();
+}
+
+void ReportScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, false, false, false, true});
+    layoutPanel();
+    refreshWorstList();
 }
 
 void ReportScreen::layoutPanel()

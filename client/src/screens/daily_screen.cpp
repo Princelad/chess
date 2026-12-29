@@ -410,8 +410,7 @@ DailyGameScreen::DailyGameScreen(App& app,
                  app.boardTheme(), app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, false, false, false, false, true}))
 {
     navigator_.setLayout(panelLayout_.moveList, panelLayout_.navRowA);
@@ -419,45 +418,29 @@ DailyGameScreen::DailyGameScreen(App& app,
     resignBtn_.setLabel(tr("Resign"));
     resignBtn_.setStyle(ui::buttonDanger());
     resignBtn_.setOnClick([this] { sendResign(); });
-    resignBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 0, 92.f));
 
     drawBtn_.setLabel(tr("Draw"));
     drawBtn_.setStyle(ui::buttonSecondary());
     drawBtn_.setOnClick([this] { sendDrawOffer(); });
-    drawBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 1, 92.f));
 
     acceptBtn_.setLabel(tr("Accept"));
     acceptBtn_.setStyle(ui::buttonPrimary());
     acceptBtn_.setOnClick([this] { sendDrawAnswer(true); });
-    acceptBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 1, 92.f));
 
     declineBtn_.setLabel(tr("Decline"));
     declineBtn_.setStyle(ui::buttonDanger());
     declineBtn_.setOnClick([this] { sendDrawAnswer(false); });
-    declineBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 2, 92.f));
 
     confirmBtn_.setLabel(tr("Confirm"));
     confirmBtn_.setStyle(ui::buttonPrimary());
     confirmBtn_.setOnClick([this] { sendPendingMove(); });
-    confirmBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyAction2Y, 0, 140.f));
 
     cancelBtn_.setLabel(tr("Cancel"));
     cancelBtn_.setStyle(ui::buttonSecondary());
     cancelBtn_.setOnClick([this] { cancelPendingMove(); });
-    cancelBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyAction2Y, 1, 140.f));
 
     confirmCheck_.setLabel(tr("Confirm moves"));
     confirmCheck_.setFontSize(14);
-    confirmCheck_.setRect(sf::FloatRect(
-        sf::Vector2f(panelLayout_.panelX + panelLayout_.dailyInsetX,
-                     panelLayout_.dailyConfirmY),
-        sf::Vector2f(200.f, 24.f)));
     confirmCheck_.setChecked(app_.config().getBool("daily.confirm_moves", false));
     confirmCheck_.setOnToggle([this](bool checked) {
         app_.config().setBool("daily.confirm_moves", checked);
@@ -467,10 +450,40 @@ DailyGameScreen::DailyGameScreen(App& app,
     backBtn_.setLabel(tr("Back"));
     backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { app_.goBack(); });
+
+    layoutPanel();
+    applyState(state, true);
+}
+
+void DailyGameScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, false, false, false, false, true});
+    navigator_.setLayout(panelLayout_.moveList, panelLayout_.navRowA);
+    layoutPanel();
+}
+
+void DailyGameScreen::layoutPanel()
+{
+    resignBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 0, 92.f));
+    drawBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 1, 92.f));
+    acceptBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 1, 92.f));
+    declineBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 2, 92.f));
+    confirmBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyAction2Y, 0, 140.f));
+    cancelBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyAction2Y, 1, 140.f));
+    confirmCheck_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + panelLayout_.dailyInsetX,
+                     panelLayout_.dailyConfirmY),
+        sf::Vector2f(200.f, 24.f)));
     backBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyBackY, 0, 120.f));
-
-    applyState(state, true);
 }
 
 void DailyGameScreen::setStatus(std::string text, bool warn)

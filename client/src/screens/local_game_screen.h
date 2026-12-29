@@ -34,6 +34,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     void selectPiece(int file, int rank);
@@ -45,6 +46,7 @@ private:
     void cancelPromotion();
     void syncViewHighlights();
     void clearBoardInput();
+    void layoutPanel();
     bool ownPieceAt(int file, int rank);
     sf::FloatRect autoQueenRect() const;
     std::optional<chess::PieceType> promoTypeForKey(sf::Keyboard::Key key) const;

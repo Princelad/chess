@@ -89,8 +89,7 @@ GameScreen::GameScreen(App& app, Color myColor, const std::string& opponentName,
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{true, false, true}))
     , hud_(app_, panelLayout_)
     , myTurn_(myColor == Color::White)
@@ -372,6 +371,15 @@ void GameScreen::watchNextGame()
     hud_.setStatus(tr("Looking for a game..."), 3.f);
 }
 
+void GameScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{true, false, true});
+    hud_.relayout(panelLayout_);
+    layoutPanel();
+}
+
 void GameScreen::layoutPanel()
 {
     // 15.1: the composer owns the geometry — the screen only places its
@@ -383,8 +391,10 @@ void GameScreen::layoutPanel()
 
     takebackBtn_.setRect(panelLayout_.actionRect(2, 96.f));
 
-    // The spectator leave button takes the first slot (12.4).
+    // The spectator leave button takes the first slot (12.4); Next game
+    // sits beside it in TV mode.
     leaveBtn_.setRect(panelLayout_.actionRect(0, 96.f));
+    nextGameBtn_.setRect(panelLayout_.actionRect(1, 96.f));
 
     declineBtn_.setRect(panelLayout_.actionRect(0, 90.f, 8.f));
     acceptBtn_.setRect(panelLayout_.actionRect(1, 90.f, 8.f));

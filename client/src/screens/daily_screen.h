@@ -86,8 +86,10 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
+    void layoutPanel();
     void applyState(const chess::net::DailyStateMsg& state, bool initial);
     void refreshStatus();
     void setStatus(std::string text, bool warn);

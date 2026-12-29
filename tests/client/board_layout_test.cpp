@@ -308,3 +308,34 @@ TEST(BoardLayout, ComposeFormulaHoldsForOtherWindowShapes)
     EXPECT_FLOAT_EQ(l.actionRowY, 432.f); // vertical table is window-independent
     EXPECT_FLOAT_EQ(l.chatInput.position.y, 800.f - 48.f);
 }
+
+TEST(BoardLayout, PanelGrowsOnWideCanvas)
+{
+    // Adaptive canvas: logical height stays 640 and the board stays at the
+    // base 960 geometry, so only the right panel absorbs extra width.
+    BoardFixture f;
+    const float wideW = 1117.2147f;
+    BoardLayout l = composeBoardLayout(wideW, WinH, f.board, {true, false, true});
+
+    EXPECT_FLOAT_EQ(l.panelX, 640.f);
+    EXPECT_FLOAT_EQ(l.panelWidth, wideW - 648.f);
+    EXPECT_FLOAT_EQ(l.panelEdgeWidth, wideW - 640.f);
+    EXPECT_FLOAT_EQ(l.moveList.size.x, wideW - 648.f);
+    EXPECT_FLOAT_EQ(l.chatPanel.size.x, wideW - 648.f);
+    EXPECT_FLOAT_EQ(l.chipRow.size.x, wideW - 648.f);
+    EXPECT_FLOAT_EQ(l.chatInput.size.x, wideW - 648.f);
+
+    const auto b0 = l.actionRect(0, 96.f);
+    const auto b1 = l.actionRect(1, 96.f);
+    EXPECT_FLOAT_EQ(b0.position.x, 640.f);
+    EXPECT_FLOAT_EQ(b1.position.x - (b0.position.x + b0.size.x), 6.f);
+
+    // Vertical rows are still the 960 table.
+    BoardLayout base = composeBoardLayout(WinW, WinH, f.board, {true, false, true});
+    EXPECT_FLOAT_EQ(l.opponentNameY, base.opponentNameY);
+    EXPECT_FLOAT_EQ(l.moveHeaderY, base.moveHeaderY);
+    EXPECT_FLOAT_EQ(l.actionRowY, base.actionRowY);
+    EXPECT_FLOAT_EQ(l.chatSeparatorY, base.chatSeparatorY);
+    EXPECT_FLOAT_EQ(l.chatInput.position.y, base.chatInput.position.y);
+    EXPECT_FLOAT_EQ(l.chatInput.size.y, base.chatInput.size.y);
+}
