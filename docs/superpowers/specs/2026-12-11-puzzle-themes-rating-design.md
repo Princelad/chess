@@ -8,10 +8,8 @@ not have.
 
 ## Decisions (approved)
 
-- **Ratings are client-local for everyone in this slice.** Persisted in
-  `Config`; the server-side account store is deferred until a puzzle entry
-  point can hold an authenticated connection (login needs a password, and
-  `App::profile()` only lives for one session).
+- **Ratings are client-local for everyone.** Persisted in `Config`; no
+  server-side account store (puzzle play stays offline).
 - **Themes ride the existing PGN as `[Theme "..."]` headers.** Two per
   puzzle: a difficulty tag (`mateIn1`/`mateIn2`) and a motif (`backRank`,
   `ladder`, `smothered`, ...). Move lines are untouched, so the existing
@@ -32,7 +30,6 @@ not have.
 
 ## Non-goals
 
-- Server schema/protocol for tactics ratings (deferred).
 - Per-theme ratings (one overall rating, per the TODO).
 - Theme filters inside lessons/studies (21.4).
 - Accurate motif detection: the tags are authored data, not inferred.

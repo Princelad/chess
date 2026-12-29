@@ -74,6 +74,9 @@ phase, PATCH for bugfixes/hotfixes landed within a phase.
 | 22 — Daily / correspondence chess | `v2.5.0` | Persistent multi-day games across logins and restarts |
 | Audit — round 14 | `v2.5.1` | Daily move/DB rollback, deadline race + timeout notices, daily record cap, report throttle/self-report, `--ban ""`, daily client duplicate badge + double-send guard |
 | 23 — Platform, accessibility & fair play | `v2.6.0` | Windows/macOS, a11y, i18n, reporting and moderation |
+| 24 — UI/visual overhaul | `v2.7.0` | Minimal modern restyle: tokens v3, recomposed hub/board screens/settings |
+| 25 — Analysis workbench | `v2.8.0` | Multi-line engine panel, whole-game review, free play/board editing |
+| 26 — Polish & test gaps | `v2.9.0` | Keyboard focus sweep, screen/input-parity tests |
 
 ---
 
@@ -1089,8 +1092,7 @@ dashboard, PGN import and local studies; suite green.
 
 - [x] **21.2 Puzzle themes + tactics rating**
   - [x] Tag the bundled puzzle set (mate-in-1/2, fork, pin, back-rank, endgame) via PGN headers or a sidecar; theme filter in PuzzleScreen and Rush pool selection
-  - [x] Per-attempt result (solve/fail/hint) feeds a Glicko-2-style tactics rating, stored client-local for guests and server-side for accounts (schema rev 7); one overall rating, no per-theme split in this phase
-    - Shipped client-local for every player; server-side account storage deferred (no authenticated puzzle entry point yet)
+  - [x] Per-attempt result (solve/fail/hint) feeds an Elo-style tactics rating (K=32, clamped 100..3000), stored client-local in Config; one overall rating, no per-theme split in this phase
   - [x] Puzzle dashboard: rating, solved/total, streak, per-theme accuracy
   - Tests: tag round-trip, rating update math against pinned examples, dashboard aggregation
 
@@ -1196,6 +1198,75 @@ accessibility settings, string-table i18n, report/moderation path; suite green.
 
 ---
 
+## Phase 24 — UI/visual overhaul (`client/`)
+
+**Goal:** replace the dated, cluttered look with a minimal modern one: a
+restrained palette, clear type hierarchy, and card-based composition instead
+of rows of loud colored buttons. Design direction still pending approval.
+
+**Exit version:** `v2.7.0` — every primary screen restyled, screenshots
+refreshed, token audit and contrast floors green.
+
+- [ ] **24.1 Design system v3**
+  - [ ] Retune `ui::theme` palette, spacing and type scale; use the bundled
+        Inter-Bold alongside Inter-Regular for hierarchy; collapse the
+        per-screen button-variant spread into a small semantic set
+  - [ ] Keep `ui::applyHighContrast`, reduced-motion and i18n contracts intact
+  - Tests: existing contrast floors + token audit stay green
+
+- [ ] **24.2 Screen recomposition**
+  - [ ] Play hub, game/local/daily screens, analysis/report, puzzle/rush,
+        settings, game-over and list screens share the new card/button
+        language; board layout rows stay in the `board_layout` composer
+  - [ ] New labels go through `ui::strings` (English + Spanish)
+
+- [ ] **24.3 Release pass**
+  - [ ] Refresh stale `docs/screenshots/*.png` and README screenshots
+  - [ ] Version table + `kAppVersion = "2.7.0"`, full suite + zero-warning
+        GCC/Clang
+
+---
+
+## Phase 25 — Analysis workbench (`client/` + `uci/`)
+
+**Goal:** modern chess-site analysis: multi-line engine output, full-game
+review inside the analysis board, and free play/board editing.
+
+**Exit version:** `v2.8.0` — engine lines panel, whole-game review and free
+move/board editing in Analysis; suite green.
+
+- [ ] **25.1 Multi-PV engine lines**
+  - [ ] Configure `MultiPV` on the UCI engine; show top lines (score,
+        depth/nodes, clickable SAN) in a panel beside the board
+  - Tests: UCI `multipv` parsing against canned lines
+
+- [ ] **25.2 Whole-game review in Analysis**
+  - [ ] Run/stream `EvalHarness` over the loaded game from `AnalysisScreen`;
+        per-move evals/class markers in the move list with jump-to-mistake
+  - Tests: review stream/classification pins (pure modules)
+
+- [ ] **25.3 Free play + board editing**
+  - [ ] Play scratch moves on the board, undo/reset, load/paste FEN; return
+        to the game line; annotations and explorer keep working
+  - Tests: pure board-edit helpers + composer layout pins
+
+---
+
+## Phase 26 — Polish & test gaps (`client/` + `tests/`)
+
+**Goal:** close the deferred UX/test gaps around the restyled client.
+
+**Exit version:** `v2.9.0` — keyboard focus sweep, headless screen/input
+tests, release pass.
+
+- [ ] **26.1 Keyboard focus ring/order** across every screen (23.3 deferral)
+- [ ] **26.2 Screen/input-parity tests** for App navigation and board
+      drag/promotion glue (15.x residuals) via one headless seam
+- [ ] **26.3 Release pass** — docs, version table, `kAppVersion = "2.9.0"`,
+      full suite + zero-warning GCC/Clang
+
+---
+
 ## Implementation gap audit (2026-12-18)
 
 Checked against commit `c558907` (phase 22.1; `ctest -N` reports 1175 tests).
@@ -1236,6 +1307,10 @@ it at the cursor, releasing on a square sends the legal drop; click-to-select
 and the shared `findDropMove` helper stay). The remaining skipped/deferred
 items are listed below.
 
+Cleanup (2026-12-29): dropped the abandoned server-side puzzle rating
+storage (21.2) from the backlog and live docs; puzzle ratings stay
+client-local Elo.
+
 ### Still open
 
 _None._
@@ -1270,8 +1345,6 @@ work (details in the sections below and in the phase notes):
       ConnectScreen "Daily games" button ships alongside the hub card.
       Deadline labels now tick live in `DailyScreen::update` and the hub
       badge refreshes from server-pushed `ProfileMsg`s after daily actions.
-- [ ] **21.2 Server-side puzzle rating storage** — ratings stay client-local
-      (Elo K=32); the all-themes accuracy breakdown is client-side now.
 - [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon
@@ -1297,10 +1370,6 @@ work (details in the sections below and in the phase notes):
       badge from `ProfileMsg.dailyYourMove` (now refreshed server-side after
       daily actions). Client tests cover the pure `daily_games` helpers only
       (headless suite has no screen render).
-- [~] **21.2 Server-side puzzle rating storage** — ratings are client-local
-      for everyone; schema rev 7 was never shipped (daily took rev 8). The
-      math is Elo K=32 (`client/src/puzzle_tactics.h`), not Glicko-2 as the
-      task text says.
 - [~] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
       `sf::Event::FileDropped` (the task text says so).
 - [~] **13.2 Docker image** — `Dockerfile` and `docker-compose.example.yml`
@@ -1345,8 +1414,6 @@ work (details in the sections below and in the phase notes):
   grep target (`tools/token_audit.sh`), not an in-app overlay.
 - **19.3** — there are six per-class rating rows, not five (daily; the wire
   comment in `messages.h` also still says five).
-- **21.2** — rating math is Elo, not "Glicko-2-style"; schema rev 7 never
-  shipped.
 - **Project layout** — the tree at the top predates `db/`, `uci/`,
   `client/src/widgets/`, `client/src/ui/`, `assets/avatars/` and `tests/e2e/`.
 

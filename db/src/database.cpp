@@ -14,10 +14,9 @@ namespace {
 // rating_history (one point per player per rated game). Revision 3 (phase
 // 11.1b) added per-rating-class rows keyed by classifyTimeControl; revision 2
 // (phase 10.2) brought accounts + completed games and last_rated_at for
-// idle-period deviation growth. Revision 7 was reserved for the deferred
-// server-side puzzle rating (21.2) and never shipped. Revision 9 (22.3) adds
-// the pending draw offer to daily games. Bump SchemaVersion and extend the
-// migration chain when the layout changes.
+// idle-period deviation growth. Revision 9 (22.3) adds the pending draw offer
+// to daily games. Bump SchemaVersion and extend the migration chain when the
+// layout changes.
 constexpr int SchemaVersion = 10;
 
 const char* SchemaSql =
