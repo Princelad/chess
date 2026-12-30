@@ -30,6 +30,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
     // 17.4 quick-queue entry (the probe drives it directly too).
     void quickQueue(const std::string& tc);
@@ -42,6 +43,7 @@ private:
     // cancel an in-flight queue — the drawer (its poller) dies with the
     // hub, so the pairing would never be read.
     void leaveQueueIfAny();
+    void layoutWidgets();
     void layoutPersonaRows();
 
 private:

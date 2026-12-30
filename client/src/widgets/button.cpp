@@ -3,6 +3,7 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <ui/fonts.h>
 #include <ui/rounded_rect.h>
+#include <ui/text.h>
 
 namespace chess::client {
 
@@ -102,7 +103,7 @@ void Button::draw(sf::RenderWindow& window, const sf::Font& font) const
 
         // Probe the label against the remaining space first — a label too
         // wide there keeps the whole rect (icon drops, text never overlaps).
-        sf::Text probe(drawFont, label_, style_.textSize);
+        ui::ScaledText probe(drawFont, label_, style_.textSize);
         if (probe.getLocalBounds().size.x <= remaining.size.x - 4.f) {
             ui::icons::drawIcon(window, *icon_, slot.position, slot.size.x,
                                 labelColor);
@@ -110,14 +111,14 @@ void Button::draw(sf::RenderWindow& window, const sf::Font& font) const
         }
     }
 
-    sf::Text text(drawFont, label_, style_.textSize);
+    ui::ScaledText text(drawFont, label_, style_.textSize);
     text.setFillColor(labelColor);
     const auto bounds = text.getLocalBounds();
     text.setPosition({
         textArea->position.x + (textArea->size.x - bounds.size.x) / 2.f - bounds.position.x,
         textArea->position.y + (textArea->size.y - bounds.size.y) / 2.f - bounds.position.y
     });
-    window.draw(text);
+    text.draw(window);
 }
 
 } // namespace chess::client

@@ -4,6 +4,7 @@
 #include "screens/ui_helpers.h"
 #include "ui/rounded_rect.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -342,9 +343,9 @@ void MoveNavigator::drawGrid(sf::RenderWindow& window, const sf::Font& font)
         window.draw(shade);
     }
 
-    sf::Text numText(font, "", static_cast<unsigned int>(FontSize));
+    ui::ScaledText numText(font, "", static_cast<unsigned int>(FontSize));
     numText.setFillColor(ui::pal::textFaint);
-    sf::Text moveText(font, "", static_cast<unsigned int>(FontSize));
+    ui::ScaledText moveText(font, "", static_cast<unsigned int>(FontSize));
     moveText.setFillColor(ui::pal::textCell);
 
     std::size_t maxChars = std::max<std::size_t>(
@@ -385,7 +386,7 @@ void MoveNavigator::drawGrid(sf::RenderWindow& window, const sf::Font& font)
             moveText.setFillColor(ply == currentPly_ ? ui::pal::white
                                                      : ui::pal::textCell);
             moveText.setPosition({cellX, yTop + 1.f});
-            window.draw(moveText);
+            moveText.draw(window);
 
             // 16.4 chip layer: a class mark reads as a 2 px underline bar
             // spanning the cell width, indexed by the MoveClass ordinal.
@@ -416,7 +417,7 @@ void MoveNavigator::drawGrid(sf::RenderWindow& window, const sf::Font& font)
         numText.setString(std::to_string(r + 1) + ".");
         numText.setPosition({numRight - numText.getLocalBounds().size.x,
                              yTop + 1.f});
-        window.draw(numText);
+        numText.draw(window);
 
         std::string whiteSan = (whitePly < static_cast<int>(sans_.size()))
             ? sans_[whitePly] : std::string();
@@ -428,10 +429,10 @@ void MoveNavigator::drawGrid(sf::RenderWindow& window, const sf::Font& font)
     }
 
     if (totalPlies() == 0) {
-        sf::Text empty(font, tr("No moves yet"), static_cast<unsigned int>(FontSize));
+        ui::ScaledText empty(font, tr("No moves yet"), static_cast<unsigned int>(FontSize));
         empty.setFillColor(ui::pal::textGhost);
         empty.setPosition({px + GridPadLeft, top + 2.f});
-        window.draw(empty);
+        empty.draw(window);
     }
 }
 

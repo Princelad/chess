@@ -27,11 +27,13 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     static constexpr std::size_t MaxVisibleRows = 10;
 
     void request();
+    void layoutWidgets();
     void rebuildRows();
     void refreshActions();
     void addFriend();
@@ -44,6 +46,7 @@ private:
 
     App& app_;
     std::string guestName_;
+    float panelX_ = 140.f;
     std::vector<chess::net::FriendEntryMsg> friends_;
     std::size_t topRow_ = 0;
     long selected_ = -1;

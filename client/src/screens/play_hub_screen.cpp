@@ -1,6 +1,7 @@
 #include "play_hub_screen.h"
 
 #include "avatars.h"
+#include "canvas_layout.h"
 #include "lesson_screen.h"
 #include "local_game_screen.h"
 #include "menu_screen.h"
@@ -9,6 +10,7 @@
 #include "rush_screen.h"
 #include "settings_screen.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "version.h"
 #include "widgets/player_card.h"
@@ -25,8 +27,8 @@ using ui::strings::tr;
 
 namespace {
 
-// Left zone (quick pair + connect drawer toggle).
-constexpr float LeftX = 40.f;
+// Left zone (quick pair + connect drawer toggle); its X comes from
+// canvas::hubZones so extra window width moves the right zone outward.
 constexpr float QuickCardW = 190.f;
 constexpr float QuickCardH = 64.f;
 constexpr float QuickGap = 12.f;
@@ -36,7 +38,6 @@ constexpr float DrawerRowY = 356.f;
 
 // Right zone (persona rows + tool cards), visible while the drawer is
 // closed; the drawer covers it when open.
-constexpr float RightX = 480.f;
 constexpr float PersonaRowW = 300.f;
 constexpr float PersonaRowH = 44.f;
 constexpr float PersonaStep = 50.f;
@@ -76,12 +77,6 @@ PlayHubScreen::PlayHubScreen(App& app)
     for (int i = 0; i < QuickCount; ++i) {
         quickBtns_[i].setLabel(tr(QuickSpecs[i].label));
         quickBtns_[i].setStyle(QuickSpecs[i].style());
-        const float col = static_cast<float>(i % 2);
-        const float row = static_cast<float>(i / 2);
-        quickBtns_[i].setRect(sf::FloatRect(
-            {LeftX + col * (QuickCardW + QuickGap),
-             QuickTopY + row * (QuickCardH + QuickGap)},
-            {QuickCardW, QuickCardH}));
         quickBtns_[i].setOnClick([this, i] {
             quickQueue(QuickSpecs[i].preset);
         });
@@ -91,8 +86,6 @@ PlayHubScreen::PlayHubScreen(App& app)
     variantBtn_.setLabel(chess960 ? tr("Variant: Chess960")
                                   : tr("Variant: Standard"));
     variantBtn_.setStyle(ui::buttonSubtle());
-    variantBtn_.setRect(
-        sf::FloatRect({LeftX, VariantY}, {QuickCardW, 40.f}));
     variantBtn_.setOnClick([this] {
         drawer_->cycleVariant();
         const bool now960 = !app_.config().get("general.variant", "").empty();
@@ -102,26 +95,18 @@ PlayHubScreen::PlayHubScreen(App& app)
 
     arenaBtn_.setLabel(tr("Arena lobby"));
     arenaBtn_.setStyle(ui::buttonSecondary());
-    arenaBtn_.setRect(sf::FloatRect(
-        {LeftX + QuickCardW + QuickGap, VariantY}, {QuickCardW, 40.f}));
     arenaBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Arena); });
 
     friendBtn_.setLabel(tr("Play a friend"));
     friendBtn_.setStyle(ui::buttonSecondary());
-    friendBtn_.setRect(
-        sf::FloatRect({LeftX, 410.f}, {QuickCardW, 40.f}));
     friendBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Challenge); });
 
     friendsBtn_.setLabel(tr("Friends"));
     friendsBtn_.setStyle(ui::buttonSecondary());
-    friendsBtn_.setRect(sf::FloatRect(
-        {LeftX + QuickCardW + QuickGap, 410.f}, {QuickCardW, 40.f}));
     friendsBtn_.setOnClick([this] { quickBrowse(BrowseTarget::Friends); });
 
     lessonsBtn_.setLabel(tr("Lessons"));
     lessonsBtn_.setStyle(ui::buttonSecondary());
-    lessonsBtn_.setRect(sf::FloatRect(
-        {LeftX, 464.f}, {QuickCardW * 2.f + QuickGap, 40.f}));
     lessonsBtn_.setOnClick([this] {
         leaveQueueIfAny();
         app_.switchScreen(std::make_unique<LessonScreen>(app_));
@@ -129,19 +114,14 @@ PlayHubScreen::PlayHubScreen(App& app)
 
     drawerBtn_.setLabel(tr("Connect..."));
     drawerBtn_.setStyle(ui::buttonPrimary());
-    drawerBtn_.setRect(
-        sf::FloatRect({LeftX, DrawerRowY}, {QuickCardW, 40.f}));
     drawerBtn_.setOnClick([this] { toggleDrawer(); });
 
     sideBtn_.setLabel(tr("Play as White"));
     sideBtn_.setStyle(ui::buttonSubtle());
-    sideBtn_.setRect(sf::FloatRect({RightX, 145.f}, {180.f, 34.f}));
     sideBtn_.setOnClick([this] {
         playBlack_ = !playBlack_;
         sideBtn_.setLabel(playBlack_ ? tr("Play as Black") : tr("Play as White"));
     });
-
-    layoutPersonaRows();
 
     // Tool cards (three columns × three rows): Daily games / Daily puzzle
     // / Puzzle Rush, Puzzles / Archive / Leaderboard, Settings / Watch TV
@@ -157,12 +137,6 @@ PlayHubScreen::PlayHubScreen(App& app)
     for (int i = 0; i < ToolCount; ++i) {
         toolBtns_[i].setLabel(tr(toolLabels[i]));
         toolBtns_[i].setStyle(toolStyles[i]);
-        const float col = static_cast<float>(i % static_cast<int>(ToolCols));
-        const float row = static_cast<float>(i / static_cast<int>(ToolCols));
-        toolBtns_[i].setRect(sf::FloatRect(
-            {RightX + col * (ToolW + ToolGap),
-             ToolTopY + row * (ToolH + ToolGap)},
-            {ToolW, ToolH}));
     }
     // 22.4: Daily games browser + create/join.
     toolBtns_[0].setOnClick([this] { quickBrowse(BrowseTarget::Daily); });
@@ -190,16 +164,58 @@ PlayHubScreen::PlayHubScreen(App& app)
     toolBtns_[7].setOnClick([this] { quickBrowse(BrowseTarget::Watch); });
     // Lobby (18.2): the open-game browser.
     toolBtns_[8].setOnClick([this] { quickBrowse(BrowseTarget::Lobby); });
+    layoutWidgets();
+}
+
+void PlayHubScreen::relayout()
+{
+    layoutWidgets();
+    drawer_->relayout();
+}
+
+void PlayHubScreen::layoutWidgets()
+{
+    const auto zones = canvas::hubZones(app_.canvasWidth());
+    const float leftX = zones.leftX;
+    const float rightX = zones.rightX;
+    for (int i = 0; i < QuickCount; ++i) {
+        const float col = static_cast<float>(i % 2);
+        const float row = static_cast<float>(i / 2);
+        quickBtns_[i].setRect(sf::FloatRect(
+            {leftX + col * (QuickCardW + QuickGap),
+             QuickTopY + row * (QuickCardH + QuickGap)},
+            {QuickCardW, QuickCardH}));
+    }
+    variantBtn_.setRect(sf::FloatRect({leftX, VariantY}, {QuickCardW, 40.f}));
+    arenaBtn_.setRect(sf::FloatRect(
+        {leftX + QuickCardW + QuickGap, VariantY}, {QuickCardW, 40.f}));
+    friendBtn_.setRect(sf::FloatRect({leftX, 410.f}, {QuickCardW, 40.f}));
+    friendsBtn_.setRect(sf::FloatRect(
+        {leftX + QuickCardW + QuickGap, 410.f}, {QuickCardW, 40.f}));
+    lessonsBtn_.setRect(sf::FloatRect(
+        {leftX, 464.f}, {QuickCardW * 2.f + QuickGap, 40.f}));
+    drawerBtn_.setRect(sf::FloatRect({leftX, DrawerRowY}, {QuickCardW, 40.f}));
+    sideBtn_.setRect(sf::FloatRect({rightX, 145.f}, {180.f, 34.f}));
+    layoutPersonaRows();
+    for (int i = 0; i < ToolCount; ++i) {
+        const float col = static_cast<float>(i % static_cast<int>(ToolCols));
+        const float row = static_cast<float>(i / static_cast<int>(ToolCols));
+        toolBtns_[i].setRect(sf::FloatRect(
+            {rightX + col * (ToolW + ToolGap),
+             ToolTopY + row * (ToolH + ToolGap)},
+            {ToolW, ToolH}));
+    }
 }
 
 void PlayHubScreen::layoutPersonaRows()
 {
+    const auto zones = canvas::hubZones(app_.canvasWidth());
     const auto& cast = personas::all();
     personaRows_.clear();
     for (std::size_t i = 0; i < cast.size(); ++i) {
         personaRows_.emplace_back();
         personaRows_.back().setRect(sf::FloatRect(
-            {RightX,
+            {zones.rightX,
              PersonaTopY + static_cast<float>(i) * PersonaStep},
             {PersonaRowW, PersonaRowH}));
     }
@@ -318,6 +334,9 @@ void PlayHubScreen::update(float dtSec)
 void PlayHubScreen::draw(sf::RenderWindow& window)
 {
     auto& font = app_.font();
+    const auto zones = canvas::hubZones(app_.canvasWidth());
+    const float LeftX = zones.leftX;
+    const float RightX = zones.rightX;
 
     // Tier 4: dim the left-zone affordances while the drawer is open —
     // the drawer owns every event then (handleEvent routes wholesale), so
@@ -331,20 +350,20 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     drawerBtn_.setEnabled(!drawerOpen_);
 
     // ── Left zone: always visible ───────────────────────────────────────
-    sf::Text title(font, tr("Chess"), ui::type::Display);
+    ui::ScaledText title(font, tr("Chess"), ui::type::Display);
     title.setFillColor(ui::pal::white);
     title.setPosition({LeftX, 30.f});
-    window.draw(title);
+    title.draw(window);
 
-    sf::Text sub(font, tr("Play hub"), ui::type::Heading);
+    ui::ScaledText sub(font, tr("Play hub"), ui::type::Heading);
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({LeftX, 92.f});
-    window.draw(sub);
+    sub.draw(window);
 
-    sf::Text quickHeader(font, tr("Quick pair"), ui::type::Body);
+    ui::ScaledText quickHeader(font, tr("Quick pair"), ui::type::Body);
     quickHeader.setFillColor(ui::pal::textSecondary);
     quickHeader.setPosition({LeftX, 122.f});
-    window.draw(quickHeader);
+    quickHeader.draw(window);
 
     for (auto& b : quickBtns_) b.draw(window, font);
     variantBtn_.draw(window, font);
@@ -360,16 +379,16 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
             ? format("{0}:{1}", {app_.lastHost(), app_.lastPort()})
             : format("{0}:{1}  -  {2}",
                 {app_.lastHost(), app_.lastPort(), app_.lastName()}));
-    sf::Text summaryText(font, summary, ui::type::Body);
+    ui::ScaledText summaryText(font, summary, ui::type::Body);
     summaryText.setFillColor(ui::pal::textGhost);
     summaryText.setPosition(
         {LeftX + QuickCardW + QuickGap, DrawerRowY + 11.f});
-    window.draw(summaryText);
+    summaryText.draw(window);
 
-    sf::Text version(font, format("chess v{0}", {kAppVersion}), 12);
+    ui::ScaledText version(font, format("chess v{0}", {kAppVersion}), 12);
     version.setFillColor(ui::pal::textGhost);
     version.setPosition({LeftX, 614.f});
-    window.draw(version);
+    version.draw(window);
 
     if (drawerOpen_) {
         // The drawer covers the right zone entirely: draw it last so its
@@ -379,10 +398,10 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     }
 
     // ── Right zone: persona rows + tool cards ───────────────────────────
-    sf::Text botHeader(font, tr("Play vs Computer"), ui::type::Body);
+    ui::ScaledText botHeader(font, tr("Play vs Computer"), ui::type::Body);
     botHeader.setFillColor(ui::pal::textSecondary);
     botHeader.setPosition({RightX, 122.f});
-    window.draw(botHeader);
+    botHeader.draw(window);
     sideBtn_.draw(window, font);
 
     const auto& cast = personas::all();
@@ -411,13 +430,13 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
 
         std::string blurb =
             "~" + std::to_string(p.approxElo);
-        sf::Text blurbText(font, blurb, 14);
+        ui::ScaledText blurbText(font, blurb, 14);
         blurbText.setFillColor(ui::pal::textGhost);
         const auto lb = blurbText.getLocalBounds();
         blurbText.setPosition({
             band.position.x + band.size.x + 12.f,
             band.position.y + (band.size.y - lb.size.y) / 2.f - lb.position.y});
-        window.draw(blurbText);
+        blurbText.draw(window);
     }
 
     for (auto& b : toolBtns_) b.draw(window, font);
@@ -439,13 +458,13 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
                 : std::to_string(app_.profile()->dailyYourMove);
         const unsigned int badgeFont =
             count.size() > 2 ? 9u : (count.size() > 1 ? 10u : 12u);
-        sf::Text badgeText(font, count, badgeFont);
+        ui::ScaledText badgeText(font, count, badgeFont);
         badgeText.setFillColor(ui::pal::bgDeep);
         const auto tb = badgeText.getLocalBounds();
         badgeText.setPosition({
             r.position.x + r.size.x - 4.f - tb.size.x / 2.f - tb.position.x,
             r.position.y + 4.f - tb.size.y / 2.f - tb.position.y});
-        window.draw(badgeText);
+        badgeText.draw(window);
     }
 }
 

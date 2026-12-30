@@ -35,6 +35,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 protected:
     // 17.1: RushScreen derives and swaps the flow hooks (advance instead of
@@ -49,6 +50,7 @@ protected:
     // Board + promotion picker rendering shared verbatim by both screens;
     // each screen draws its own panel around it.
     void drawBoardLayer(sf::RenderWindow& window);
+    void layoutPanel();
 
     const Puzzle* current() const;
     void loadPuzzle(int index);

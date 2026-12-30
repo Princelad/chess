@@ -21,6 +21,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 protected:
     // Flow hooks swapped for the run semantics.
@@ -40,6 +41,7 @@ protected:
     void drawSelectPanel(sf::RenderWindow& window);
 
 private:
+    void layoutModeButtons();
     // Mode-select state (before a run, and again after one ends).
     bool selectState_ = true;
     Button modeBtns_[3];

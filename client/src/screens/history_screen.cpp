@@ -1,5 +1,6 @@
 #include "history_screen.h"
 
+#include "canvas_layout.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
@@ -24,7 +25,6 @@ using ui::strings::format;
 
 namespace {
 
-constexpr float PanelX = 170.f;
 constexpr float PanelY = 40.f;
 constexpr float PanelW = 620.f;
 constexpr float PanelH = 560.f;
@@ -49,10 +49,11 @@ HistoryScreen::HistoryScreen(App& app, bool mineOnlyDefault,
     , mineOnly_(mineOnlyDefault)
     , browseConnection_(browseConnection)
     , initialGameId_(initialGameId)
-    , bg_(sf::FloatRect(sf::Vector2f(PanelX, PanelY),
+    , panelX_(canvas::centeredX(app.canvasWidth(), PanelW))
+    , bg_(sf::FloatRect(sf::Vector2f(panelX_, PanelY),
                         sf::Vector2f(PanelW, PanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
-    , detailPanel_(sf::FloatRect(sf::Vector2f(PanelX + 20.f, 170.f),
+    , detailPanel_(sf::FloatRect(sf::Vector2f(panelX_ + 20.f, 170.f),
                                  sf::Vector2f(PanelW - 40.f, 330.f)),
                    ui::pal::bgDetail, ui::pal::bgElevated, 1.f)
 {
@@ -187,17 +188,25 @@ void HistoryScreen::watchGame()
         replay.resultText));
 }
 
+void HistoryScreen::relayout()
+{
+    panelX_ = canvas::centeredX(app_.canvasWidth(), PanelW);
+    layoutWidgets();
+}
+
 void HistoryScreen::layoutWidgets()
 {
-    title_.setPosition({PanelX + 20.f, PanelY + 16.f});
+    bg_.setRect(sf::FloatRect(sf::Vector2f(panelX_, PanelY),
+                              sf::Vector2f(PanelW, PanelH)));
+    title_.setPosition({panelX_ + 20.f, PanelY + 16.f});
 
     mineCheck_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + PanelW - 200.f, PanelY + 24.f),
+        sf::Vector2f(panelX_ + PanelW - 200.f, PanelY + 24.f),
         sf::Vector2f(180.f, 24.f)));
 
-    status_.setPosition({PanelX + 20.f, PanelY + PanelH - 34.f});
+    status_.setPosition({panelX_ + 20.f, PanelY + PanelH - 34.f});
     backBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + PanelW - 90.f, PanelY + PanelH - 42.f),
+        sf::Vector2f(panelX_ + PanelW - 90.f, PanelY + PanelH - 42.f),
         sf::Vector2f(70.f, 30.f)));
 
     rowButtons_.clear();
@@ -217,7 +226,7 @@ void HistoryScreen::layoutWidgets()
                       {entry.whiteName, entry.blackName,
                        archiveResultToken(entry.result)});
             rowButtons_.emplace_back(
-                sf::FloatRect(sf::Vector2f(PanelX + 20.f, y),
+                sf::FloatRect(sf::Vector2f(panelX_ + 20.f, y),
                               sf::Vector2f(PanelW - 40.f, RowH)),
                 label);
             Button& row = rowButtons_.back();
@@ -229,16 +238,16 @@ void HistoryScreen::layoutWidgets()
     }
 
     watchBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + 30.f, PanelY + PanelH - 90.f),
+        sf::Vector2f(panelX_ + 30.f, PanelY + PanelH - 90.f),
         sf::Vector2f(130.f, 34.f)));
     copyBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + 180.f, PanelY + PanelH - 90.f),
+        sf::Vector2f(panelX_ + 180.f, PanelY + PanelH - 90.f),
         sf::Vector2f(130.f, 34.f)));
-    detailTitle_.setPosition({PanelX + 30.f, 190.f});
-    detailMeta_.setPosition({PanelX + 30.f, 230.f});
-    detailSans_.setPosition({PanelX + 30.f, 260.f});
+    detailTitle_.setPosition({panelX_ + 30.f, 190.f});
+    detailMeta_.setPosition({panelX_ + 30.f, 230.f});
+    detailSans_.setPosition({panelX_ + 30.f, 260.f});
     detailPanel_.setRect(sf::FloatRect(
-        sf::Vector2f(PanelX + 20.f, 170.f),
+        sf::Vector2f(panelX_ + 20.f, 170.f),
         sf::Vector2f(PanelW - 40.f, 330.f)));
 }
 
@@ -412,9 +421,9 @@ void HistoryScreen::draw(sf::RenderWindow& window)
         backBtn_.draw(window, font);
 
         if (phase_ == Phase::Busy) {
-            status_.setPosition({PanelX + 20.f, PanelY + 100.f});
+            status_.setPosition({panelX_ + 20.f, PanelY + 100.f});
             status_.draw(window, font);
-            status_.setPosition({PanelX + 20.f, PanelY + PanelH - 34.f});
+            status_.setPosition({panelX_ + 20.f, PanelY + PanelH - 34.f});
         }
         return;
     }

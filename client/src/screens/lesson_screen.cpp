@@ -3,6 +3,7 @@
 #include "asset_paths.h"
 #include "keyboard.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 
@@ -22,19 +23,11 @@ LessonScreen::LessonScreen(App& app)
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, false, false, false, false, false,
                                      true}))
 {
     lessons_ = loadLessonsFromDirs(assetRoots());
-
-    auto placePair = [&](Button& first, Button& second, float y) {
-        first.setRect(panelLayout_.actionRectAt(y, 0, 150.f, 6.f));
-        second.setRect(panelLayout_.actionRectAt(y, 1, 150.f, 6.f));
-    };
-    placePair(prevBtn_, nextBtn_, panelLayout_.lessonNavY);
-    placePair(prevLessonBtn_, nextLessonBtn_, panelLayout_.lessonLessonNavY);
 
     prevBtn_.setLabel(tr("Previous move"));
     prevBtn_.setStyle(ui::buttonSecondary());
@@ -55,14 +48,34 @@ LessonScreen::LessonScreen(App& app)
     backBtn_.setLabel(tr("Back"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
-    backBtn_.setRect(panelLayout_.actionRectAt(panelLayout_.lessonBackY, 0,
-                                               150.f, 6.f));
     backBtn_.setOnClick([this] { app_.goBack(); });
+    layoutPanel();
 
     if (!lessons_.empty())
         loadLesson(0);
     else
         refreshBoard();
+}
+
+void LessonScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, false, false, false, false, false,
+                                   true});
+    layoutPanel();
+}
+
+void LessonScreen::layoutPanel()
+{
+    auto placePair = [&](Button& first, Button& second, float y) {
+        first.setRect(panelLayout_.actionRectAt(y, 0, 150.f, 6.f));
+        second.setRect(panelLayout_.actionRectAt(y, 1, 150.f, 6.f));
+    };
+    placePair(prevBtn_, nextBtn_, panelLayout_.lessonNavY);
+    placePair(prevLessonBtn_, nextLessonBtn_, panelLayout_.lessonLessonNavY);
+    backBtn_.setRect(panelLayout_.actionRectAt(panelLayout_.lessonBackY, 0,
+                                               150.f, 6.f));
 }
 
 const Lesson* LessonScreen::currentLesson() const
@@ -240,10 +253,10 @@ void LessonScreen::draw(sf::RenderWindow& window)
     const LessonStep* step = currentStep();
 
     const std::string title = lesson ? lesson->title : tr("Lessons");
-    sf::Text titleText(font, safeTruncate(title, 36), ui::type::Status);
+    ui::ScaledText titleText(font, safeTruncate(title, 36), ui::type::Status);
     titleText.setFillColor(ui::pal::textPrimary);
     titleText.setPosition({inset, panelLayout_.lessonTitleY});
-    window.draw(titleText);
+    titleText.draw(window);
 
     if (lesson && step) {
         std::string progress = format(
@@ -258,16 +271,16 @@ void LessonScreen::draw(sf::RenderWindow& window)
                 "Move {0} of {1}",
                 {std::to_string(stepIndex_),
                  std::to_string(lesson->moves.size())});
-        sf::Text progressText(font, progress, ui::type::Body);
+        ui::ScaledText progressText(font, progress, ui::type::Body);
         progressText.setFillColor(ui::pal::textSecondary);
         progressText.setPosition({inset, panelLayout_.lessonProgressY});
-        window.draw(progressText);
+        progressText.draw(window);
 
         if (!lesson->description.empty()) {
-            sf::Text descText(font, safeTruncate(lesson->description, 46), ui::type::Small);
+            ui::ScaledText descText(font, safeTruncate(lesson->description, 46), ui::type::Small);
             descText.setFillColor(ui::pal::textGhost);
             descText.setPosition({inset, panelLayout_.lessonDescriptionY});
-            window.draw(descText);
+            descText.draw(window);
         }
 
         float y = panelLayout_.lessonCommentY;
@@ -275,18 +288,18 @@ void LessonScreen::draw(sf::RenderWindow& window)
         for (const auto& line : wrapLessonText(step->comment, 36)) {
             if (y + 18.f > limit)
                 break;
-            sf::Text lineText(font, line, ui::type::Body);
+            ui::ScaledText lineText(font, line, ui::type::Body);
             lineText.setFillColor(ui::pal::textBody);
             lineText.setPosition({inset, y});
-            window.draw(lineText);
+            lineText.draw(window);
             y += 20.f;
         }
     } else {
-        sf::Text emptyText(font, tr("No lessons found (missing lessons.pgn)"),
+        ui::ScaledText emptyText(font, tr("No lessons found (missing lessons.pgn)"),
                            14);
         emptyText.setFillColor(ui::pal::warnBanner);
         emptyText.setPosition({inset, panelLayout_.lessonCommentY});
-        window.draw(emptyText);
+        emptyText.draw(window);
     }
 
     const bool hasLesson = lesson && step;
@@ -305,10 +318,10 @@ void LessonScreen::draw(sf::RenderWindow& window)
     nextLessonBtn_.draw(window, font);
     backBtn_.draw(window, font);
 
-    sf::Text hintText(font, tr("Esc: back"), ui::type::Caption);
+    ui::ScaledText hintText(font, tr("Esc: back"), ui::type::Caption);
     hintText.setFillColor(ui::pal::textFaded);
     hintText.setPosition({inset, panelLayout_.hintY});
-    window.draw(hintText);
+    hintText.draw(window);
 
     if (showingHelp_)
         drawHelpOverlay(window);
@@ -318,9 +331,8 @@ void LessonScreen::drawHelpOverlay(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::RectangleShape dim(
-        {static_cast<float>(App::WindowWidth),
-         static_cast<float>(App::WindowHeight)});
+    const float canvasW = app_.canvasWidth();
+    sf::RectangleShape dim({canvasW, static_cast<float>(App::WindowHeight)});
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
@@ -341,13 +353,13 @@ void LessonScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float maxW = 0.f;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         maxW = std::max(maxW, t.getLocalBounds().size.x);
     }
 
     const float panelW = maxW + 2.f * PadX;
     const float panelH = RowH * static_cast<float>(Count) + 2.f * PadY;
-    const float px = (static_cast<float>(App::WindowWidth) - panelW) / 2.f;
+    const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
     sf::RectangleShape bg({panelW, panelH});
@@ -359,13 +371,13 @@ void LessonScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float y = py + PadY;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         t.setFillColor(i == 0 ? ui::pal::white : ui::pal::textCell);
         auto lb = t.getLocalBounds();
         t.setPosition({
             px + (panelW - lb.size.x) / 2.f - lb.position.x,
             y - lb.position.y});
-        window.draw(t);
+        t.draw(window);
         y += RowH;
     }
 }

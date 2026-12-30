@@ -1,5 +1,7 @@
 #include "checkbox.h"
 
+#include <ui/text.h>
+
 #include <algorithm>
 
 namespace chess::client {
@@ -69,14 +71,14 @@ void Checkbox::draw(sf::RenderWindow& window, const sf::Font& font) const
 
     // Label
     float labelX = boxPos.x + boxSide + 6.f;
-    sf::Text text(font, label_, fontSize_);
+    ui::ScaledText text(font, label_, fontSize_);
     text.setFillColor(focused_ ? style_.textFocused :
                       enabled_ ? style_.textEnabled :
                                  style_.textDisabled);
     auto lb = text.getLocalBounds();
     text.setPosition({ labelX - lb.position.x,
                        rect_.position.y + (rect_.size.y - lb.size.y) * 0.5f - lb.position.y });
-    window.draw(text);
+    text.draw(window);
 }
 
 } // namespace chess::client

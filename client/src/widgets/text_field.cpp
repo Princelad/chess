@@ -1,6 +1,7 @@
 #include "text_field.h"
 
 #include <ui/rounded_rect.h>
+#include <ui/text.h>
 
 #include <algorithm>
 
@@ -11,7 +12,7 @@ namespace {
 std::string truncateForWidth(const std::string& s, const sf::Font& font,
                              unsigned int charSize, float maxWidth)
 {
-    sf::Text full(font, s, charSize);
+    ui::ScaledText full(font, s, charSize);
     if (full.getLocalBounds().size.x <= maxWidth) return s;
 
     std::string out = s;
@@ -19,7 +20,7 @@ std::string truncateForWidth(const std::string& s, const sf::Font& font,
         // Whole-sequence pops: a byte-wise cut could split a multibyte
         // character mid-sequence and render tofu in the field.
         utf8PopBack(out);
-        if (sf::Text(font, out + "...", charSize).getLocalBounds().size.x <= maxWidth)
+        if (ui::ScaledText(font, out + "...", charSize).getLocalBounds().size.x <= maxWidth)
             break;
     }
     if (out.size() > 1) out += "...";
@@ -122,12 +123,12 @@ void TextField::draw(sf::RenderWindow& window, const sf::Font& font) const
         ? std::string(text_.size(), '*') : text_;
     const std::string displayText = showPlaceholder ? placeholder_ : shownText;
 
-    sf::Text text(font, truncateForWidth(displayText, font, 20, rect_.size.x - 16.f), 20);
+    ui::ScaledText text(font, truncateForWidth(displayText, font, 20, rect_.size.x - 16.f), 20);
     text.setFillColor(dimmed
         ? style_.textDisabled
         : (showPlaceholder ? style_.placeholder : style_.text));
     text.setPosition({rect_.position.x + 8.f, rect_.position.y + 6.f});
-    window.draw(text);
+    text.draw(window);
 
     if (focused_ && !dimmed && caretVisible_ && !showPlaceholder) {
         float caretX = rect_.position.x + 8.f + text.getLocalBounds().size.x + 2.f;

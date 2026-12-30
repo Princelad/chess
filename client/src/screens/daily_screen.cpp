@@ -1,9 +1,11 @@
 #include "daily_screen.h"
 
+#include "canvas_layout.h"
 #include "daily_games.h"
 #include "game_screen.h"
 #include "keyboard.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 
@@ -22,11 +24,9 @@ using ui::strings::tr;
 
 namespace {
 
-constexpr float ListPanelX = 170.f;
 constexpr float ListPanelY = 40.f;
 constexpr float ListPanelW = 620.f;
 constexpr float ListPanelH = 560.f;
-constexpr float ListLeftX = ListPanelX + 20.f;
 constexpr float ListRowH = 28.f;
 constexpr float ListRowStep = 30.f;
 constexpr float ListRowsY = 232.f;
@@ -49,7 +49,8 @@ std::int64_t nowSeconds()
 
 DailyScreen::DailyScreen(App& app)
     : app_(app)
-    , bg_(sf::FloatRect(sf::Vector2f(ListPanelX, ListPanelY),
+    , panelX_(canvas::centeredX(app.canvasWidth(), ListPanelW))
+    , bg_(sf::FloatRect(sf::Vector2f(panelX_, ListPanelY),
                         sf::Vector2f(ListPanelW, ListPanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
 {
@@ -101,29 +102,43 @@ DailyScreen::DailyScreen(App& app)
     backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { leaveScreen(); });
 
-    title_.setPosition({ListLeftX, ListPanelY + 16.f});
-    status_.setPosition({ListLeftX, ListPanelY + 54.f});
+    layoutWidgets();
+    request();
+}
+
+void DailyScreen::relayout()
+{
+    panelX_ = canvas::centeredX(app_.canvasWidth(), ListPanelW);
+    layoutWidgets();
+    rebuildRows();
+}
+
+void DailyScreen::layoutWidgets()
+{
+    const float leftX = panelX_ + 20.f;
+    bg_.setRect(sf::FloatRect(sf::Vector2f(panelX_, ListPanelY),
+                              sf::Vector2f(ListPanelW, ListPanelH)));
+    title_.setPosition({leftX, ListPanelY + 16.f});
+    status_.setPosition({leftX, ListPanelY + 54.f});
     variantBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX, ListPanelY + 84.f),
+        sf::Vector2f(leftX, ListPanelY + 84.f),
         sf::Vector2f(200.f, 32.f)));
     daysBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX + 208.f, ListPanelY + 84.f),
+        sf::Vector2f(leftX + 208.f, ListPanelY + 84.f),
         sf::Vector2f(100.f, 32.f)));
     createBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX + 316.f, ListPanelY + 84.f),
+        sf::Vector2f(leftX + 316.f, ListPanelY + 84.f),
         sf::Vector2f(140.f, 32.f)));
     joinField_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX, ListPanelY + 126.f),
+        sf::Vector2f(leftX, ListPanelY + 126.f),
         sf::Vector2f(260.f, 32.f)));
     joinBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListLeftX + 268.f, ListPanelY + 126.f),
+        sf::Vector2f(leftX + 268.f, ListPanelY + 126.f),
         sf::Vector2f(100.f, 32.f)));
     backBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(ListPanelX + ListPanelW - 90.f,
+        sf::Vector2f(panelX_ + ListPanelW - 90.f,
                      ListPanelY + ListPanelH - 42.f),
         sf::Vector2f(70.f, 30.f)));
-
-    request();
 }
 
 void DailyScreen::updateCycleLabels()
@@ -179,7 +194,7 @@ void DailyScreen::rebuildRows()
         const auto& row = rows_[i];
         rowButtons_.emplace_back(
             sf::FloatRect(
-                sf::Vector2f(ListLeftX,
+                sf::Vector2f(panelX_ + 20.f,
                              ListRowsY
                                  + static_cast<float>(i - topRow_) * ListRowStep),
                 sf::Vector2f(ListPanelW - 40.f, ListRowH)),
@@ -388,10 +403,10 @@ void DailyScreen::draw(sf::RenderWindow& window)
     joinField_.draw(window, font);
     joinBtn_.draw(window, font);
 
-    sf::Text header(font, tr("My games - click to open"), 14);
+    ui::ScaledText header(font, tr("My games - click to open"), 14);
     header.setFillColor(ui::pal::textMuted);
-    header.setPosition({ListLeftX, ListRowsY - 24.f});
-    window.draw(header);
+    header.setPosition({panelX_ + 20.f, ListRowsY - 24.f});
+    header.draw(window);
 
     for (auto& rowButton : rowButtons_)
         rowButton.draw(window, font);
@@ -409,8 +424,7 @@ DailyGameScreen::DailyGameScreen(App& app,
                  app.boardTheme(), app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, false, false, false, false, true}))
 {
     navigator_.setLayout(panelLayout_.moveList, panelLayout_.navRowA);
@@ -418,45 +432,29 @@ DailyGameScreen::DailyGameScreen(App& app,
     resignBtn_.setLabel(tr("Resign"));
     resignBtn_.setStyle(ui::buttonDanger());
     resignBtn_.setOnClick([this] { sendResign(); });
-    resignBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 0, 92.f));
 
     drawBtn_.setLabel(tr("Draw"));
     drawBtn_.setStyle(ui::buttonSecondary());
     drawBtn_.setOnClick([this] { sendDrawOffer(); });
-    drawBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 1, 92.f));
 
     acceptBtn_.setLabel(tr("Accept"));
     acceptBtn_.setStyle(ui::buttonPrimary());
     acceptBtn_.setOnClick([this] { sendDrawAnswer(true); });
-    acceptBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 1, 92.f));
 
     declineBtn_.setLabel(tr("Decline"));
     declineBtn_.setStyle(ui::buttonDanger());
     declineBtn_.setOnClick([this] { sendDrawAnswer(false); });
-    declineBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyActionY, 2, 92.f));
 
     confirmBtn_.setLabel(tr("Confirm"));
     confirmBtn_.setStyle(ui::buttonPrimary());
     confirmBtn_.setOnClick([this] { sendPendingMove(); });
-    confirmBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyAction2Y, 0, 140.f));
 
     cancelBtn_.setLabel(tr("Cancel"));
     cancelBtn_.setStyle(ui::buttonSecondary());
     cancelBtn_.setOnClick([this] { cancelPendingMove(); });
-    cancelBtn_.setRect(panelLayout_.actionRectAt(
-        panelLayout_.dailyAction2Y, 1, 140.f));
 
     confirmCheck_.setLabel(tr("Confirm moves"));
     confirmCheck_.setFontSize(14);
-    confirmCheck_.setRect(sf::FloatRect(
-        sf::Vector2f(panelLayout_.panelX + panelLayout_.dailyInsetX,
-                     panelLayout_.dailyConfirmY),
-        sf::Vector2f(200.f, 24.f)));
     confirmCheck_.setChecked(app_.config().getBool("daily.confirm_moves", false));
     confirmCheck_.setOnToggle([this](bool checked) {
         app_.config().setBool("daily.confirm_moves", checked);
@@ -466,10 +464,40 @@ DailyGameScreen::DailyGameScreen(App& app,
     backBtn_.setLabel(tr("Back"));
     backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { app_.goBack(); });
+
+    layoutPanel();
+    applyState(state, true);
+}
+
+void DailyGameScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, false, false, false, false, true});
+    navigator_.setLayout(panelLayout_.moveList, panelLayout_.navRowA);
+    layoutPanel();
+}
+
+void DailyGameScreen::layoutPanel()
+{
+    resignBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 0, 92.f));
+    drawBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 1, 92.f));
+    acceptBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 1, 92.f));
+    declineBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyActionY, 2, 92.f));
+    confirmBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyAction2Y, 0, 140.f));
+    cancelBtn_.setRect(panelLayout_.actionRectAt(
+        panelLayout_.dailyAction2Y, 1, 140.f));
+    confirmCheck_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + panelLayout_.dailyInsetX,
+                     panelLayout_.dailyConfirmY),
+        sf::Vector2f(200.f, 24.f)));
     backBtn_.setRect(panelLayout_.actionRectAt(
         panelLayout_.dailyBackY, 0, 120.f));
-
-    applyState(state, true);
 }
 
 void DailyGameScreen::setStatus(std::string text, bool warn)
@@ -1135,7 +1163,7 @@ void DailyGameScreen::drawBoardLayer(sf::RenderWindow& window)
             unsigned int letterSize =
                 static_cast<unsigned int>(cell.size * 0.5f);
             if (letterSize < 12) letterSize = 12;
-            sf::Text letter(font,
+            ui::ScaledText letter(font,
                             std::string(1, letters[static_cast<int>(pt)]),
                             letterSize);
             letter.setFillColor(ui::overlay::cellGlyph);
@@ -1143,7 +1171,7 @@ void DailyGameScreen::drawBoardLayer(sf::RenderWindow& window)
             letter.setPosition({
                 cell.pos.x + (cell.size - lb.size.x) / 2.f - lb.position.x,
                 cell.pos.y + (cell.size - lb.size.y) / 2.f - lb.position.y});
-            window.draw(letter);
+            letter.draw(window);
         }
     }
 }
@@ -1171,16 +1199,16 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
             title += format(" [{0}]",
                 {tr(std::string(chess::variantDisplayName(variant_)))});
     }
-    sf::Text titleText(font, safeTruncate(title, 46), 15);
+    ui::ScaledText titleText(font, safeTruncate(title, 46), 15);
     titleText.setFillColor(ui::pal::textPrimary);
     titleText.setPosition({tx, panelLayout_.dailyTitleY});
-    window.draw(titleText);
+    titleText.draw(window);
 
-    sf::Text statusText(font, safeTruncate(status_, 46), 14);
+    ui::ScaledText statusText(font, safeTruncate(status_, 46), 14);
     statusText.setFillColor(statusWarn_ ? ui::pal::warnBanner
                                         : ui::pal::textSoft);
     statusText.setPosition({tx, panelLayout_.dailyStatusY});
-    window.draw(statusText);
+    statusText.draw(window);
 
     std::string plyLine = tr("No game loaded");
     if (hasState_) {
@@ -1196,10 +1224,10 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
         else
             plyLine += tr("  -  viewing history");
     }
-    sf::Text plyText(font, safeTruncate(plyLine, 46), 13);
+    ui::ScaledText plyText(font, safeTruncate(plyLine, 46), 13);
     plyText.setFillColor(ui::pal::textGhost);
     plyText.setPosition({tx, panelLayout_.dailyPlyY});
-    window.draw(plyText);
+    plyText.draw(window);
 
     navigator_.draw(window, font);
 
@@ -1229,9 +1257,8 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::RectangleShape dim(
-        {static_cast<float>(App::WindowWidth),
-         static_cast<float>(App::WindowHeight)});
+    const float canvasW = app_.canvasWidth();
+    sf::RectangleShape dim({canvasW, static_cast<float>(App::WindowHeight)});
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
@@ -1257,13 +1284,13 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float maxW = 0.f;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         maxW = std::max(maxW, t.getLocalBounds().size.x);
     }
 
     const float panelW = maxW + 2.f * PadX;
     const float panelH = RowH * static_cast<float>(Count) + 2.f * PadY;
-    const float px = (static_cast<float>(App::WindowWidth) - panelW) / 2.f;
+    const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
     sf::RectangleShape bg({panelW, panelH});
@@ -1275,13 +1302,13 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float y = py + PadY;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         t.setFillColor(i == 0 ? ui::pal::white : ui::pal::textCell);
         const auto lb = t.getLocalBounds();
         t.setPosition({
             px + (panelW - lb.size.x) / 2.f - lb.position.x,
             y - lb.position.y});
-        window.draw(t);
+        t.draw(window);
         y += RowH;
     }
 }

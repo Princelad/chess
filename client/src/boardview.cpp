@@ -1,6 +1,7 @@
 #include "boardview.h"
 #include "app.h"
 #include "move_animator.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -155,7 +156,7 @@ void BoardView::drawGhostPiece(sf::RenderWindow& window, const sf::Font& font,
     static const char pieceLetters[] = { 'P', 'N', 'B', 'R', 'Q', 'K' };
     unsigned int letterSize = static_cast<unsigned int>(squareSize_ * 0.5f);
     if (letterSize < 12) letterSize = 12;
-    sf::Text letter(font,
+    ui::ScaledText letter(font,
                     std::string(1, pieceLetters[static_cast<int>(piece.type)]),
                     letterSize);
     letter.setFillColor(piece.color == Color::White
@@ -165,7 +166,7 @@ void BoardView::drawGhostPiece(sf::RenderWindow& window, const sf::Font& font,
         topLeft.x + (pieceSize - lb.size.x) / 2.f - lb.position.x,
         topLeft.y + (pieceSize - lb.size.y) / 2.f - lb.position.y
     });
-    window.draw(letter);
+    letter.draw(window);
 }
 
 void BoardView::drawPieceAtCenter(sf::RenderWindow& window, const sf::Font& font,
@@ -191,7 +192,7 @@ void BoardView::drawPieceAtCenter(sf::RenderWindow& window, const sf::Font& font
         static const char pieceLetters[] = { 'P', 'N', 'B', 'R', 'Q', 'K' };
         unsigned int letterSize = static_cast<unsigned int>(squareSize_ * 0.5f);
         if (letterSize < 12) letterSize = 12;
-        sf::Text letter(font,
+        ui::ScaledText letter(font,
                         std::string(1, pieceLetters[static_cast<int>(piece.type)]),
                         letterSize);
         sf::Color letterColor = piece.color == Color::White
@@ -203,7 +204,7 @@ void BoardView::drawPieceAtCenter(sf::RenderWindow& window, const sf::Font& font
             topLeft.x + (scaledSize - lb.size.x) / 2.f - lb.position.x,
             topLeft.y + (scaledSize - lb.size.y) / 2.f - lb.position.y
         });
-        window.draw(letter);
+        letter.draw(window);
     }
 }
 
@@ -317,7 +318,7 @@ void BoardView::drawLabels(sf::RenderWindow& window, const sf::Font& font) const
                 int rank0 = flipped_ ? 7 : 0;
                 bool light = (file + rank0) % 2 != 0;
                 auto pos = squareToPixel(file, rank0);
-                sf::Text text(font, std::string(1, files[file]), fontSize);
+                ui::ScaledText text(font, std::string(1, files[file]), fontSize);
                 text.setFillColor(labelColorFor(light ? colors_.light : colors_.dark));
                 const auto b = text.getLocalBounds();
                 text.setPosition({
@@ -325,21 +326,21 @@ void BoardView::drawLabels(sf::RenderWindow& window, const sf::Font& font) const
                     pos.y + squareSize_ - b.size.y - squareSize_ * 0.06f
                         - b.position.y,
                 });
-                window.draw(text);
+                text.draw(window);
             }
 
             {
                 int file0 = flipped_ ? 7 : 0;
                 bool light = (file0 + rank) % 2 != 0;
                 auto pos = squareToPixel(file0, rank);
-                sf::Text text(font, std::string(1, ranks[rank]), fontSize);
+                ui::ScaledText text(font, std::string(1, ranks[rank]), fontSize);
                 text.setFillColor(labelColorFor(light ? colors_.light : colors_.dark));
                 const auto b = text.getLocalBounds();
                 text.setPosition({
                     pos.x + squareSize_ * 0.09f - b.position.x,
                     pos.y + (squareSize_ - b.size.y) * 0.5f - b.position.y,
                 });
-                window.draw(text);
+                text.draw(window);
             }
         }
         return;
@@ -357,23 +358,23 @@ void BoardView::drawLabels(sf::RenderWindow& window, const sf::Font& font) const
             int rank0 = flipped_ ? 7 : 0;
             bool light = (file + rank0) % 2 != 0;
             auto pos = squareToPixel(file, rank0);
-            sf::Text text(font, std::string(1, files[file]), fontSize);
+            ui::ScaledText text(font, std::string(1, files[file]), fontSize);
             text.setFillColor(labelColorFor(light ? colors_.light : colors_.dark));
             text.setPosition({
                 pos.x + squareSize_ - text.getGlobalBounds().size.x - 2.f,
                 pos.y + squareSize_ - text.getGlobalBounds().size.y - 1.f
             });
-            window.draw(text);
+            text.draw(window);
         }
 
         {
             int file0 = flipped_ ? 7 : 0;
             bool light = (file0 + rank) % 2 != 0;
             auto pos = squareToPixel(file0, rank);
-            sf::Text text(font, std::string(1, ranks[rank]), fontSize);
+            ui::ScaledText text(font, std::string(1, ranks[rank]), fontSize);
             text.setFillColor(labelColorFor(light ? colors_.light : colors_.dark));
             text.setPosition({ pos.x + 2.f, pos.y + 1.f });
-            window.draw(text);
+            text.draw(window);
         }
     }
 }
@@ -425,7 +426,7 @@ void BoardView::drawPieces(sf::RenderWindow& window, const sf::Font& font,
                 window.draw(sprite);
             } else {
                 bool lightSquare = (file + rank) % 2 != 0;
-                sf::Text letter(font, std::string(1, pieceLetters[static_cast<int>(piece.type)]), letterSize);
+                ui::ScaledText letter(font, std::string(1, pieceLetters[static_cast<int>(piece.type)]), letterSize);
                 sf::Color letterColor = piece.color == Color::White
                     ? (lightSquare ? sf::Color(80, 80, 80) : sf::Color(240, 240, 240))
                     : (lightSquare ? sf::Color(40, 40, 40) : sf::Color(200, 200, 200));
@@ -436,7 +437,7 @@ void BoardView::drawPieces(sf::RenderWindow& window, const sf::Font& font,
                     pos.x + (squareSize_ - lb.size.x) / 2.f - lb.position.x,
                     pos.y + (squareSize_ - lb.size.y) / 2.f - lb.position.y
                 });
-                window.draw(letter);
+                letter.draw(window);
             }
         }
     }

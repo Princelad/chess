@@ -10,6 +10,7 @@
 #include <chess/net/messages.h>
 #include <chess/types.h>
 #include "accessibility.h"
+#include "canvas_layout.h"
 #include "config.h"
 #include "ui/strings.h"
 #include "ui/theme.h"
@@ -32,6 +33,9 @@ public:
     virtual void handleEvent(const sf::Event& event) = 0;
     virtual void update(float dtSec) = 0;
     virtual void draw(sf::RenderWindow& window) = 0;
+    // Adaptive canvas: reposition widgets after the logical width changes.
+    // Only geometry may change here — never game/network/engine state.
+    virtual void relayout() {}
 };
 
 // Audit 7.4 (planned round 7, shipped round 9): screens call
@@ -225,10 +229,15 @@ public:
     static constexpr unsigned int WindowWidth = 960;
     static constexpr unsigned int WindowHeight = 640;
 
+    float canvasWidth() const { return metrics_.width; }
+    float canvasHeight() const { return metrics_.height; }
+    float renderScale() const { return metrics_.scale; }
+
 private:
     void loadAssets();
     bool loadPieceTextures();
     void buildView(unsigned int width, unsigned int height);
+    void updateCanvas(unsigned int width, unsigned int height);
     void applyUiScale();
     std::unique_ptr<Screen> createHomeScreen();
 
@@ -256,6 +265,8 @@ private:
     std::optional<chess::net::ProfileMsg> profile_;
     sf::View view_;
     sf::Vector2u viewport_;
+    canvas::Metrics metrics_{ static_cast<float>(WindowWidth),
+                              static_cast<float>(WindowHeight), 1.f };
 };
 
 } // namespace chess::client

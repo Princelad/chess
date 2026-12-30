@@ -29,11 +29,13 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     static constexpr std::size_t MaxVisibleRows = 8;
     static constexpr std::size_t MaxChatLog = 50;
     void request();
+    void layoutWidgets();
     void rebuildRows();
     void pairWith(const chess::net::LobbyPlayerMsg& row);
     void joinGame(const chess::net::LobbyGameMsg& row);
@@ -46,6 +48,7 @@ private:
 
     App& app_;
     std::string guestName_;
+    float panelX_ = 40.f;
     std::vector<chess::net::LobbyPlayerMsg> waiting_;
     std::vector<chess::net::LobbyGameMsg> games_;
     bool pairing_ = false;

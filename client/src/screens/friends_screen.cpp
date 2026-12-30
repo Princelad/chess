@@ -1,6 +1,7 @@
 #include "friends_screen.h"
 
 #include "avatars.h"
+#include "canvas_layout.h"
 #include "challenge_screen.h"
 #include "game_screen.h"
 #include "profile_screen.h"
@@ -18,11 +19,9 @@ using ui::strings::tr;
 
 namespace {
 
-constexpr float PanelX = 140.f;
 constexpr float PanelY = 40.f;
 constexpr float PanelW = 680.f;
 constexpr float PanelH = 560.f;
-constexpr float LeftX = PanelX + 20.f;
 constexpr float RowH = 28.f;
 constexpr float RowStep = 30.f;
 constexpr float RowsY = PanelY + 124.f;
@@ -45,7 +44,8 @@ std::string rowLabel(const chess::net::FriendEntryMsg& friend_)
 FriendsScreen::FriendsScreen(App& app, std::string guestName)
     : app_(app)
     , guestName_(std::move(guestName))
-    , bg_(sf::FloatRect(sf::Vector2f(PanelX, PanelY),
+    , panelX_(canvas::centeredX(app.canvasWidth(), PanelW))
+    , bg_(sf::FloatRect(sf::Vector2f(panelX_, PanelY),
                         sf::Vector2f(PanelW, PanelH)),
           ui::pal::bgPanel, ui::overlay::panelStroke, 1.f)
 {
@@ -55,21 +55,15 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
 
     status_.setFontSize(ui::type::Body);
     status_.setColor(ui::pal::textSoft);
-    status_.setPosition({LeftX, PanelY + 92.f});
 
     moreLabel_.setFontSize(ui::type::Caption);
     moreLabel_.setColor(ui::pal::textMuted);
 
-    addField_.setRect(sf::FloatRect(
-        sf::Vector2f(LeftX, PanelY + 52.f), sf::Vector2f(320.f, 34.f)));
     addField_.setPlaceholder(tr("Account name"));
     addField_.setOnCommit([this] { addFriend(); });
 
     addBtn_.setLabel(tr("Add"));
     addBtn_.setStyle(ui::buttonPrimary());
-    addBtn_.setRect(sf::FloatRect(
-        sf::Vector2f(LeftX + 330.f, PanelY + 52.f),
-        sf::Vector2f(90.f, 34.f)));
     addBtn_.setOnClick([this] { addFriend(); });
 
     acceptBtn_.setLabel(tr("Accept"));
@@ -112,7 +106,30 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
     backBtn_.setStyle(ui::buttonSecondary());
     backBtn_.setOnClick([this] { leaveScreen(); });
 
-    title_.setPosition({LeftX, PanelY + 16.f});
+    layoutWidgets();
+    rebuildRows();
+    request();
+}
+
+void FriendsScreen::relayout()
+{
+    panelX_ = canvas::centeredX(app_.canvasWidth(), PanelW);
+    layoutWidgets();
+    rebuildRows();
+}
+
+void FriendsScreen::layoutWidgets()
+{
+    const float leftX = panelX_ + 20.f;
+    bg_.setRect(sf::FloatRect(sf::Vector2f(panelX_, PanelY),
+                              sf::Vector2f(PanelW, PanelH)));
+    title_.setPosition({leftX, PanelY + 16.f});
+    status_.setPosition({leftX, PanelY + 92.f});
+    addField_.setRect(sf::FloatRect(
+        sf::Vector2f(leftX, PanelY + 52.f), sf::Vector2f(320.f, 34.f)));
+    addBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(leftX + 330.f, PanelY + 52.f),
+        sf::Vector2f(90.f, 34.f)));
     const float actions[7] = {0.f, 100.f, 200.f, 300.f, 400.f, 500.f, 580.f};
     Button* row[] = {&acceptBtn_, &declineBtn_, &removeBtn_, &watchBtn_,
                      &challengeBtn_, &profileBtn_, &backBtn_};
@@ -120,12 +137,9 @@ FriendsScreen::FriendsScreen(App& app, std::string guestName)
         if (row[i] == nullptr)
             continue;
         row[i]->setRect(sf::FloatRect(
-            sf::Vector2f(LeftX + actions[i], ActionsY),
+            sf::Vector2f(leftX + actions[i], ActionsY),
             sf::Vector2f(i == 6 ? 80.f : (i == 5 ? 70.f : 90.f), 32.f)));
     }
-
-    rebuildRows();
-    request();
 }
 
 void FriendsScreen::request()
@@ -138,6 +152,7 @@ void FriendsScreen::request()
 
 void FriendsScreen::rebuildRows()
 {
+    const float leftX = panelX_ + 20.f;
     rowButtons_.clear();
     if (friends_.empty()) {
         status_.setText(tr("No friends yet. Add an account by name above."));
@@ -156,7 +171,7 @@ void FriendsScreen::rebuildRows()
     rowButtons_.reserve(visible);
     for (std::size_t i = topRow_; i < topRow_ + visible; ++i) {
         rowButtons_.emplace_back(
-            sf::FloatRect(sf::Vector2f(LeftX, RowsY
+            sf::FloatRect(sf::Vector2f(leftX, RowsY
                     + RowStep * static_cast<float>(i - topRow_)),
                 sf::Vector2f(PanelW - 40.f, RowH)),
             rowLabel(friends_[i]));
@@ -180,7 +195,7 @@ void FriendsScreen::rebuildRows()
             {std::to_string(friends_.size() - MaxVisibleRows)})
         : std::string());
     moreLabel_.setPosition(
-        {LeftX, RowsY + RowStep * static_cast<float>(visible) + 3.f});
+        {leftX, RowsY + RowStep * static_cast<float>(visible) + 3.f});
     refreshActions();
 }
 
@@ -398,7 +413,7 @@ void FriendsScreen::draw(sf::RenderWindow& window)
         const auto r = rowButtons_[i].rect();
         avatars::drawAvatar(window, app_.avatarPack(),
             avatars::seedFromName(friends_[friendIdx].name),
-            {LeftX + 6.f, r.position.y + (r.size.y - 20.f) * 0.5f},
+            {panelX_ + 26.f, r.position.y + (r.size.y - 20.f) * 0.5f},
             20.f, &font, friends_[friendIdx].name);
     }
 

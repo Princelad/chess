@@ -34,6 +34,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
     // ── 17.4 play-hub drawer API ────────────────────────────────────────
     // The hub embeds this screen as a collapsible right-side drawer. These
@@ -84,6 +85,7 @@ private:
     const std::string& variant() const { return variants_[variantIndex_]; }
 
     App& app_;
+    float offsetX_ = 0.f;
     ConnectPhase phase_ = ConnectPhase::Idle;
 
     std::array<TextField, FieldCount> fields_;

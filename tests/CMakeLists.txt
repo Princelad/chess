@@ -94,6 +94,7 @@ if(BUILD_TESTING)
         client/puzzle_test.cpp
         client/puzzle_tactics_test.cpp
         client/board_layout_test.cpp
+        client/canvas_layout_test.cpp
         client/eval_harness_test.cpp
         client/move_quality_test.cpp
         client/analysis_notes_test.cpp

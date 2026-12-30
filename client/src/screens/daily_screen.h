@@ -36,6 +36,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     enum class Phase { Busy, List };
@@ -50,11 +51,13 @@ private:
     void updateCycleLabels();
     void rebuildRows();
     void refreshRowLabels(std::int64_t now);
+    void layoutWidgets();
 
     App& app_;
     Phase phase_ = Phase::Busy;
     std::vector<chess::net::DailyGameRowMsg> rows_;
     std::size_t topRow_ = 0;
+    float panelX_ = 170.f;
     std::int64_t lastTickSec_ = 0;
     bool needsRefresh_ = false;
     int variantIndex_ = 0;
@@ -86,8 +89,10 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
+    void layoutPanel();
     void applyState(const chess::net::DailyStateMsg& state, bool initial);
     void refreshStatus();
     void setStatus(std::string text, bool warn);

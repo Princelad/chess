@@ -19,6 +19,7 @@ public:
     void handleEvent(const sf::Event& event) override;
     void update(float dtSec) override;
     void draw(sf::RenderWindow& window) override;
+    void relayout() override;
 
 private:
     enum class Phase { Busy, Loaded, Failed };
@@ -30,9 +31,11 @@ private:
     void cycleReportReason();
     void updateReportReasonLabel();
     void leave();
+    void layoutWidgets();
 
     App& app_;
     std::string playerName_;
+    float panelX_ = 170.f;
     Phase phase_ = Phase::Busy;
     std::vector<chess::net::ProfileClassRowMsg> classes_;
     std::vector<chess::net::ArchiveEntryMsg> recentGames_;

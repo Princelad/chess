@@ -64,6 +64,14 @@ Hud::Hud(App& app, const layout::BoardLayout& panelLayout)
     localCard_.setRect(panel_.localCard);
 }
 
+void Hud::relayout(const layout::BoardLayout& panelLayout)
+{
+    panel_ = panelLayout;
+    navigator_.setLayout(panel_.moveList, panel_.navRow);
+    opponentCard_.setRect(panel_.opponentCard);
+    localCard_.setRect(panel_.localCard);
+}
+
 void Hud::setGame(const Board& initialBoard, std::vector<chess::Move> moves,
                   std::vector<std::string> sans)
 {

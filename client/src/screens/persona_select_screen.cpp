@@ -2,9 +2,11 @@
 
 #include "bot_personas.h"
 #include "avatars.h"
+#include "canvas_layout.h"
 #include "local_game_screen.h"
 #include "menu_screen.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "widgets/player_card.h"
 
@@ -20,7 +22,7 @@ constexpr float CardW = 360.f;
 constexpr float CardH = 48.f;
 constexpr float CardStep = 62.f;
 constexpr float CardsTop = 150.f;
-constexpr float CardX = static_cast<float>(App::WindowWidth / 2 - 180);
+constexpr float CardX = 300.f;
 constexpr float BlurbX = CardX + CardW + 14.f;
 } // namespace
 
@@ -28,15 +30,8 @@ PersonaSelectScreen::PersonaSelectScreen(App& app)
     : app_(app)
 {
     cards_.resize(personas::all().size());
-    for (std::size_t i = 0; i < personas::all().size(); ++i) {
-        cards_[i].setRect(sf::FloatRect(
-            {CardX, CardsTop + static_cast<float>(i) * CardStep},
-            {CardW, CardH}));
-    }
-
     sideBtn_.setLabel(tr("Play as White"));
     sideBtn_.setStyle(ui::buttonPrimary());
-    sideBtn_.setRect(sf::FloatRect({CardX, 490.f}, {200.f, 44.f}));
     sideBtn_.setOnClick([this] {
         playBlack_ = !playBlack_;
         sideBtn_.setLabel(playBlack_ ? tr("Play as Black") : tr("Play as White"));
@@ -45,8 +40,26 @@ PersonaSelectScreen::PersonaSelectScreen(App& app)
     backBtn_.setLabel(tr("Menu"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
-    backBtn_.setRect(sf::FloatRect({CardX + 216.f, 490.f}, {160.f, 44.f}));
     backBtn_.setOnClick([this] { app_.goBack(); });
+    layoutWidgets();
+}
+
+void PersonaSelectScreen::relayout()
+{
+    layoutWidgets();
+}
+
+void PersonaSelectScreen::layoutWidgets()
+{
+    offsetX_ = canvas::baseOffsetX(app_.canvasWidth());
+    const float cardX = offsetX_ + CardX;
+    for (std::size_t i = 0; i < cards_.size(); ++i) {
+        cards_[i].setRect(sf::FloatRect(
+            {cardX, CardsTop + static_cast<float>(i) * CardStep},
+            {CardW, CardH}));
+    }
+    sideBtn_.setRect(sf::FloatRect({cardX, 490.f}, {200.f, 44.f}));
+    backBtn_.setRect(sf::FloatRect({cardX + 216.f, 490.f}, {160.f, 44.f}));
 }
 
 void PersonaSelectScreen::startGame()
@@ -109,21 +122,21 @@ void PersonaSelectScreen::draw(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::Text title(font, tr("Play vs Computer"), ui::type::Display);
+    ui::ScaledText title(font, tr("Play vs Computer"), ui::type::Display);
     title.setFillColor(ui::pal::textPrimary);
-    title.setPosition({40.f, 60.f});
-    window.draw(title);
+    title.setPosition({offsetX_ + 40.f, 60.f});
+    title.draw(window);
 
-    sf::Text sub(font, tr("Pick an opponent"), ui::type::Body);
+    ui::ScaledText sub(font, tr("Pick an opponent"), ui::type::Body);
     sub.setFillColor(ui::pal::textGhost);
-    sub.setPosition({40.f, 100.f});
-    window.draw(sub);
+    sub.setPosition({offsetX_ + 40.f, 100.f});
+    sub.draw(window);
 
     const auto& cast = personas::all();
     for (std::size_t i = 0; i < cast.size(); ++i) {
         const auto& p = cast[i];
         const sf::FloatRect band(
-            {CardX, CardsTop + static_cast<float>(i) * CardStep},
+            {offsetX_ + CardX, CardsTop + static_cast<float>(i) * CardStep},
             {CardW, CardH});
 
         if (picked_ == static_cast<int>(i)) {
@@ -144,13 +157,13 @@ void PersonaSelectScreen::draw(sf::RenderWindow& window)
 
         std::string blurb = format("{0}  -  ~{1}",
             {tr(p.blurb), std::to_string(p.approxElo)});
-        sf::Text blurbText(font, blurb, 14);
+        ui::ScaledText blurbText(font, blurb, 14);
         blurbText.setFillColor(ui::pal::textGhost);
         const auto lb = blurbText.getLocalBounds();
         blurbText.setPosition({
-            BlurbX,
+            offsetX_ + BlurbX,
             band.position.y + (band.size.y - lb.size.y) / 2.f - lb.position.y});
-        window.draw(blurbText);
+        blurbText.draw(window);
     }
 
     sideBtn_.draw(window, font);

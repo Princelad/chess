@@ -3,6 +3,7 @@
 #include "entrance.h"
 #include "motion.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "game_over_screen.h"
 #include "keyboard.h"
@@ -70,8 +71,7 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{true, false, false}))
     , hud_(app_, panelLayout_)
     , myTurn_(myColor == Color::White)
@@ -87,12 +87,11 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
     backBtn_.setLabel(tr("Menu"));
     backBtn_.setIcon(ui::icons::IconKind::ArrowBack);
     backBtn_.setStyle(ui::buttonDanger());
-    backBtn_.setRect(panelLayout_.actionRect(0, 140.f, 8.f));
     backBtn_.setOnClick([this] { returnToMenu(); });
 
     takebackBtn_.setLabel(tr("Takeback"));
-    takebackBtn_.setRect(panelLayout_.actionRect(1, 140.f, 8.f));
     takebackBtn_.setOnClick([this] { takeback(); });
+    layoutPanel();
 
     autoQueenCheck_.setOnToggle([this](bool checked) {
         app_.setAutoQueen(checked);
@@ -126,6 +125,21 @@ LocalGameScreen::LocalGameScreen(App& app, Color myColor,
         hud_.setStatus(format("{0} thinking...", {persona_.name}), 999.f);
         engine_->go(persona_.depth, persona_.movetimeMs);
     }
+}
+
+void LocalGameScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{true, false, false});
+    hud_.relayout(panelLayout_);
+    layoutPanel();
+}
+
+void LocalGameScreen::layoutPanel()
+{
+    backBtn_.setRect(panelLayout_.actionRect(0, 140.f, 8.f));
+    takebackBtn_.setRect(panelLayout_.actionRect(1, 140.f, 8.f));
 }
 
 LocalGameScreen::~LocalGameScreen()
@@ -779,14 +793,14 @@ void LocalGameScreen::draw(sf::RenderWindow& window)
                 const char letters[] = { 'P', 'N', 'B', 'R', 'Q', 'K' };
                 unsigned int letterSize = static_cast<unsigned int>(c.size * 0.5f);
                 if (letterSize < 12) letterSize = 12;
-                sf::Text letter(font, std::string(1, letters[static_cast<int>(pt)]), letterSize);
+                ui::ScaledText letter(font, std::string(1, letters[static_cast<int>(pt)]), letterSize);
                 letter.setFillColor(ui::overlay::cellGlyph);
                 auto lb = letter.getLocalBounds();
                 letter.setPosition({
                     c.pos.x + (c.size - lb.size.x) / 2.f - lb.position.x,
                     c.pos.y + (c.size - lb.size.y) / 2.f - lb.position.y
                 });
-                window.draw(letter);
+                letter.draw(window);
             }
         }
 
@@ -809,8 +823,8 @@ void LocalGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 {
     auto& font = app_.font();
 
-    sf::RectangleShape dim(
-        {static_cast<float>(App::WindowWidth), static_cast<float>(App::WindowHeight)});
+    const float canvasW = app_.canvasWidth();
+    sf::RectangleShape dim({canvasW, static_cast<float>(App::WindowHeight)});
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
 
@@ -837,13 +851,13 @@ void LocalGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float maxW = 0.f;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         maxW = std::max(maxW, t.getLocalBounds().size.x);
     }
 
     const float panelW = maxW + 2.f * PadX;
     const float panelH = RowH * static_cast<float>(Count) + 2.f * PadY;
-    const float px = (static_cast<float>(App::WindowWidth) - panelW) / 2.f;
+    const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
     sf::RectangleShape bg({panelW, panelH});
@@ -855,14 +869,14 @@ void LocalGameScreen::drawHelpOverlay(sf::RenderWindow& window)
 
     float y = py + PadY;
     for (int i = 0; i < Count; ++i) {
-        sf::Text t(font, lines[i], (i == 0) ? HdrSize : RowSize);
+        ui::ScaledText t(font, lines[i], (i == 0) ? HdrSize : RowSize);
         t.setFillColor(i == 0 ? ui::pal::white : ui::pal::textCell);
         auto lb = t.getLocalBounds();
         t.setPosition({
             px + (panelW - lb.size.x) / 2.f - lb.position.x,
             y - lb.position.y
         });
-        window.draw(t);
+        t.draw(window);
         y += RowH;
     }
 }

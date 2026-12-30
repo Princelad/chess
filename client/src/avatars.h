@@ -22,6 +22,7 @@
 
 #include "config.h"
 #include "asset_paths.h"
+#include "ui/text.h"
 
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Font.hpp>
@@ -172,7 +173,7 @@ inline void drawProcedural(sf::RenderTarget& target, std::uint64_t seed,
         // Flat-tile initial: the 6.2.2 letter-fallback discipline, in
         // emblem form.
         if (font != nullptr) {
-            sf::Text letter(*font, std::string(1, initialOf(personName)),
+            ui::ScaledText letter(*font, std::string(1, initialOf(personName)),
                             static_cast<unsigned>(size * 0.62f));
             letter.setFillColor(colors.tile);
             const auto b = letter.getLocalBounds();
@@ -180,7 +181,7 @@ inline void drawProcedural(sf::RenderTarget& target, std::uint64_t seed,
                 topLeft.x + (size - b.size.x) * 0.5f - b.position.x,
                 topLeft.y + (size - b.size.y) * 0.5f - b.position.y,
             });
-            target.draw(letter);
+            letter.draw(target);
         }
         return;
     }

@@ -6,6 +6,7 @@
 #include "move_quality.h"
 #include "study.h"
 #include "ui/strings.h"
+#include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
 #include "widgets/layout.h"
@@ -66,8 +67,7 @@ AnalysisScreen::AnalysisScreen(App& app,
                  app.showCoordinates(),
                  app.coordinateStyle())
     , panelLayout_(layout::composeBoardLayout(
-          static_cast<float>(App::WindowWidth),
-          static_cast<float>(App::WindowHeight), boardView_,
+          app.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
           layout::BoardLayoutOptions{false, true}))
 {
     // Identity + notes hash BEFORE the board is moved into the navigator.
@@ -176,6 +176,14 @@ AnalysisScreen::AnalysisScreen(App& app,
 AnalysisScreen::~AnalysisScreen()
 {
     if (engine_) engine_->quit();
+}
+
+void AnalysisScreen::relayout()
+{
+    panelLayout_ = layout::composeBoardLayout(
+        app_.canvasWidth(), static_cast<float>(App::WindowHeight), boardView_,
+        layout::BoardLayoutOptions{false, true});
+    layoutPanel();
 }
 
 void AnalysisScreen::layoutPanel()
@@ -1010,10 +1018,10 @@ void AnalysisScreen::drawExplorer(sf::RenderWindow& window)
     bg.draw(window);
 
     auto& font = app_.font();
-    sf::Text header(font, tr("Opening explorer"), 14);
+    ui::ScaledText header(font, tr("Opening explorer"), 14);
     header.setFillColor(ui::pal::textSecondary);
     header.setPosition({list.position.x + 6.f, list.position.y + 2.f});
-    window.draw(header);
+    header.draw(window);
 
     constexpr float HeaderH = 26.f;
     constexpr float RowH = 18.f;
@@ -1024,22 +1032,22 @@ void AnalysisScreen::drawExplorer(sf::RenderWindow& window)
         note = explorerNote_.empty()
             ? tr("No archived games for this position") : explorerNote_;
     if (!note.empty()) {
-        sf::Text noteText(font, safeTruncate(note, 62), 13);
+        ui::ScaledText noteText(font, safeTruncate(note, 62), 13);
         noteText.setFillColor(ui::pal::textMuted);
         noteText.setPosition({list.position.x + 6.f, list.position.y + HeaderH});
-        window.draw(noteText);
+        noteText.draw(window);
         return;
     }
 
     const int visible = static_cast<int>((list.size.y - HeaderH) / RowH);
     for (int i = 0; i < visible
          && i < static_cast<int>(explorerRows_.size()); ++i) {
-        sf::Text rowText(font,
+        ui::ScaledText rowText(font,
             safeTruncate(explorerfmt::rowLabel(explorerRows_[i]), 62), 13);
         rowText.setFillColor(ui::pal::textPrimary);
         rowText.setPosition({list.position.x + 6.f,
                              list.position.y + HeaderH + RowH * float(i)});
-        window.draw(rowText);
+        rowText.draw(window);
     }
 }
 
