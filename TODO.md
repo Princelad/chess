@@ -1212,7 +1212,14 @@ refreshed, token audit and contrast floors green.
         Inter-Bold alongside Inter-Regular for hierarchy; collapse the
         per-screen button-variant spread into a small semantic set
   - [x] Keep `ui::applyHighContrast`, reduced-motion and i18n contracts intact
-  - Tests: existing contrast floors + token audit stay green (suite 1270 green; token audit clean)
+  - [x] Adaptive canvas + crisp text (24.1 scaling follow-up): logical height
+        stays 640 and width grows with the window aspect; `Screen::relayout()`
+        repositions widgets without resetting screen state; all text uses
+        `ui::ScaledText` rasterized at the physical scale
+  - Tests: existing contrast floors + token audit stay green; adaptive canvas
+        and text-scale tests added (suite 1280 green; token audit clean);
+        offscreen probe verified 1805x1034 wide layouts + resize state, and
+        refreshed stale `docs/screenshots/*.png` at 960x640
 
 - [ ] **24.2 Screen recomposition**
   - [ ] Play hub, game/local/daily screens, analysis/report, puzzle/rush,
@@ -1221,7 +1228,9 @@ refreshed, token audit and contrast floors green.
   - [ ] New labels go through `ui::strings` (English + Spanish)
 
 - [ ] **24.3 Release pass**
-  - [ ] Refresh stale `docs/screenshots/*.png` and README screenshots
+  - [x] Refresh stale `docs/screenshots/*.png` (`menu`, `persona_select`,
+        `play_hub`, `puzzle_rush`, `puzzles` at 960x640; README references
+        unchanged)
   - [ ] Version table + `kAppVersion = "2.7.0"`, full suite + zero-warning
         GCC/Clang
 
@@ -1345,9 +1354,11 @@ work (details in the sections below and in the phase notes):
       ConnectScreen "Daily games" button ships alongside the hub card.
       Deadline labels now tick live in `DailyScreen::update` and the hub
       badge refreshes from server-pushed `ProfileMsg`s after daily actions.
-- [ ] **24.1 Visual verification** — headless suite only; the cool-slate
-      palette, type hierarchy and Inter-Bold rendering were not screenshot
-      reviewed locally (24.3 refreshes stale screenshots).
+- [ ] **24.1 Screen-render verification** — the cool-slate palette, type
+      hierarchy and Inter-Bold rendering were screenshot reviewed via the
+      dev-only offscreen probe (960x640 captures refreshed in
+      `docs/screenshots/`, plus 1805x1034 wide layouts and resize state);
+      the headless suite still has no automated screen render tests.
 - [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon
