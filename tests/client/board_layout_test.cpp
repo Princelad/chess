@@ -339,3 +339,40 @@ TEST(BoardLayout, PanelGrowsOnWideCanvas)
     EXPECT_FLOAT_EQ(l.chatInput.position.y, base.chatInput.position.y);
     EXPECT_FLOAT_EQ(l.chatInput.size.y, base.chatInput.size.y);
 }
+
+TEST(BoardLayout, PanelCardWrapsTheRightStack)
+{
+    BoardFixture f;
+
+    // Online card stack + chat runs the full logical height.
+    BoardLayout chat = composeBoardLayout(WinW, WinH, f.board,
+                                          {true, false, true});
+    EXPECT_FLOAT_EQ(chat.panelCard.position.x, 632.f);
+    EXPECT_FLOAT_EQ(chat.panelCard.position.y, 8.f);
+    EXPECT_FLOAT_EQ(chat.panelCard.size.x, WinW - 636.f);
+    EXPECT_FLOAT_EQ(chat.panelCard.size.y, WinH - 16.f);
+    // Content columns stay inside the card with padding.
+    EXPECT_LE(chat.panelCard.position.x, chat.panelX);
+    EXPECT_GE(chat.panelCard.position.x + chat.panelCard.size.x,
+              chat.panelX + chat.panelWidth);
+    EXPECT_GE(chat.panelCard.position.x + chat.panelCard.size.x,
+              WinW - 4.f);
+
+    // A chat-less card stack (local play) stops under its action row.
+    BoardLayout local = composeBoardLayout(WinW, WinH, f.board,
+                                           {true, false, false});
+    EXPECT_FLOAT_EQ(local.panelCard.position.y, 8.f);
+    EXPECT_FLOAT_EQ(local.panelCard.position.y + local.panelCard.size.y,
+                    local.actionRowY + local.actionRowH + 12.f);
+
+    // Puzzle/report/daily/lesson stacks get the same full-height card and
+    // it follows the adaptive canvas width.
+    const float wideW = 1117.2147f;
+    BoardLayout puzzle = composeBoardLayout(wideW, WinH, f.board,
+                                            {false, false, false, true});
+    EXPECT_FLOAT_EQ(puzzle.panelCard.position.x, 632.f);
+    EXPECT_FLOAT_EQ(puzzle.panelCard.position.y, 8.f);
+    EXPECT_FLOAT_EQ(puzzle.panelCard.size.y, WinH - 16.f);
+    EXPECT_FLOAT_EQ(puzzle.panelCard.position.x + puzzle.panelCard.size.x,
+                    wideW - 4.f);
+}

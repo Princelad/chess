@@ -13,6 +13,7 @@
 #include "ui/text.h"
 #include "ui/theme.h"
 #include "version.h"
+#include "widgets/panel.h"
 #include "widgets/player_card.h"
 
 #include <chess/net/messages.h>
@@ -46,7 +47,7 @@ constexpr float ToolW = 136.f;
 constexpr float ToolH = 44.f;
 constexpr float ToolGap = 10.f;
 constexpr float ToolCols = 3.f;
-constexpr float ToolTopY = 432.f;
+constexpr float ToolTopY = 452.f;
 
 // Quick-pair cards: label + the exact 11.1 preset each queues with.
 struct QuickCardSpec {
@@ -350,6 +351,13 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     drawerBtn_.setEnabled(!drawerOpen_);
 
     // ── Left zone: always visible ───────────────────────────────────────
+    // 24.2: card surfaces group the left play controls and the two right
+    // zones. Left card starts below the page title, above "Play hub".
+    Panel leftCard(sf::FloatRect(
+        {LeftX - 16.f, 84.f},
+        {QuickCardW * 2.f + QuickGap + 32.f, 436.f}));
+    leftCard.draw(window);
+
     ui::ScaledText title(font, tr("Chess"), ui::type::Display);
     title.setFillColor(ui::pal::white);
     title.setPosition({LeftX, 30.f});
@@ -398,6 +406,15 @@ void PlayHubScreen::draw(sf::RenderWindow& window)
     }
 
     // ── Right zone: persona rows + tool cards ───────────────────────────
+    const float rightCardX = RightX - 16.f;
+    const float rightCardW = app_.canvasWidth() - 24.f - rightCardX;
+    Panel personaCard(sf::FloatRect(
+        {rightCardX, 112.f}, {rightCardW, 328.f}));
+    personaCard.draw(window);
+    Panel toolsCard(sf::FloatRect(
+        {rightCardX, 444.f}, {rightCardW, 168.f}));
+    toolsCard.draw(window);
+
     ui::ScaledText botHeader(font, tr("Play vs Computer"), ui::type::Body);
     botHeader.setFillColor(ui::pal::textSecondary);
     botHeader.setPosition({RightX, 122.f});

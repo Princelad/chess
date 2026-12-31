@@ -41,6 +41,11 @@ struct BoardLayout {
     float panelWidth = 0.f;
     float panelEdgeWidth = 0.f;
 
+    // 24.2: card surface behind the right-panel stack. Wraps the content
+    // columns with padding, stays 4 px off the window edge and 8 px off
+    // the board; a chat-less card stack stops under its action row.
+    sf::FloatRect panelCard{};
+
     // Card-stack rows (opts.cards): the Hud family's fixed vertical
     // table — opponent band, status, separator, "Moves" header, move
     // list, nav buttons, then the shared action row.

@@ -2,6 +2,7 @@
 
 #include "entrance.h"
 #include "motion.h"
+#include "ui/rounded_rect.h"
 #include "ui/strings.h"
 #include "ui/text.h"
 #include "ui/theme.h"
@@ -860,7 +861,7 @@ void LocalGameScreen::drawHelpOverlay(sf::RenderWindow& window)
     const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
-    sf::RectangleShape bg({panelW, panelH});
+    ui::RoundedRectShape bg({panelW, panelH}, ui::shape::panelRadius);
     bg.setPosition({px, py});
     bg.setFillColor(ui::overlay::panelFill);
     bg.setOutlineColor(ui::overlay::panelStroke);

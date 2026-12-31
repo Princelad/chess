@@ -5,6 +5,7 @@
 #include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
+#include "widgets/panel.h"
 #include "widgets/player_card.h"
 
 #include <chess/san.h>
@@ -294,17 +295,13 @@ void RushScreen::draw(sf::RenderWindow& window)
 {
     drawBoardLayer(window);
 
-    const float px = panelLayout_.panelX;
-    const float height = static_cast<float>(App::WindowHeight);
-    sf::RectangleShape panel({panelLayout_.panelEdgeWidth, height});
-    panel.setPosition({px, 0.f});
-    panel.setFillColor(ui::pal::puzzlePanel);
-    window.draw(panel);
-
     if (selectState_) {
         drawSelectPanel(window);
         return;
     }
+    // 24.2: shared card surface behind the rush stack.
+    Panel panelCard(panelLayout_.panelCard);
+    panelCard.draw(window);
     drawRunPanel(window);
     if (showingHelp_) drawHelpOverlay(window);
 }
@@ -317,6 +314,9 @@ void RushScreen::drawSelectPanel(sf::RenderWindow& window)
                             static_cast<float>(App::WindowHeight)});
     dim.setFillColor(ui::overlay::dim);
     window.draw(dim);
+
+    Panel panelCard(panelLayout_.panelCard);
+    panelCard.draw(window);
 
     const float px = panelLayout_.panelX + panelLayout_.buttonInsetX;
 

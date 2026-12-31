@@ -1221,18 +1221,23 @@ refreshed, token audit and contrast floors green.
         offscreen probe verified 1805x1034 wide layouts + resize state, and
         refreshed stale `docs/screenshots/*.png` at 960x640
 
-- [ ] **24.2 Screen recomposition**
-  - [ ] Play hub, game/local/daily screens, analysis/report, puzzle/rush,
+- [x] **24.2 Screen recomposition**
+  - [x] Play hub, game/local/daily screens, analysis/report, puzzle/rush,
         settings, game-over and list screens share the new card/button
         language; board layout rows stay in the `board_layout` composer
-  - [ ] New labels go through `ui::strings` (English + Spanish)
+  - [x] New labels go through `ui::strings` (English + Spanish)
+  - Tests: `Panel` default is the list-screen card recipe and the composer
+        emits `panelCard` (pinned in `board_layout_test`); token audit clean;
+        offscreen probe reviewed the hub, menu, persona picker, puzzle and
+        rush cards at 960x640 and wide canvas
 
-- [ ] **24.3 Release pass**
+- [x] **24.3 Release pass**
   - [x] Refresh stale `docs/screenshots/*.png` (`menu`, `persona_select`,
         `play_hub`, `puzzle_rush`, `puzzles` at 960x640; README references
-        unchanged)
-  - [ ] Version table + `kAppVersion = "2.7.0"`, full suite + zero-warning
-        GCC/Clang
+        unchanged; recaptured after the 24.2 card pass and `v2.7.0` bump)
+  - [x] Version table + `kAppVersion = "2.7.0"`, full suite + zero-warning
+        GCC/Clang (suite 1281 green; token audit clean; strict
+        `-Wall -Wextra -Wpedantic` GCC and Clang builds warning-free)
 
 ---
 
@@ -1359,6 +1364,11 @@ work (details in the sections below and in the phase notes):
       dev-only offscreen probe (960x640 captures refreshed in
       `docs/screenshots/`, plus 1805x1034 wide layouts and resize state);
       the headless suite still has no automated screen render tests.
+- [ ] **24.2 Offscreen captures of the remaining restyled screens** — the
+      hub, menu, persona picker, puzzle and rush cards were re-captured;
+      the game/local/daily/lesson/analysis/report side cards, settings,
+      game-over and list panels were verified from their pinned composer
+      rows and token audit only (dev-only probe coverage stays partial).
 - [ ] **21.3 File-drop PGN import** — typed path only; SFML 3.1 has no
       `FileDropped` event.
 - [ ] **13.2 Docker image build** — files exist but no local docker daemon

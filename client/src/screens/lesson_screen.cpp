@@ -2,10 +2,12 @@
 
 #include "asset_paths.h"
 #include "keyboard.h"
+#include "ui/rounded_rect.h"
 #include "ui/strings.h"
 #include "ui/text.h"
 #include "ui/theme.h"
 #include "ui_helpers.h"
+#include "widgets/panel.h"
 
 #include <algorithm>
 
@@ -241,12 +243,9 @@ void LessonScreen::draw(sf::RenderWindow& window)
     if (const LessonStep* step = currentStep())
         boardView_.drawAnnotations(window, step->arrows, step->circles);
 
-    const float px = panelLayout_.panelX;
-    sf::RectangleShape panel(
-        {panelLayout_.panelEdgeWidth, static_cast<float>(App::WindowHeight)});
-    panel.setPosition({px, 0.f});
-    panel.setFillColor(ui::pal::puzzlePanel);
-    window.draw(panel);
+    // 24.2: shared card surface behind the lesson stack.
+    Panel panelCard(panelLayout_.panelCard);
+    panelCard.draw(window);
 
     const float inset = panelLayout_.panelX + 8.f;
     const Lesson* lesson = currentLesson();
@@ -362,7 +361,7 @@ void LessonScreen::drawHelpOverlay(sf::RenderWindow& window)
     const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
-    sf::RectangleShape bg({panelW, panelH});
+    ui::RoundedRectShape bg({panelW, panelH}, ui::shape::panelRadius);
     bg.setPosition({px, py});
     bg.setFillColor(ui::overlay::panelFill);
     bg.setOutlineColor(ui::overlay::panelStroke);
