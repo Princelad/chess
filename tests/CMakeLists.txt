@@ -98,6 +98,7 @@ if(BUILD_TESTING)
         client/eval_harness_test.cpp
         client/move_quality_test.cpp
         client/analysis_notes_test.cpp
+        client/analysis_lines_test.cpp
         client/study_test.cpp
         client/rush_test.cpp
         client/daily_test.cpp
@@ -130,8 +131,8 @@ if(BUILD_TESTING)
         set(_mock_copy_commands)
         foreach(_mock_stem
                 mock_engine_fen mock_engine_none mock_engine_once
-                mock_engine_stale mock_engine_slow mock_engine_mute
-                mock_engine_late_die)
+                mock_engine_stale mock_engine_multipv mock_engine_slow
+                mock_engine_mute mock_engine_late_die)
             list(APPEND _mock_copy_commands COMMAND ${CMAKE_COMMAND} -E copy
                 $<TARGET_FILE:mock_engine>
                 $<TARGET_FILE_DIR:mock_engine>/${_mock_stem}${CMAKE_EXECUTABLE_SUFFIX})

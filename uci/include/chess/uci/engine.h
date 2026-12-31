@@ -24,6 +24,7 @@ struct EngineInfo {
 struct SearchInfo {
     int depth = 0;
     int seldepth = 0;
+    int multipv = 1; // UCI omits the token for single-PV engines
     int score_cp = 0;
     bool score_is_mate = false;
     int mate_in = 0;

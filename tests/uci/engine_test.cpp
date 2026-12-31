@@ -286,6 +286,7 @@ TEST(UciEngine, InfoCallback)
     engine.onInfo([&](const uci::SearchInfo& si) {
         infoCount++;
         EXPECT_GT(si.depth, 0);
+        EXPECT_EQ(si.multipv, 1);
     });
 
     engine.position("startpos");
@@ -295,6 +296,35 @@ TEST(UciEngine, InfoCallback)
     engine.waitBestMove(b, 3s);
     EXPECT_GT(infoCount, 0);
     engine.quit();
+}
+
+TEST(UciEngine, MultiPvInfoParsing)
+{
+    uci::UciEngine engine(mockEngineSibling("mock_engine_multipv"));
+    ASSERT_FALSE(engine.init(3s).name.empty());
+    std::mutex mutex;
+    std::vector<uci::SearchInfo> infos;
+    engine.onInfo([&](const uci::SearchInfo& si) {
+        std::lock_guard<std::mutex> lock(mutex);
+        infos.push_back(si);
+    });
+    engine.position("startpos");
+    engine.go(1);
+    ASSERT_TRUE(engine.waitBestMove(Board::fromStartPos(), 3s).has_value());
+    engine.quit();
+    ASSERT_EQ(infos.size(), 3u);
+    EXPECT_EQ(infos[0].multipv, 1);
+    EXPECT_EQ(infos[0].depth, 12);
+    EXPECT_EQ(infos[0].score_cp, 35);
+    EXPECT_EQ(infos[0].nodes, 1200u);
+    EXPECT_EQ(infos[0].pv, (std::vector<std::string>{"e2e4", "e7e5", "g1f3"}));
+    EXPECT_EQ(infos[1].multipv, 2);
+    EXPECT_EQ(infos[1].score_cp, -18);
+    EXPECT_EQ(infos[1].pv, (std::vector<std::string>{"d2d4", "g8f6"}));
+    EXPECT_EQ(infos[2].multipv, 3);
+    EXPECT_EQ(infos[2].depth, 10);
+    EXPECT_TRUE(infos[2].score_is_mate);
+    EXPECT_EQ(infos[2].mate_in, -2);
 }
 
 TEST(UciEngine, Timeout)

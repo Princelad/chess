@@ -236,6 +236,28 @@ int runStale()
     return 0;
 }
 
+int runMultipv()
+{
+    for (std::string line; std::getline(std::cin, line);) {
+        line = trim(line);
+        if (line.empty()) continue;
+        if (line == "uci") {
+            sendLine("id name MockMultiPvEngine 1.0");
+            sendLine("uciok");
+        } else if (line == "isready") {
+            sendLine("readyok");
+        } else if (line.compare(0, 2, "go") == 0) {
+            sendLine("info depth 12 seldepth 15 multipv 1 score cp 35 nodes 1200 nps 60000 time 20 pv e2e4 e7e5 g1f3");
+            sendLine("info depth 12 seldepth 15 multipv 2 score cp -18 nodes 1200 nps 60000 time 20 pv d2d4 g8f6");
+            sendLine("info depth 10 seldepth 12 multipv 3 score mate -2 nodes 900 nps 45000 time 20 pv f1c4 g8f6");
+            sendLine("bestmove e2e4");
+        } else if (line == "quit") {
+            break;
+        }
+    }
+    return 0;
+}
+
 int runSlow()
 {
     for (std::string line; std::getline(std::cin, line);) {
@@ -290,6 +312,7 @@ int main(int argc, char** argv)
     if (stem == "mock_engine_none") return runNone();
     if (stem == "mock_engine_once") return runOnce();
     if (stem == "mock_engine_stale") return runStale();
+    if (stem == "mock_engine_multipv") return runMultipv();
     if (stem == "mock_engine_slow") return runSlow();
     if (stem == "mock_engine_mute") return runMute();
     if (stem == "mock_engine_late_die") return runLateDie();

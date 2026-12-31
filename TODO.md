@@ -1249,8 +1249,8 @@ review inside the analysis board, and free play/board editing.
 **Exit version:** `v2.8.0` — engine lines panel, whole-game review and free
 move/board editing in Analysis; suite green.
 
-- [ ] **25.1 Multi-PV engine lines**
-  - [ ] Configure `MultiPV` on the UCI engine; show top lines (score,
+- [x] **25.1 Multi-PV engine lines**
+  - [x] Configure `MultiPV` on the UCI engine; show top lines (score,
         depth/nodes, clickable SAN) in a panel beside the board
   - Tests: UCI `multipv` parsing against canned lines
 
@@ -1376,6 +1376,11 @@ work (details in the sections below and in the phase notes):
 - [ ] **5.3 `OPPONENT_JOINED`** — serializable but never sent or handled.
 - [ ] **15.x input-parity tests** — not written; App navigation and 9.4
       glue residuals remain open.
+- [ ] **25.1 Multi-PV limits** — line count is fixed at 3 (`analysis_lines::kMultiPv`,
+      no Settings cycler); Lines panel rendering/click preview has no automated
+      screen test (headless suite covers `multipv` parsing and `sanLine` only);
+      previews replay clicked SAN prefixes on the board via the shared scratch
+      board, not free play or the whole-game review (25.2/25.3).
 
 ### Marked done, but only partially shipped
 

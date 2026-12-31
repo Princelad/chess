@@ -571,6 +571,7 @@ void UciEngine::readerLoop()
             while (iss >> token) {
                 if (token == "depth" && iss >> si.depth) {}
                 else if (token == "seldepth" && iss >> si.seldepth) {}
+                else if (token == "multipv" && iss >> si.multipv) {}
                 else if (token == "score") {
                     std::string type;
                     if (iss >> type) {

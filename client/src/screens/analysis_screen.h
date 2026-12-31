@@ -3,6 +3,7 @@
 #include "app.h"
 #include "board_layout.h"
 #include "boardview.h"
+#include "analysis_lines.h"
 #include "board_interaction.h"
 #include "eval_harness.h"
 #include "widgets/button.h"
@@ -56,6 +57,7 @@ private:
     void drawEvalText(sf::RenderWindow& window);
     void drawEvalGraph(sf::RenderWindow& window);
     void drawExplorer(sf::RenderWindow& window);
+    void drawLines(sf::RenderWindow& window);
     void layoutPanel();
 
     // 21.1 opening explorer: request stats for the shown position, apply a
@@ -65,6 +67,7 @@ private:
     bool applyExplorerReply(const net::ExplorerReplyMsg& msg);
     int explorerRowAt(float y) const;
     void exploreMove(const std::string& san);
+    void previewLine(const std::vector<std::string>& uci);
     void clearExploreLine();
     const Board& shownBoard() const;
 
@@ -131,6 +134,13 @@ private:
     // user already left is dropped; `exploreBoard_` is a click-built scratch
     // line shown instead of the navigator's position until any nav step.
     Checkbox explorerToggle_;
+    Checkbox linesToggle_;
+    std::vector<uci::SearchInfo> lines_; // Multi-PV top lines for the shown ply
+    struct LineHit {
+        sf::FloatRect rect;
+        std::vector<std::string> prefix;
+    };
+    std::vector<LineHit> lineHits_;
     std::vector<net::ExplorerRowMsg> explorerRows_;
     std::string explorerReplyFen_;
     std::string explorerRequestFen_;
