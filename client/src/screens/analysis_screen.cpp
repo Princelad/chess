@@ -38,18 +38,23 @@ float evalToBarFraction(int cp)
     return 0.5f + clamped / 12.f;
 }
 
-std::string formatEval(const PlyEval& e)
+std::string formatScore(bool isMate, int mateIn, int scoreCp)
 {
-    if (e.isMate) {
-        if (e.mateIn == 0) return tr("M0");
-        if (e.mateIn > 0)
-            return format("M+{0}", {std::to_string(e.mateIn)});
-        return format("M{0}", {std::to_string(e.mateIn)});
+    if (isMate) {
+        if (mateIn == 0) return tr("M0");
+        if (mateIn > 0)
+            return format("M+{0}", {std::to_string(mateIn)});
+        return format("M{0}", {std::to_string(mateIn)});
     }
-    float pawns = static_cast<float>(e.score_cp) / 100.f;
+    float pawns = static_cast<float>(scoreCp) / 100.f;
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.2f", pawns);
     return buf;
+}
+
+std::string formatEval(const PlyEval& e)
+{
+    return formatScore(e.isMate, e.mateIn, e.score_cp);
 }
 }
 
@@ -118,8 +123,24 @@ AnalysisScreen::AnalysisScreen(App& app,
     explorerToggle_.setOnToggle([this](bool on) {
         app_.config().set("analysis.explorer", on ? "true" : "false");
         app_.config().save();
-        if (!on)
+        if (on)
+            linesToggle_.setChecked(false);
+        else
             clearExploreLine();
+    });
+
+    // 25.1 Multi-PV: top engine lines replace the move grid (explorer parity).
+    linesToggle_.setLabel(tr("Lines"));
+    const bool explorerOn = app.config().getBool("analysis.explorer", false);
+    linesToggle_.setChecked(
+        app.config().getBool("analysis.lines", true) && !explorerOn);
+    linesToggle_.setOnToggle([this](bool on) {
+        app_.config().set("analysis.lines", on ? "true" : "false");
+        app_.config().save();
+        if (on) {
+            explorerToggle_.setChecked(false);
+            clearExploreLine();
+        }
     });
 
     loadNotes();
@@ -151,6 +172,7 @@ AnalysisScreen::AnalysisScreen(App& app,
     if (!info.name.empty() || engine_->isRunning()) {
         engine_->setOption("Threads", "1");
         engine_->setOption("Hash", "64");
+        engine_->setOption("MultiPV", std::to_string(analysis_lines::kMultiPv));
         engine_->newGame();
         engineReady_ = true;
         engine_->onInfo([this](const uci::SearchInfo& si) {
@@ -159,6 +181,16 @@ AnalysisScreen::AnalysisScreen(App& app,
             // check and the use.
             const int ply = analysisPly_.load(std::memory_order_relaxed);
             if (ply < 0 || ply >= static_cast<int>(evals_.size()))
+                return;
+            if (si.multipv >= 1 && si.multipv <= analysis_lines::kMaxLines
+                && !si.pv.empty()) {
+                if (lines_.size() < static_cast<std::size_t>(analysis_lines::kMaxLines))
+                    lines_.resize(static_cast<std::size_t>(analysis_lines::kMaxLines));
+                lines_[static_cast<std::size_t>(si.multipv - 1)] = si;
+            }
+            // Only the best line feeds the single-eval arrays (graph, bar,
+            // arrows, eval text) — secondary lines would make them flap.
+            if (si.multipv != 1)
                 return;
             evals_[ply].score_cp = si.score_cp;
             evals_[ply].isMate = si.score_is_mate;
@@ -198,14 +230,18 @@ void AnalysisScreen::layoutPanel()
     evalTextLabel_.setPosition({panelLayout_.panelX, panelLayout_.evalTextY});
     turnLabel_.setPosition({panelLayout_.panelX, panelLayout_.evalTurnY});
 
-    // The row splits in half so the explorer toggle sits beside it.
+    // Three equal cells for PV arrows, Explorer and Lines.
+    constexpr float Gap = 4.f;
+    const float cellW = (panelLayout_.panelWidth - 2.f * Gap) / 3.f;
+    const float y = panelLayout_.pvToggleY;
     pvToggle_.setRect(sf::FloatRect(
-        sf::Vector2f(panelLayout_.panelX, panelLayout_.pvToggleY),
-        sf::Vector2f(panelLayout_.panelWidth / 2.f - 4.f, 20.f)));
+        sf::Vector2f(panelLayout_.panelX, y), sf::Vector2f(cellW, 20.f)));
     explorerToggle_.setRect(sf::FloatRect(
-        sf::Vector2f(panelLayout_.panelX + panelLayout_.panelWidth / 2.f + 4.f,
-                     panelLayout_.pvToggleY),
-        sf::Vector2f(panelLayout_.panelWidth / 2.f - 4.f, 20.f)));
+        sf::Vector2f(panelLayout_.panelX + cellW + Gap, y),
+        sf::Vector2f(cellW, 20.f)));
+    linesToggle_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + 2.f * (cellW + Gap), y),
+        sf::Vector2f(cellW, 20.f)));
 
     layoutIoRow();
 }
@@ -240,6 +276,10 @@ void AnalysisScreen::startEngineAnalysis()
     engine_->position(navigator_.board().toFen());
     analysisPly_ = navigator_.currentPly();
     lastAnalyzedPly_ = navigator_.currentPly();
+    {
+        std::lock_guard<std::mutex> lock(evalMutex_);
+        lines_.clear();
+    }
     engine_->go(0, 0, true);
 }
 
@@ -300,6 +340,8 @@ void AnalysisScreen::loadGame(Board initialBoard, std::vector<chess::Move> moves
         analysisPly_ = -1;
         evals_.assign(navigator_.totalPlies() + 1, PlyEval{});
         evalDone_.assign(navigator_.totalPlies() + 1, false);
+        lines_.clear();
+        lineHits_.clear();
     }
     loadNotes();
 
@@ -615,6 +657,24 @@ void AnalysisScreen::exploreMove(const std::string& san)
     explorerNote_.clear();
 }
 
+void AnalysisScreen::previewLine(const std::vector<std::string>& uci)
+{
+    if (uci.empty()) return;
+    Board scratch = navigator_.board();
+    for (const std::string& token : uci) {
+        auto move = chess::fromUci(scratch, token);
+        if (!move) return;
+        scratch.makeMove(*move);
+    }
+    exploreBoard_ = scratch;
+    exploreBasePly_ = navigator_.currentPly();
+    explorerRows_.clear();
+    explorerReplyFen_.clear();
+    explorerRequestFen_.clear();
+    explorerWaiting_ = false;
+    explorerNote_.clear();
+}
+
 void AnalysisScreen::clearExploreLine()
 {
     if (!exploreBoard_) return;
@@ -666,6 +726,7 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     // 16.4/21.1: the PV and explorer checkboxes share the toggle row.
     if (pvToggle_.handleEvent(event, local)) return;
     if (explorerToggle_.handleEvent(event, local)) return;
+    if (linesToggle_.handleEvent(event, local)) return;
 
     // 21.3 import/study buttons.
     if (importBtn_.handleEvent(event, local)) return;
@@ -682,6 +743,25 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
                 const int index = explorerRowAt(local.y);
                 if (index >= 0)
                     exploreMove(explorerRows_[index].san);
+            }
+            return;
+        }
+        if (event.getIf<sf::Event::MouseButtonReleased>()
+            || event.getIf<sf::Event::MouseMoved>()
+            || event.getIf<sf::Event::MouseWheelScrolled>())
+            return;
+    }
+
+    if (linesToggle_.isChecked()
+        && panelLayout_.moveList.contains(local)) {
+        if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
+            if (mb->button == sf::Mouse::Button::Left) {
+                for (const auto& hit : lineHits_) {
+                    if (hit.rect.contains(local)) {
+                        previewLine(hit.prefix);
+                        break;
+                    }
+                }
             }
             return;
         }
@@ -835,11 +915,13 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     panelCard.draw(window);
     navigator_.draw(window, font);
     drawExplorer(window);
+    drawLines(window);
     if (!exploreBoard_)
         drawEvalText(window);
     drawEvalGraph(window);
     pvToggle_.draw(window, font);
     explorerToggle_.draw(window, font);
+    linesToggle_.draw(window, font);
     pathField_.draw(window, font);
     importBtn_.draw(window, font);
     saveStudyBtn_.draw(window, font);
@@ -1051,6 +1133,82 @@ void AnalysisScreen::drawExplorer(sf::RenderWindow& window)
         rowText.setPosition({list.position.x + 6.f,
                              list.position.y + HeaderH + RowH * float(i)});
         rowText.draw(window);
+    }
+}
+
+// 25.1 Multi-PV: top engine lines over the move-list rect (same panel slot as
+// the explorer). Each SAN token is clickable and previews that line prefix on
+// the shared scratch board.
+void AnalysisScreen::drawLines(sf::RenderWindow& window)
+{
+    lineHits_.clear();
+    if (!linesToggle_.isChecked()) return;
+
+    const sf::FloatRect list = panelLayout_.moveList;
+    Panel bg(list, ui::pal::bgPanel, ui::overlay::panelStroke, 1.f);
+    bg.draw(window);
+
+    auto& font = app_.font();
+    ui::ScaledText header(font, tr("Engine lines"), 14);
+    header.setFillColor(ui::pal::textSecondary);
+    header.setPosition({list.position.x + 6.f, list.position.y + 2.f});
+    header.draw(window);
+
+    std::vector<uci::SearchInfo> lines;
+    {
+        std::lock_guard<std::mutex> lock(evalMutex_);
+        lines = lines_;
+    }
+
+    constexpr float HeaderH = 26.f;
+    constexpr float MetaH = 18.f;
+    constexpr float RowH = 38.f;
+    const float left = list.position.x + 6.f;
+    const float right = list.position.x + list.size.x - 6.f;
+    const float bottom = list.position.y + list.size.y - 4.f;
+    bool any = false;
+    int slot = 0;
+    for (const auto& si : lines) {
+        if (si.pv.empty()) continue;
+        const float y = list.position.y + HeaderH + RowH * static_cast<float>(slot);
+        if (y + MetaH + 14.f > bottom) break;
+        any = true;
+
+        const std::string meta = format(
+            "{0}. {1} d{2} ({3} nodes)",
+            {std::to_string(slot + 1),
+             formatScore(si.score_is_mate, si.mate_in, si.score_cp),
+             std::to_string(si.depth), std::to_string(si.nodes)});
+        ui::ScaledText metaText(font, safeTruncate(meta, 44), 13);
+        metaText.setFillColor(ui::pal::textPrimary);
+        metaText.setPosition({left, y});
+        metaText.draw(window);
+
+        const auto tokens = analysis_lines::sanLine(navigator_.board(), si.pv);
+        float tx = left;
+        const float ty = y + MetaH;
+        std::vector<std::string> prefix;
+        for (const auto& token : tokens) {
+            ui::ScaledText tok(font, token.san, 13);
+            const auto lb = tok.getLocalBounds();
+            const float w = lb.size.x;
+            if (tx + w > right) break;
+            tok.setFillColor(ui::pal::textBody);
+            tok.setPosition({tx - lb.position.x, ty - lb.position.y});
+            tok.draw(window);
+            prefix.push_back(token.uci);
+            lineHits_.push_back({sf::FloatRect({tx - 1.f, ty - 1.f},
+                                               {w + 4.f, 16.f}),
+                                 prefix});
+            tx += w + 6.f;
+        }
+        ++slot;
+    }
+    if (!any) {
+        ui::ScaledText noteText(font, tr("No engine lines yet"), 13);
+        noteText.setFillColor(ui::pal::textMuted);
+        noteText.setPosition({left, list.position.y + HeaderH});
+        noteText.draw(window);
     }
 }
 
