@@ -173,6 +173,10 @@ float Hud::moveListBottom() const
 
 void Hud::draw(sf::RenderWindow& window, const sf::Font& font)
 {
+    // 24.2: shared card surface behind the whole right-panel stack.
+    Panel panelCard(panel_.panelCard);
+    panelCard.draw(window);
+
     if (spectatorMode_) {
         // Both cards speak in seat names, there is no "You". The view is
         // White-oriented (the screen forces myColor_ to White), so the

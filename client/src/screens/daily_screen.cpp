@@ -4,6 +4,7 @@
 #include "daily_games.h"
 #include "game_screen.h"
 #include "keyboard.h"
+#include "ui/rounded_rect.h"
 #include "ui/strings.h"
 #include "ui/text.h"
 #include "ui/theme.h"
@@ -1180,12 +1181,10 @@ void DailyGameScreen::draw(sf::RenderWindow& window)
 {
     drawBoardLayer(window);
 
+    // 24.2: shared card surface behind the daily stack.
     const float px = panelLayout_.panelX;
-    const float height = static_cast<float>(App::WindowHeight);
-    sf::RectangleShape panel({panelLayout_.panelEdgeWidth, height});
-    panel.setPosition({px, 0.f});
-    panel.setFillColor(ui::pal::puzzlePanel);
-    window.draw(panel);
+    Panel panelCard(panelLayout_.panelCard);
+    panelCard.draw(window);
 
     auto& font = app_.font();
     const float tx = px + panelLayout_.dailyInsetX;
@@ -1293,7 +1292,7 @@ void DailyGameScreen::drawHelpOverlay(sf::RenderWindow& window)
     const float px = (canvasW - panelW) / 2.f;
     const float py = (static_cast<float>(App::WindowHeight) - panelH) / 2.f;
 
-    sf::RectangleShape bg({panelW, panelH});
+    ui::RoundedRectShape bg({panelW, panelH}, ui::shape::panelRadius);
     bg.setPosition({px, py});
     bg.setFillColor(ui::overlay::panelFill);
     bg.setOutlineColor(ui::overlay::panelStroke);

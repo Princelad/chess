@@ -8,6 +8,7 @@
 #include "ui/strings.h"
 #include "ui/text.h"
 #include "ui/theme.h"
+#include "widgets/panel.h"
 #include "widgets/player_card.h"
 
 #include <cstdlib>
@@ -131,6 +132,11 @@ void PersonaSelectScreen::draw(sf::RenderWindow& window)
     sub.setFillColor(ui::pal::textGhost);
     sub.setPosition({offsetX_ + 40.f, 100.f});
     sub.draw(window);
+
+    // 24.2: card surface behind the persona cards and action row.
+    Panel cardBack(sf::FloatRect(
+        {offsetX_ + 284.f, 132.f}, {636.f, 422.f}));
+    cardBack.draw(window);
 
     const auto& cast = personas::all();
     for (std::size_t i = 0; i < cast.size(); ++i) {

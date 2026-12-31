@@ -830,6 +830,9 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
         drawEvalBar(window);
         drawBestMoveArrows(window);
     }
+    // 24.2: shared card surface behind the analysis stack.
+    Panel panelCard(panelLayout_.panelCard);
+    panelCard.draw(window);
     navigator_.draw(window, font);
     drawExplorer(window);
     if (!exploreBoard_)

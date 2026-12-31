@@ -20,6 +20,12 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
     l.panelEdgeWidth = windowWidth - l.panelX;
     l.panelWidth = windowWidth - l.panelX - 8.f;
 
+    // 24.2 screen recomposition: one card surface behind the right stack.
+    // A chat-less card stack (local play) ends under its action row.
+    const float cardTop = 8.f;
+    float cardBottom = windowHeight - 8.f;
+    const bool cardStackOnly = options.cards && !options.chat;
+
     // Card stack (Hud family): the fixed vertical table games have always
     // drawn — opponent band, status, separator, "Moves" header, move list,
     // nav buttons, shared action row.
@@ -41,6 +47,8 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
         // First action row sits just below the nav buttons.
         l.actionRowY = l.navRow.position.y + l.navRow.size.y + 4.f;
         l.actionRowH = 30.f;
+        if (cardStackOnly)
+            cardBottom = l.actionRowY + l.actionRowH + 12.f;
 
         // Card bands frame the four card rows (name at +6, captured at
         // +28 inside each 44-px band).
@@ -189,6 +197,10 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
         l.lessonBackY = 520.f;
         l.hintY = windowHeight - 40.f;
     }
+
+    l.panelCard = sf::FloatRect(
+        sf::Vector2f(l.panelX - 8.f, cardTop),
+        sf::Vector2f(windowWidth - l.panelX + 4.f, cardBottom - cardTop));
 
     return l;
 }

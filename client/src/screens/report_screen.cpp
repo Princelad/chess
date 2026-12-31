@@ -328,6 +328,10 @@ void ReportScreen::draw(sf::RenderWindow& window)
     boardView_.drawLabels(window, font);
     boardView_.drawPieces(window, font, shown, app_);
 
+    // 24.2: shared card surface behind the report stack.
+    Panel panelCard(panelLayout_.panelCard);
+    panelCard.draw(window);
+
     navigator_.draw(window, font);
 
     const float barX = panelLayout_.panelX + panelLayout_.accuracyLabelW;

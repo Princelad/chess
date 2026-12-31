@@ -12,6 +12,7 @@
 #include "ui/theme.h"
 #include "version.h"
 #include "widgets/layout.h"
+#include "widgets/panel.h"
 
 #include <cstdlib>
 
@@ -141,6 +142,13 @@ void MenuScreen::update(float /*dtSec*/) {}
 void MenuScreen::draw(sf::RenderWindow& window)
 {
     auto& font = app_.font();
+
+    // 24.2: centered card behind the title, entries and hint.
+    constexpr float CardW = 420.f;
+    Panel card(sf::FloatRect(
+        {offsetX_ + (App::WindowWidth - CardW) / 2.f, 48.f},
+        {CardW, 580.f}));
+    card.draw(window);
 
     auto titleBounds = title_.bounds(font);
     title_.setPosition({

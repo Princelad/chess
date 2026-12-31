@@ -287,6 +287,7 @@ Library targets: `chesscore` (rules), `chessnet` (protocol), `chessdb` (SQLite p
   - **Re-triaged (not bugs):** the fair-play heuristic runs on every archived game (proxy only, no automatic ban) — accepted by design; `DailyGameScreen` clearing stale staged input only via `applyState` on draw actions and `resign` ignoring its timestamp (expiry is now handled by `expireIfDue`) are minor/covered.
 
 - **Adaptive canvas + crisp text (24.1 follow-up):** `client/src/canvas_layout.h` is the pure metrics/layout source — logical height stays 640, logical width is `max(960, 640 * pixelW / pixelH)`, and `scale = min(pixelW / width, pixelH / 640)`, so wide windows fill edge-to-edge while narrow windows keep the 960x640 letterbox. `App::updateCanvas` recomputes metrics, calls `ui::setRenderScale(scale)`, rebuilds the view, and calls `Screen::relayout()` on the current + back-stack screens ONLY when logical width changes. `relayout()` repositions widgets/recomposes layouts and must NEVER rebuild screens or reset game/network/engine/selection state. All text goes through `ui::ScaledText` (`ui/text.h`), which rasterizes glyphs at the physical scale and draws them at the inverse scale while reporting logical bounds; raw `sf::Text` lives only there. Board screens keep the 600px board at (20,20) and pass `app_.canvasWidth()` into `composeBoardLayout` (the composer remains the single writer); 960-composed screens offset by `canvas::baseOffsetX`, list panels center via `canvas::centeredX`, Hub/Settings use width formulas from `canvas_layout.h`, and help overlays/dims use `canvasWidth()`. High-contrast, reduced-motion, i18n, token-audit, graveyard and connection-pump contracts are unchanged.
+- **Screen recomposition (24.2):** `Panel`'s default fill/outline is now the list-screen card recipe (`ui::pal::bgPanel` + `ui::overlay::panelStroke`); darker insets pass their own fill explicitly. `composeBoardLayout` emits `panelCard` (single writer for every board screen's right stack: 8 px inset full height, or ending under the action row on the chat-less local-game stack), and `Hud`/Analysis/Report/Puzzle/Rush/Lesson/DailyGame draw it; hub, menu and persona select draw local cards around their existing widget rects (hub tool rows moved down 20 px to sit inside their card). No new labels were introduced, so `ui::strings` is unchanged. `v2.7.0` is the phase-24 release version.
 
 ## 0x88 board reference
 
@@ -341,6 +342,6 @@ SemVer-style, pre-1.0: MINOR bump per phase, PATCH for bugfixes within a phase. 
 | 22 — Daily / correspondence chess | `v2.5.0` | done |
 | Round-14 bug audit | `v2.5.1` | done |
 | 23 — Platform, accessibility & fair play | `v2.6.0` | done |
-| 24 — UI/visual overhaul | `v2.7.0` | planned |
+| 24 — UI/visual overhaul | `v2.7.0` | done |
 | 25 — Analysis workbench | `v2.8.0` | planned |
 | 26 — Polish & test gaps | `v2.9.0` | planned |
