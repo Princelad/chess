@@ -130,8 +130,8 @@ if(BUILD_TESTING)
         set(_mock_copy_commands)
         foreach(_mock_stem
                 mock_engine_fen mock_engine_none mock_engine_once
-                mock_engine_stale mock_engine_slow mock_engine_mute
-                mock_engine_late_die)
+                mock_engine_stale mock_engine_multipv mock_engine_slow
+                mock_engine_mute mock_engine_late_die)
             list(APPEND _mock_copy_commands COMMAND ${CMAKE_COMMAND} -E copy
                 $<TARGET_FILE:mock_engine>
                 $<TARGET_FILE_DIR:mock_engine>/${_mock_stem}${CMAKE_EXECUTABLE_SUFFIX})
