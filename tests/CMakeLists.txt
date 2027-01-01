@@ -99,6 +99,7 @@ if(BUILD_TESTING)
         client/move_quality_test.cpp
         client/analysis_notes_test.cpp
         client/analysis_lines_test.cpp
+        client/board_edit_test.cpp
         client/game_review_test.cpp
         client/study_test.cpp
         client/rush_test.cpp

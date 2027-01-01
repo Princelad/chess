@@ -4,8 +4,10 @@
 #include "board_layout.h"
 #include "boardview.h"
 #include "analysis_lines.h"
+#include "board_edit.h"
 #include "board_interaction.h"
 #include "eval_harness.h"
+#include "promo_state.h"
 #include "widgets/button.h"
 #include "widgets/checkbox.h"
 #include "widgets/label.h"
@@ -68,8 +70,28 @@ private:
     int explorerRowAt(float y) const;
     void exploreMove(const std::string& san);
     void previewLine(const std::vector<std::string>& uci);
-    void clearExploreLine();
+    void clearScratch();
+    void invalidateExplorerCache();
     const Board& shownBoard() const;
+
+    // 25.3 free play + board editing: scratch board input, promotion picker,
+    // FEN row and scratch-position annotation keying.
+    void loadFenFromField();
+    void pasteFen();
+    void selectPiece(int file, int rank);
+    void deselect();
+    bool ownPieceAt(int file, int rank) const;
+    void tryScratchMove(int targetFile, int targetRank);
+    void applyScratchMove(const chess::Move& m);
+    void buildPromotion(int fromFile, int fromRank, int toFile, int toRank);
+    void applyPromotionMove(chess::PieceType type);
+    void cancelPromotion();
+    void clearBoardInput();
+    PromoCell promoCell(int index) const;
+    std::optional<chess::PieceType> promoTypeForKey(sf::Keyboard::Key key) const;
+    std::string scratchNotesKey() const;
+    void syncScratchNotes();
+    void saveScratchNotes();
 
     // 16.4 annotation editing + persistence (client-local config).
     void loadNotes();
@@ -164,8 +186,25 @@ private:
     std::string explorerRequestFen_;
     std::string explorerNote_;
     bool explorerWaiting_ = false;
-    std::optional<Board> exploreBoard_;
-    int exploreBasePly_ = 0;
+    boardedit::Line scratch_;
+    int scratchBasePly_ = 0;
+
+    // 25.3: left-board scratch input + promotion picker.
+    DragTracker drag_;
+    std::optional<std::pair<int, int>> dragFrom_;
+    std::optional<PromotionState> promo_;
+    int promoHover_ = -1;
+    sf::Vector2f cursor_{0.f, 0.f};
+    BoardAnnotations scratchNotes_;
+    std::string scratchNotesKey_;
+
+    // 25.3 free-play controls: Undo/Reset/Game line row + FEN field row.
+    Button freeUndoBtn_;
+    Button freeResetBtn_;
+    Button gameLineBtn_;
+    TextField fenField_;
+    Button loadFenBtn_;
+    Button pasteFenBtn_;
 
     // 21.3 PGN import / study row: one field serves both (a path for Import,
     // a study name for Save/Open) with a timed status in the hint line.
