@@ -3,6 +3,7 @@
 #include "analysis_notes.h"
 #include "connection_pump.h"
 #include "explorer_format.h"
+#include "game_review.h"
 #include "move_quality.h"
 #include "study.h"
 #include "ui/strings.h"
@@ -165,6 +166,19 @@ AnalysisScreen::AnalysisScreen(App& app,
     openStudyBtn_.setStyle(compact);
     openStudyBtn_.setOnClick([this] { openStudy(pathField_.text()); });
 
+    // 25.2 whole-game review controls reuse the title/info rows' right side.
+    reviewBtn_.setLabel(tr("Review"));
+    reviewBtn_.setStyle(compact);
+    reviewBtn_.setOnClick([this] { startReview(); });
+    prevMistakeBtn_.setLabel(tr("Prev mistake"));
+    prevMistakeBtn_.setStyle(compact);
+    prevMistakeBtn_.setEnabled(false);
+    prevMistakeBtn_.setOnClick([this] { jumpToMistake(false); });
+    nextMistakeBtn_.setLabel(tr("Next mistake"));
+    nextMistakeBtn_.setStyle(compact);
+    nextMistakeBtn_.setEnabled(false);
+    nextMistakeBtn_.setOnClick([this] { jumpToMistake(true); });
+
     const char* envPath = std::getenv("CHESS_ENGINE_PATH");
     std::string enginePath = envPath ? envPath : "stockfish";
     engine_ = std::make_unique<uci::UciEngine>(enginePath);
@@ -207,6 +221,7 @@ AnalysisScreen::AnalysisScreen(App& app,
 
 AnalysisScreen::~AnalysisScreen()
 {
+    app_.evalHarness().stop();
     if (engine_) engine_->quit();
 }
 
@@ -242,6 +257,21 @@ void AnalysisScreen::layoutPanel()
     linesToggle_.setRect(sf::FloatRect(
         sf::Vector2f(panelLayout_.panelX + 2.f * (cellW + Gap), y),
         sf::Vector2f(cellW, 20.f)));
+
+    const float right = panelLayout_.panelX + panelLayout_.panelWidth;
+    constexpr float ReviewW = 84.f;
+    reviewBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(right - ReviewW, panelLayout_.analysisTitleY),
+        sf::Vector2f(ReviewW, 20.f)));
+    constexpr float MistakeW = 96.f;
+    constexpr float MistakeGap = 4.f;
+    nextMistakeBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(right - MistakeW, panelLayout_.analysisInfoY),
+        sf::Vector2f(MistakeW, 20.f)));
+    prevMistakeBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(right - 2.f * MistakeW - MistakeGap,
+                     panelLayout_.analysisInfoY),
+        sf::Vector2f(MistakeW, 20.f)));
 
     layoutIoRow();
 }
@@ -323,13 +353,24 @@ void AnalysisScreen::loadGame(Board initialBoard, std::vector<chess::Move> moves
     notesHash_ = notes::gameHash(startFen, sanMoves);
     key_ = evalKeyFor(0, startFen, sanMoves);
     clearExploreLine();
+    app_.evalHarness().stop();
+    reviewStarted_ = false;
+    lastReviewDone_ = -1;
+    seededNodes_ = 0;
+    lastReviewState_ = EvalState::Idle;
+    reviewState_ = EvalState::Idle;
+    reviewDone_ = 0;
+    reviewTotal_ = 0;
+    mistakes_.clear();
+    prevMistakeBtn_.setEnabled(false);
+    nextMistakeBtn_.setEnabled(false);
+    reviewBtn_.setEnabled(true);
 
     navigator_.setGame(std::move(initialBoard), std::move(moves),
                        std::move(sanMoves));
     navigator_.goEnd();
     navigator_.setClassLayer(std::vector<signed char>{});
     classLayer_.clear();
-    classLayerFetched_ = false;
 
     // Audit 13: the engine callback writes evals_/evalDone_ under evalMutex_
     // on the UCI reader thread; a bare reassign here would free the strings
@@ -529,41 +570,112 @@ void AnalysisScreen::openStudy(const std::string& name)
     setStatus(format("Opened study '{0}'", {name}));
 }
 
-void AnalysisScreen::refreshClassLayer()
+void AnalysisScreen::startReview()
 {
-    if (classLayerFetched_) return;
+    if (navigator_.totalPlies() == 0) {
+        setStatus(tr("No moves to review"));
+        return;
+    }
     EvalHarness& harness = app_.evalHarness();
-    if (harness.progress(key_).state != EvalState::Done) return;
-    classLayerFetched_ = true;
-    // Cached-only: a report computed elsewhere (post-game report screen)
-    // colors this replay for free; nothing is spawned from here.
-    if (auto report = harness.report(key_)) {
-        classLayer_ = quality::classLayerFor(
-            *report, navigator_.initialBoard(), navigator_.moves(),
-            navigator_.sans(), quality::bookPlies(navigator_.sans()));
-        navigator_.setClassLayer(classLayer_);
+    if (!harness.ensureEngine() || !harness.hasEngine()) {
+        setStatus(tr("No chess engine found - review unavailable"));
+        return;
+    }
+    auto nodes = evalNodes(navigator_.initialBoard().toFen(),
+                           navigator_.sans());
+    if (!nodes) {
+        setStatus(tr("This game's moves cannot be analyzed"));
+        return;
+    }
+    // One worker job at a time: start() on a busy harness is a no-op, so
+    // park any other key's job first (its cached nodes resume later).
+    harness.stop();
+    harness.start(key_, std::move(*nodes), kEvalMovetimeMs);
+    reviewStarted_ = true;
+}
 
-        // Seed the eval graph + arrow data from the cached report (per-node
-        // evals ride the mover's seat exactly like the live engine's info).
-        {
-            std::lock_guard<std::mutex> lock(evalMutex_);
-            const int count = std::min<int>(
-                static_cast<int>(report->nodes.size()),
-                static_cast<int>(evals_.size()));
-            for (int i = 0; i < count; ++i) {
-                const auto& ne = report->evals[i].eval;
-                evals_[i].score_cp = ne.scoreCp;
-                evals_[i].isMate = ne.isMate;
-                evals_[i].mateIn = ne.mateIn;
-                // SAN -> UCI for the arrow renderer (full PV is not cached).
-                if (auto board = Board::fromFen(report->nodes[i].fen)) {
-                    if (auto move = san::fromSan(*board, ne.bestSan))
-                        evals_[i].bestMove = toUci(*move);
-                }
-                evalDone_[i] = true;
+void AnalysisScreen::applyReviewSnapshot(const EvalReport& report)
+{
+    auto snapshot = review::build(
+        report, navigator_.initialBoard(), navigator_.moves(),
+        navigator_.sans(), quality::bookPlies(navigator_.sans()));
+    if (!snapshot.classLayer.empty()) {
+        classLayer_ = std::move(snapshot.classLayer);
+        navigator_.setClassLayer(classLayer_);
+    }
+    mistakes_ = std::move(snapshot.mistakes);
+
+    // Seed eval graph/arrow data from newly valid report nodes (per-node
+    // evals ride the mover's seat exactly like the live engine's info).
+    int valid = 0;
+    while (valid < static_cast<int>(report.evals.size())
+           && report.evals[static_cast<std::size_t>(valid)].valid)
+        ++valid;
+    std::lock_guard<std::mutex> lock(evalMutex_);
+    const int limit = std::min<int>(valid, static_cast<int>(evals_.size()));
+    for (int i = seededNodes_; i < limit; ++i) {
+        const auto& ne = report.evals[static_cast<std::size_t>(i)].eval;
+        evals_[static_cast<std::size_t>(i)].score_cp = ne.scoreCp;
+        evals_[static_cast<std::size_t>(i)].isMate = ne.isMate;
+        evals_[static_cast<std::size_t>(i)].mateIn = ne.mateIn;
+        // SAN -> UCI for the arrow renderer (full PV is not cached).
+        if (static_cast<std::size_t>(i) < report.nodes.size()) {
+            if (auto board = Board::fromFen(
+                    report.nodes[static_cast<std::size_t>(i)].fen)) {
+                if (auto move = san::fromSan(*board, ne.bestSan))
+                    evals_[static_cast<std::size_t>(i)].bestMove =
+                        toUci(*move);
             }
         }
+        evalDone_[static_cast<std::size_t>(i)] = true;
     }
+    seededNodes_ = std::max(seededNodes_, limit);
+}
+
+void AnalysisScreen::pollReview()
+{
+    EvalHarness& harness = app_.evalHarness();
+    const auto progress = harness.progress(key_);
+    reviewState_ = progress.state;
+    reviewDone_ = progress.done;
+    reviewTotal_ = progress.total;
+    reviewBtn_.setEnabled(progress.state != EvalState::Running);
+
+    if (progress.state == EvalState::Running) {
+        reviewStarted_ = true;
+    } else if (progress.state == EvalState::Done
+               && lastReviewState_ != EvalState::Done) {
+        if (reviewStarted_) {
+            setStatus(tr("Review complete"));
+            reviewStarted_ = false;
+        }
+    } else if (progress.state == EvalState::Failed
+               && lastReviewState_ != EvalState::Failed) {
+        setStatus(tr("Review failed - press Review to retry"));
+        reviewStarted_ = false;
+    }
+
+    // Partial reports classify the completed move pairs as they stream in;
+    // a cached Done report seeds everything on the first poll.
+    if (progress.done > lastReviewDone_) {
+        if (auto report = harness.report(key_)) {
+            applyReviewSnapshot(*report);
+            lastReviewDone_ = progress.done;
+        }
+    }
+    lastReviewState_ = progress.state;
+    const bool hasMistakes = !mistakes_.empty();
+    prevMistakeBtn_.setEnabled(hasMistakes);
+    nextMistakeBtn_.setEnabled(hasMistakes);
+}
+
+void AnalysisScreen::jumpToMistake(bool forward)
+{
+    const int target = review::jumpMistake(
+        mistakes_, navigator_.currentPly(), forward);
+    if (target < 0) return;
+    clearExploreLine();
+    navigator_.goToPly(target);
 }
 
 void AnalysisScreen::syncHighlights()
@@ -728,6 +840,11 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     if (explorerToggle_.handleEvent(event, local)) return;
     if (linesToggle_.handleEvent(event, local)) return;
 
+    // 25.2 review + mistake jump controls.
+    if (reviewBtn_.handleEvent(event, local)) return;
+    if (prevMistakeBtn_.handleEvent(event, local)) return;
+    if (nextMistakeBtn_.handleEvent(event, local)) return;
+
     // 21.3 import/study buttons.
     if (importBtn_.handleEvent(event, local)) return;
     if (saveStudyBtn_.handleEvent(event, local)) return;
@@ -847,7 +964,7 @@ void AnalysisScreen::update(float dtSec)
     if (exploreBoard_ && navigator_.currentPly() != exploreBasePly_)
         clearExploreLine();
     refreshExplorer();
-    refreshClassLayer();
+    pollReview();
 
     if (!engineReady_ || !engine_) return;
 
@@ -922,6 +1039,9 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     pvToggle_.draw(window, font);
     explorerToggle_.draw(window, font);
     linesToggle_.draw(window, font);
+    reviewBtn_.draw(window, font);
+    prevMistakeBtn_.draw(window, font);
+    nextMistakeBtn_.draw(window, font);
     pathField_.draw(window, font);
     importBtn_.draw(window, font);
     saveStudyBtn_.draw(window, font);
@@ -937,9 +1057,18 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
                   std::to_string(navigator_.totalPlies())}));
     plyLabel_.draw(window, font);
 
-    hint_.setText(statusSec_ > 0.f
-        ? safeTruncate(statusText_, 48) : tr("Esc: back"));
-    hint_.setColor(statusSec_ > 0.f ? ui::pal::textMuted : ui::pal::stroke);
+    if (statusSec_ > 0.f) {
+        hint_.setText(safeTruncate(statusText_, 48));
+        hint_.setColor(ui::pal::textMuted);
+    } else if (reviewState_ == EvalState::Running) {
+        const std::string progress = format("Analyzing {0} / {1}",
+            {std::to_string(reviewDone_), std::to_string(reviewTotal_)});
+        hint_.setText(safeTruncate(progress, 48));
+        hint_.setColor(ui::pal::textMuted);
+    } else {
+        hint_.setText(tr("Esc: back"));
+        hint_.setColor(ui::pal::stroke);
+    }
     hint_.draw(window, font);
 }
 
