@@ -19,6 +19,9 @@
 #include <chess/uci_move.h>
 #include <chess/variant.h>
 
+#include <SFML/System/String.hpp>
+#include <SFML/Window/Clipboard.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -127,7 +130,7 @@ AnalysisScreen::AnalysisScreen(App& app,
         if (on)
             linesToggle_.setChecked(false);
         else
-            clearExploreLine();
+            clearScratch();
     });
 
     // 25.1 Multi-PV: top engine lines replace the move grid (explorer parity).
@@ -140,7 +143,7 @@ AnalysisScreen::AnalysisScreen(App& app,
         app_.config().save();
         if (on) {
             explorerToggle_.setChecked(false);
-            clearExploreLine();
+            clearScratch();
         }
     });
 
@@ -178,6 +181,41 @@ AnalysisScreen::AnalysisScreen(App& app,
     nextMistakeBtn_.setStyle(compact);
     nextMistakeBtn_.setEnabled(false);
     nextMistakeBtn_.setOnClick([this] { jumpToMistake(true); });
+
+    // 25.3 free play + board editing controls.
+    freeUndoBtn_.setLabel(tr("Undo"));
+    freeUndoBtn_.setStyle(compact);
+    freeUndoBtn_.setEnabled(false);
+    freeUndoBtn_.setOnClick([this] {
+        if (scratch_.active() && scratch_.undo()) {
+            cancelPromotion();
+            clearBoardInput();
+        }
+    });
+    freeResetBtn_.setLabel(tr("Reset"));
+    freeResetBtn_.setStyle(compact);
+    freeResetBtn_.setEnabled(false);
+    freeResetBtn_.setOnClick([this] {
+        if (!scratch_.active()) return;
+        scratch_.reset();
+        cancelPromotion();
+        clearBoardInput();
+    });
+    gameLineBtn_.setLabel(tr("Game line"));
+    gameLineBtn_.setStyle(compact);
+    gameLineBtn_.setEnabled(false);
+    gameLineBtn_.setOnClick([this] { clearScratch(); });
+
+    fenField_.setPlaceholder(tr("FEN"));
+    fenField_.setMaxLength(120);
+    fenField_.setInputMode(InputMode::Utf8);
+    fenField_.setOnCommit([this] { loadFenFromField(); });
+    loadFenBtn_.setLabel(tr("Load"));
+    loadFenBtn_.setStyle(compact);
+    loadFenBtn_.setOnClick([this] { loadFenFromField(); });
+    pasteFenBtn_.setLabel(tr("Paste"));
+    pasteFenBtn_.setStyle(compact);
+    pasteFenBtn_.setOnClick([this] { pasteFen(); });
 
     const char* envPath = std::getenv("CHESS_ENGINE_PATH");
     std::string enginePath = envPath ? envPath : "stockfish";
@@ -273,6 +311,33 @@ void AnalysisScreen::layoutPanel()
                      panelLayout_.analysisInfoY),
         sf::Vector2f(MistakeW, 20.f)));
 
+    // 25.3 free-play row: three equal cells (Undo / Reset / Game line).
+    const float fw = (panelLayout_.panelWidth - 2.f * Gap) / 3.f;
+    const float fy = panelLayout_.freeButtonsY;
+    freeUndoBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX, fy), sf::Vector2f(fw, 20.f)));
+    freeResetBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + fw + Gap, fy),
+        sf::Vector2f(fw, 20.f)));
+    gameLineBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + 2.f * (fw + Gap), fy),
+        sf::Vector2f(fw, 20.f)));
+
+    // FEN row: field plus Load / Paste buttons.
+    constexpr float FenBtnW = 52.f;
+    const float fieldW = panelLayout_.panelWidth - 2.f * (FenBtnW + Gap);
+    const float feny = panelLayout_.fenFieldY;
+    fenField_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX, feny),
+        sf::Vector2f(fieldW, 22.f)));
+    loadFenBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + fieldW + Gap, feny + 1.f),
+        sf::Vector2f(FenBtnW, 20.f)));
+    pasteFenBtn_.setRect(sf::FloatRect(
+        sf::Vector2f(panelLayout_.panelX + fieldW + 2.f * (FenBtnW + Gap),
+                     feny + 1.f),
+        sf::Vector2f(FenBtnW, 20.f)));
+
     layoutIoRow();
 }
 
@@ -352,7 +417,8 @@ void AnalysisScreen::loadGame(Board initialBoard, std::vector<chess::Move> moves
     const std::string startFen = initialBoard.toFen();
     notesHash_ = notes::gameHash(startFen, sanMoves);
     key_ = evalKeyFor(0, startFen, sanMoves);
-    clearExploreLine();
+    clearScratch();
+    fenField_.setText("");
     app_.evalHarness().stop();
     reviewStarted_ = false;
     lastReviewDone_ = -1;
@@ -674,18 +740,31 @@ void AnalysisScreen::jumpToMistake(bool forward)
     const int target = review::jumpMistake(
         mistakes_, navigator_.currentPly(), forward);
     if (target < 0) return;
-    clearExploreLine();
+    clearScratch();
     navigator_.goToPly(target);
 }
 
 void AnalysisScreen::syncHighlights()
 {
     const Board& shown = shownBoard();
-    // A scratch explorer line has no navigator move to highlight.
-    hl_.lastMoveFrom = exploreBoard_
-        ? std::optional<std::pair<int, int>>{} : navigator_.lastMoveFrom();
-    hl_.lastMoveTo = exploreBoard_
-        ? std::optional<std::pair<int, int>>{} : navigator_.lastMoveTo();
+    hl_.lastMoveFrom.reset();
+    hl_.lastMoveTo.reset();
+    if (scratch_.active()) {
+        if (!scratch_.moves().empty()) {
+            const chess::Move& last = scratch_.moves().back();
+            if (!last.isDrop() && last.from != SquareNone) {
+                hl_.lastMoveFrom = {
+                    static_cast<int>(chess::fileOf(last.from)),
+                    static_cast<int>(chess::rankOf(last.from))};
+                hl_.lastMoveTo = {
+                    static_cast<int>(chess::fileOf(last.to)),
+                    static_cast<int>(chess::rankOf(last.to))};
+            }
+        }
+    } else {
+        hl_.lastMoveFrom = navigator_.lastMoveFrom();
+        hl_.lastMoveTo = navigator_.lastMoveTo();
+    }
     Color stm = shown.sideToMove();
     hl_.checkSquare = chess::inCheck(shown, stm)
         ? findKingSquare(shown, stm)
@@ -694,7 +773,7 @@ void AnalysisScreen::syncHighlights()
 
 const Board& AnalysisScreen::shownBoard() const
 {
-    return exploreBoard_ ? *exploreBoard_ : navigator_.board();
+    return scratch_.active() ? scratch_.board() : navigator_.board();
 }
 
 void AnalysisScreen::refreshExplorer()
@@ -751,51 +830,268 @@ int AnalysisScreen::explorerRowAt(float y) const
     return index;
 }
 
-void AnalysisScreen::exploreMove(const std::string& san)
+void AnalysisScreen::invalidateExplorerCache()
 {
-    const Board base = shownBoard();
-    const auto move = san::fromSan(base, san);
-    if (!move) return;
-    if (!exploreBoard_) {
-        exploreBoard_ = base;
-        exploreBasePly_ = navigator_.currentPly();
-    }
-    exploreBoard_->makeMove(*move);
-    // The loaded rows belong to the position before this move.
     explorerRows_.clear();
     explorerReplyFen_.clear();
     explorerRequestFen_.clear();
     explorerWaiting_ = false;
     explorerNote_.clear();
+}
+
+void AnalysisScreen::exploreMove(const std::string& san)
+{
+    const Board& base = shownBoard();
+    const auto move = san::fromSan(base, san);
+    if (!move) return;
+    if (!scratch_.active()) {
+        scratch_.start(base);
+        scratchBasePly_ = navigator_.currentPly();
+    }
+    if (!scratch_.play(*move)) return;
+    deselect();
+    invalidateExplorerCache();
 }
 
 void AnalysisScreen::previewLine(const std::vector<std::string>& uci)
 {
     if (uci.empty()) return;
-    Board scratch = navigator_.board();
+    boardedit::Line preview;
+    preview.start(navigator_.board());
     for (const std::string& token : uci) {
-        auto move = chess::fromUci(scratch, token);
+        auto move = chess::fromUci(preview.board(), token);
         if (!move) return;
-        scratch.makeMove(*move);
+        if (!preview.play(*move)) return;
     }
-    exploreBoard_ = scratch;
-    exploreBasePly_ = navigator_.currentPly();
-    explorerRows_.clear();
-    explorerReplyFen_.clear();
-    explorerRequestFen_.clear();
-    explorerWaiting_ = false;
-    explorerNote_.clear();
+    scratch_ = std::move(preview);
+    scratchBasePly_ = navigator_.currentPly();
+    deselect();
+    invalidateExplorerCache();
 }
 
-void AnalysisScreen::clearExploreLine()
+void AnalysisScreen::clearScratch()
 {
-    if (!exploreBoard_) return;
-    exploreBoard_.reset();
-    explorerRows_.clear();
-    explorerReplyFen_.clear();
-    explorerRequestFen_.clear();
-    explorerWaiting_ = false;
-    explorerNote_.clear();
+    const bool wasActive = scratch_.active();
+    scratch_.clear();
+    scratchBasePly_ = navigator_.currentPly();
+    promo_.reset();
+    promoHover_ = -1;
+    clearBoardInput();
+    deselect();
+    scratchNotes_.clear();
+    scratchNotesKey_.clear();
+    if (wasActive)
+        invalidateExplorerCache();
+}
+
+void AnalysisScreen::loadFenFromField()
+{
+    auto parsed = boardedit::parseFen(fenField_.text(),
+        navigator_.initialBoard().variant());
+    if (!parsed) {
+        setStatus(tr("That FEN is not valid"));
+        return;
+    }
+    scratch_.start(*parsed);
+    scratchBasePly_ = navigator_.currentPly();
+    promo_.reset();
+    promoHover_ = -1;
+    clearBoardInput();
+    deselect();
+    invalidateExplorerCache();
+    scratchNotes_.clear();
+    scratchNotesKey_.clear();
+    fenField_.setFocused(false);
+}
+
+void AnalysisScreen::pasteFen()
+{
+    fenField_.setText(sf::Clipboard::getString().toAnsiString());
+    loadFenFromField();
+}
+
+void AnalysisScreen::selectPiece(int file, int rank)
+{
+    hl_.selectedSquare = {file, rank};
+    hl_.legalMoveTargets.clear();
+    const Square from = chess::squareOf(file, rank);
+    const auto moves = chess::generateLegalMoves(shownBoard());
+    for (const auto& m : moves) {
+        if (m.from == from)
+            hl_.legalMoveTargets.push_back({
+                static_cast<int>(chess::fileOf(m.to)),
+                static_cast<int>(chess::rankOf(m.to))});
+    }
+}
+
+void AnalysisScreen::deselect()
+{
+    hl_.selectedSquare.reset();
+    hl_.legalMoveTargets.clear();
+}
+
+bool AnalysisScreen::ownPieceAt(int file, int rank) const
+{
+    const Piece piece = shownBoard().pieceAt(chess::squareOf(file, rank));
+    return !piece.isNone() && piece.color == shownBoard().sideToMove();
+}
+
+void AnalysisScreen::tryScratchMove(int targetFile, int targetRank)
+{
+    if (!hl_.selectedSquare) return;
+    const Board& board = shownBoard();
+    const Square from = chess::squareOf(hl_.selectedSquare->first,
+                                        hl_.selectedSquare->second);
+    const Square to = chess::squareOf(targetFile, targetRank);
+    const auto moves = chess::generateLegalMoves(board);
+    const chess::Move* found = nullptr;
+    std::vector<chess::Move> promos;
+    for (const auto& m : moves) {
+        if (m.from == from && m.to == to) {
+            found = &m;
+            if (m.isPromotion()) promos.push_back(m);
+        }
+    }
+    if (!found) {
+        setStatus(tr("Illegal move"));
+        deselect();
+        return;
+    }
+    if (found->isPromotion()) {
+        if (app_.autoQueen()) {
+            if (auto qm = autoQueenMove(promos)) {
+                applyScratchMove(*qm);
+                return;
+            }
+        }
+        buildPromotion(hl_.selectedSquare->first, hl_.selectedSquare->second,
+                       targetFile, targetRank);
+        return;
+    }
+    applyScratchMove(*found);
+}
+
+void AnalysisScreen::applyScratchMove(const chess::Move& m)
+{
+    if (!scratch_.active()) {
+        scratch_.start(shownBoard());
+        scratchBasePly_ = navigator_.currentPly();
+    }
+    if (!scratch_.play(m)) {
+        deselect();
+        return;
+    }
+    promo_.reset();
+    promoHover_ = -1;
+    clearBoardInput();
+    deselect();
+    invalidateExplorerCache();
+}
+
+void AnalysisScreen::buildPromotion(int fromFile, int fromRank, int toFile,
+                                    int toRank)
+{
+    PromotionState ps;
+    ps.fromFile = fromFile;
+    ps.fromRank = fromRank;
+    ps.toFile = toFile;
+    ps.toRank = toRank;
+    const Square from = chess::squareOf(fromFile, fromRank);
+    const Square to = chess::squareOf(toFile, toRank);
+    for (const auto& m : chess::generateLegalMoves(shownBoard())) {
+        if (m.from == from && m.to == to && m.isPromotion())
+            ps.candidates.push_back(m);
+    }
+    promo_ = std::move(ps);
+    promoHover_ = -1;
+}
+
+void AnalysisScreen::applyPromotionMove(chess::PieceType type)
+{
+    if (!promo_) return;
+    for (const auto& m : promo_->candidates) {
+        if (m.promotion == type) {
+            const chess::Move chosen = m;
+            promo_.reset();
+            promoHover_ = -1;
+            applyScratchMove(chosen);
+            return;
+        }
+    }
+    cancelPromotion();
+}
+
+void AnalysisScreen::cancelPromotion()
+{
+    promo_.reset();
+    promoHover_ = -1;
+    deselect();
+}
+
+void AnalysisScreen::clearBoardInput()
+{
+    drag_.cancel();
+    dragFrom_.reset();
+}
+
+PromoCell AnalysisScreen::promoCell(int index) const
+{
+    if (!promo_)
+        return {{0.f, 0.f}, 0.f};
+    return promoStackCell(boardView_.squareSize(), boardView_.boardOrigin(),
+                          boardView_.isFlipped(), promo_->toFile,
+                          promo_->toRank, index);
+}
+
+std::optional<chess::PieceType>
+AnalysisScreen::promoTypeForKey(sf::Keyboard::Key key) const
+{
+    switch (key) {
+        case sf::Keyboard::Key::Q:
+        case sf::Keyboard::Key::Num1: return chess::PieceType::Queen;
+        case sf::Keyboard::Key::R:
+        case sf::Keyboard::Key::Num2: return chess::PieceType::Rook;
+        case sf::Keyboard::Key::B:
+        case sf::Keyboard::Key::Num3: return chess::PieceType::Bishop;
+        case sf::Keyboard::Key::N:
+        case sf::Keyboard::Key::Num4: return chess::PieceType::Knight;
+        default: return std::nullopt;
+    }
+}
+
+std::string AnalysisScreen::scratchNotesKey() const
+{
+    return "analysis."
+        + notes::gameHash(scratch_.root().toFen(), scratch_.sans())
+        + "." + std::to_string(scratch_.size());
+}
+
+void AnalysisScreen::syncScratchNotes()
+{
+    if (!scratch_.active()) {
+        scratchNotesKey_.clear();
+        scratchNotes_.clear();
+        return;
+    }
+    const std::string key = scratchNotesKey();
+    if (key == scratchNotesKey_) return;
+    scratchNotesKey_ = key;
+    scratchNotes_.clear();
+    const std::string value = app_.config().get(key);
+    if (!value.empty()) notes::decodeAnnotations(value, scratchNotes_);
+}
+
+void AnalysisScreen::saveScratchNotes()
+{
+    if (!scratch_.active()) return;
+    const std::string key = scratchNotesKey();
+    scratchNotesKey_ = key;
+    const std::string value = notes::encodeAnnotations(scratchNotes_);
+    if (value.empty())
+        app_.config().remove(key);
+    else
+        app_.config().set(key, value);
+    app_.config().save();
 }
 
 void AnalysisScreen::handleEvent(const sf::Event& event)
@@ -808,31 +1104,97 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     else if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>())
         local = app_.toLocal(rb->position);
 
-    // 21.3: the path/study field takes typed input first. While it holds the
-    // keyboard every key is the field's (the chat rule): Enter already fired
-    // the commit above, Escape steps out, everything else is ignored rather
-    // than stepping the navigator under a half-typed path.
-    if (pathField_.handleEvent(event, local)) return;
-    if (pathField_.isFocused()) {
+    // 21.3/25.3: both text fields take typed input first; only one may hold
+    // the keyboard. Enter fires the commit, Escape steps out, other keys
+    // are swallowed rather than stepping the navigator under a half-typed
+    // path/FEN.
+    if (pathField_.handleEvent(event, local)) {
+        fenField_.setFocused(false);
+        return;
+    }
+    if (fenField_.handleEvent(event, local)) {
+        pathField_.setFocused(false);
+        return;
+    }
+    if (pathField_.isFocused() || fenField_.isFocused()) {
         if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
-            if (kp->code == sf::Keyboard::Key::Escape)
+            if (kp->code == sf::Keyboard::Key::Escape) {
                 pathField_.setFocused(false);
+                fenField_.setFocused(false);
+            }
             return;
         }
     }
 
     if (const auto* kp = event.getIf<sf::Event::KeyPressed>()) {
         if (kp->code == sf::Keyboard::Key::Escape) {
-            // Esc backs out of a scratch explorer line before leaving.
-            if (exploreBoard_) {
-                clearExploreLine();
+            if (promo_) {
+                cancelPromotion();
+                return;
+            }
+            clearBoardInput();
+            // Esc backs out of free play to the game line before leaving.
+            if (scratch_.active()) {
+                clearScratch();
+                return;
+            }
+            if (hl_.selectedSquare) {
+                deselect();
                 return;
             }
             app_.goBack();
             return;
         }
+        if (promo_) {
+            if (kp->code == sf::Keyboard::Key::Space) {
+                cancelPromotion();
+                return;
+            }
+            if (auto t = promoTypeForKey(kp->code)) {
+                applyPromotionMove(*t);
+                return;
+            }
+            return;
+        }
         if (navigator_.handleEvent(event, {0.f, 0.f})) return;
         return;
+    }
+
+    // Promotion picker owns mouse input while open.
+    if (promo_) {
+        if (const auto* mm = event.getIf<sf::Event::MouseMoved>()) {
+            cursor_ = local;
+            promoHover_ = -1;
+            for (int i = 0; i < static_cast<int>(promo_->candidates.size()); ++i) {
+                auto cell = promoCell(i);
+                if (sf::FloatRect(cell.pos, {cell.size, cell.size}).contains(local)) {
+                    promoHover_ = i;
+                    break;
+                }
+            }
+            return;
+        }
+        if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
+            if (mb->button == sf::Mouse::Button::Left) {
+                for (int i = 0; i < static_cast<int>(promo_->candidates.size()); ++i) {
+                    auto cell = promoCell(i);
+                    if (sf::FloatRect(cell.pos, {cell.size, cell.size}).contains(local)) {
+                        applyPromotionMove(promo_->candidates[i].promotion);
+                        return;
+                    }
+                }
+                cancelPromotion();
+            } else if (mb->button == sf::Mouse::Button::Right) {
+                cancelPromotion();
+            }
+            return;
+        }
+        if (event.getIf<sf::Event::MouseButtonReleased>()) return;
+    }
+
+    if (event.getIf<sf::Event::MouseMoved>()) {
+        cursor_ = local;
+        if (drag_.isActive()) drag_.move(local.x, local.y);
     }
 
     // 16.4/21.1: the PV and explorer checkboxes share the toggle row.
@@ -844,6 +1206,13 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
     if (reviewBtn_.handleEvent(event, local)) return;
     if (prevMistakeBtn_.handleEvent(event, local)) return;
     if (nextMistakeBtn_.handleEvent(event, local)) return;
+
+    // 25.3 free-play controls + FEN row.
+    if (freeUndoBtn_.handleEvent(event, local)) return;
+    if (freeResetBtn_.handleEvent(event, local)) return;
+    if (gameLineBtn_.handleEvent(event, local)) return;
+    if (loadFenBtn_.handleEvent(event, local)) return;
+    if (pasteFenBtn_.handleEvent(event, local)) return;
 
     // 21.3 import/study buttons.
     if (importBtn_.handleEvent(event, local)) return;
@@ -895,13 +1264,37 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
         }
     }
 
-    // 16.4: right-mouse annotation editing over the shown position — a drag
-    // draws an arrow, a tap toggles a circle. Left mouse stays navigator-only.
+    // 25.3: left-mouse scratch board input (click / drag). Starting a move
+    // activates the scratch line; the navigator stays on its game ply.
     if (const auto* mb = event.getIf<sf::Event::MouseButtonPressed>()) {
-        if (mb->button == sf::Mouse::Button::Right && !exploreBoard_
-            && boardView_.pixelToSquare(local)) {
-            rightDrag_.press(local.x, local.y);
-            return;
+        if (mb->button == sf::Mouse::Button::Left) {
+            if (auto square = boardView_.pixelToSquare(local)) {
+                cursor_ = local;
+                drag_.press(local.x, local.y);
+                dragFrom_ = *square;
+                if (ownPieceAt(square->first, square->second)) {
+                    const bool sameSelected = hl_.selectedSquare
+                        && *hl_.selectedSquare == *square;
+                    const auto from = chess::squareOf(square->first,
+                                                      square->second);
+                    if (sameSelected
+                        && !selfCastleMove(shownBoard(), from))
+                        deselect();
+                    else
+                        selectPiece(square->first, square->second);
+                }
+                return;
+            }
+            drag_.cancel();
+            dragFrom_.reset();
+        } else if (mb->button == sf::Mouse::Button::Right) {
+            if (boardView_.pixelToSquare(local)) {
+                drag_.cancel();
+                dragFrom_.reset();
+                deselect();
+                rightDrag_.press(local.x, local.y);
+                return;
+            }
         }
     }
     if (event.getIf<sf::Event::MouseMoved>()) {
@@ -911,25 +1304,68 @@ void AnalysisScreen::handleEvent(const sf::Event& event)
         }
     }
     if (const auto* rb = event.getIf<sf::Event::MouseButtonReleased>()) {
+        if (rb->button == sf::Mouse::Button::Left && dragFrom_) {
+            const bool wasDragging = drag_.release();
+            auto square = boardView_.pixelToSquare(local);
+            cursor_ = local;
+            if (wasDragging) {
+                if (square && *square != *dragFrom_
+                    && ownPieceAt(dragFrom_->first, dragFrom_->second)) {
+                    selectPiece(dragFrom_->first, dragFrom_->second);
+                    tryScratchMove(square->first, square->second);
+                }
+            } else if (hl_.selectedSquare) {
+                if (square && *square == *hl_.selectedSquare) {
+                    const auto from = chess::squareOf(square->first,
+                                                      square->second);
+                    if (selfCastleMove(shownBoard(), from))
+                        tryScratchMove(square->first, square->second);
+                } else if (square && ownPieceAt(square->first, square->second)) {
+                    selectPiece(square->first, square->second);
+                } else if (square) {
+                    tryScratchMove(square->first, square->second);
+                } else {
+                    deselect();
+                }
+            }
+            dragFrom_.reset();
+            return;
+        }
         if (rb->button == sf::Mouse::Button::Right && rightDrag_.isActive()) {
             const bool dragged = rightDrag_.release();
-            const int ply = navigator_.currentPly();
             const auto from = boardView_.pixelToSquare(
                 {rightDrag_.pressX(), rightDrag_.pressY()});
             const auto to = boardView_.pixelToSquare(local);
-            if (ply >= 0 && ply < static_cast<int>(notes_.size()) && to) {
-                if (dragged && from && *from != *to)
-                    notes_[ply].addArrow(from->first, from->second,
-                                         to->first, to->second);
-                else if (!dragged)
-                    notes_[ply].toggleCircle(to->first, to->second);
-                saveCurrentNotes();
+            if (to) {
+                if (scratch_.active()) {
+                    syncScratchNotes();
+                    if (dragged && from && *from != *to)
+                        scratchNotes_.addArrow(from->first, from->second,
+                                               to->first, to->second);
+                    else if (!dragged)
+                        scratchNotes_.toggleCircle(to->first, to->second);
+                    saveScratchNotes();
+                } else {
+                    const int ply = navigator_.currentPly();
+                    if (ply >= 0 && ply < static_cast<int>(notes_.size())) {
+                        if (dragged && from && *from != *to)
+                            notes_[ply].addArrow(from->first, from->second,
+                                                 to->first, to->second);
+                        else if (!dragged)
+                            notes_[ply].toggleCircle(to->first, to->second);
+                        saveCurrentNotes();
+                    }
+                }
             }
             return;
         }
     }
 
-    if (navigator_.handleEvent(event, local)) return;
+    if (navigator_.handleEvent(event, local)) {
+        clearBoardInput();
+        deselect();
+        return;
+    }
 }
 
 void AnalysisScreen::update(float dtSec)
@@ -959,10 +1395,16 @@ void AnalysisScreen::update(float dtSec)
     if (statusSec_ > 0.f)
         statusSec_ = std::max(0.f, statusSec_ - dtSec);
     pathField_.update(dtSec);
+    fenField_.update(dtSec);
+
+    freeUndoBtn_.setEnabled(scratch_.active() && !scratch_.atRoot());
+    freeResetBtn_.setEnabled(scratch_.active() && !scratch_.atRoot());
+    gameLineBtn_.setEnabled(scratch_.active());
 
     // A navigator step (nav button / key / grid) ends the scratch line.
-    if (exploreBoard_ && navigator_.currentPly() != exploreBasePly_)
-        clearExploreLine();
+    if (scratch_.active() && navigator_.currentPly() != scratchBasePly_)
+        clearScratch();
+    syncScratchNotes();
     refreshExplorer();
     pollReview();
 
@@ -1015,25 +1457,85 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     boardView_.drawLabels(window, font);
     boardView_.drawPieces(window, font, shown, app_);
 
-    const int ply = navigator_.currentPly();
-    if (!exploreBoard_ && ply >= 0 && ply < static_cast<int>(notes_.size())
-        && !notes_[ply].empty())
-        boardView_.drawAnnotations(window, notes_[ply].arrows(),
-                                   notes_[ply].circles());
+    if (drag_.isDragging() && dragFrom_) {
+        Piece dragged = shown.pieceAt(
+            chess::squareOf(dragFrom_->first, dragFrom_->second));
+        if (!dragged.isNone())
+            boardView_.drawDraggedPiece(window, font, dragged, cursor_, app_);
+    }
 
-    // The engine evaluates the navigator position; while a scratch explorer
-    // line is on the board its bar/arrows would describe another position.
-    if (!exploreBoard_) {
+    syncScratchNotes();
+    if (scratch_.active()) {
+        if (!scratchNotes_.empty())
+            boardView_.drawAnnotations(window, scratchNotes_.arrows(),
+                                       scratchNotes_.circles());
+    } else {
+        const int ply = navigator_.currentPly();
+        if (ply >= 0 && ply < static_cast<int>(notes_.size())
+            && !notes_[ply].empty())
+            boardView_.drawAnnotations(window, notes_[ply].arrows(),
+                                       notes_[ply].circles());
+    }
+
+    // The engine evaluates the navigator position; while a scratch line is
+    // on the board its bar/arrows would describe another position.
+    if (!scratch_.active()) {
         drawEvalBar(window);
         drawBestMoveArrows(window);
     }
+
+    if (promo_) {
+        const Color promoColor = shown.sideToMove();
+        for (int i = 0; i < static_cast<int>(promo_->candidates.size()); ++i) {
+            auto c = promoCell(i);
+            sf::RectangleShape cell({c.size, c.size});
+            cell.setPosition(c.pos);
+            cell.setFillColor(ui::overlay::cellFill);
+            cell.setOutlineColor(ui::overlay::cellStroke);
+            cell.setOutlineThickness(ui::overlay::promoStrokeW);
+            window.draw(cell);
+
+            if (i == promoHover_) {
+                sf::RectangleShape hover({c.size, c.size});
+                hover.setPosition(c.pos);
+                hover.setFillColor(ui::overlay::cellHover);
+                window.draw(hover);
+            }
+
+            chess::PieceType pt = promo_->candidates[i].promotion;
+            float pieceSize = c.size * 0.8f;
+            float offset = (c.size - pieceSize) / 2.f;
+            if (app_.piecesLoaded()) {
+                const auto& tex = app_.pieceTexture(promoColor, pt);
+                sf::Sprite sprite(tex);
+                float scale = pieceSize / static_cast<float>(tex.getSize().x);
+                sprite.setScale({scale, scale});
+                sprite.setPosition({c.pos.x + offset, c.pos.y + offset});
+                window.draw(sprite);
+            } else {
+                const char letters[] = { 'P', 'N', 'B', 'R', 'Q', 'K' };
+                unsigned int letterSize = static_cast<unsigned int>(c.size * 0.5f);
+                if (letterSize < 12) letterSize = 12;
+                ui::ScaledText letter(font,
+                    std::string(1, letters[static_cast<int>(pt)]), letterSize);
+                letter.setFillColor(ui::overlay::cellGlyph);
+                auto lb = letter.getLocalBounds();
+                letter.setPosition({
+                    c.pos.x + (c.size - lb.size.x) / 2.f - lb.position.x,
+                    c.pos.y + (c.size - lb.size.y) / 2.f - lb.position.y
+                });
+                letter.draw(window);
+            }
+        }
+    }
+
     // 24.2: shared card surface behind the analysis stack.
     Panel panelCard(panelLayout_.panelCard);
     panelCard.draw(window);
     navigator_.draw(window, font);
     drawExplorer(window);
     drawLines(window);
-    if (!exploreBoard_)
+    if (!scratch_.active())
         drawEvalText(window);
     drawEvalGraph(window);
     pvToggle_.draw(window, font);
@@ -1042,6 +1544,12 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     reviewBtn_.draw(window, font);
     prevMistakeBtn_.draw(window, font);
     nextMistakeBtn_.draw(window, font);
+    freeUndoBtn_.draw(window, font);
+    freeResetBtn_.draw(window, font);
+    gameLineBtn_.draw(window, font);
+    fenField_.draw(window, font);
+    loadFenBtn_.draw(window, font);
+    pasteFenBtn_.draw(window, font);
     pathField_.draw(window, font);
     importBtn_.draw(window, font);
     saveStudyBtn_.draw(window, font);
@@ -1050,8 +1558,9 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
     resultLabel_.draw(window, font);
     analysisLabel_.draw(window, font);
 
-    plyLabel_.setText(exploreBoard_
-        ? tr("Exploring - Esc: return")
+    plyLabel_.setText(scratch_.active()
+        ? format("Free play - ply {0} - Esc: return",
+                 {std::to_string(scratch_.size())})
         : format("Position {0} / {1}",
                  {std::to_string(navigator_.currentPly()),
                   std::to_string(navigator_.totalPlies())}));
@@ -1065,6 +1574,9 @@ void AnalysisScreen::draw(sf::RenderWindow& window)
             {std::to_string(reviewDone_), std::to_string(reviewTotal_)});
         hint_.setText(safeTruncate(progress, 48));
         hint_.setColor(ui::pal::textMuted);
+    } else if (scratch_.active()) {
+        hint_.setText(tr("Esc: game line"));
+        hint_.setColor(ui::pal::stroke);
     } else {
         hint_.setText(tr("Esc: back"));
         hint_.setColor(ui::pal::stroke);

@@ -91,26 +91,28 @@ BoardLayout composeBoardLayout(float windowWidth, float windowHeight,
         l.analysisPlyY = 80.f;
 
         l.moveListTop = 130.f;
-        l.moveListBottom = 400.f;
+        l.moveListBottom = 370.f;
         l.moveList = sf::FloatRect(
             sf::Vector2f(l.panelX, l.moveListTop),
             sf::Vector2f(l.panelWidth, l.moveListBottom - l.moveListTop));
         l.navRowA = sf::FloatRect(
-            sf::Vector2f(l.panelX, 410.f),
+            sf::Vector2f(l.panelX, 380.f),
             sf::Vector2f(l.panelWidth, 30.f));
 
-        l.evalTextY = 450.f;
-        l.evalTurnY = l.evalTextY + 22.f;
+        l.evalTextY = 416.f;
+        l.evalTurnY = l.evalTextY + 18.f;
         // 16.4: eval graph strip (win% polyline with class markers) and the
-        // PV-arrows toggle under it; the hint keeps the bottom edge.
+        // PV-arrows toggle under it.
         l.evalGraphY = l.evalTurnY + 18.f;
-        l.evalGraphH = 44.f;
-        l.pvToggleY = l.evalGraphY + l.evalGraphH + 2.f;
-        // 21.3: two dense rows for PGN import / studies between the toggle
-        // and the bottom-edge hint (field, then the button trio).
-        l.ioFieldY = l.pvToggleY + 20.f;
-        l.ioButtonsY = l.ioFieldY + 24.f;
-        l.hintY = windowHeight - 40.f;
+        l.evalGraphH = 32.f;
+        l.pvToggleY = l.evalGraphY + l.evalGraphH + 4.f;
+        // 25.3: free-play controls (Undo/Reset/Game line) then the FEN row.
+        l.freeButtonsY = l.pvToggleY + 24.f;
+        l.fenFieldY = l.freeButtonsY + 24.f;
+        // 21.3: two dense rows for PGN import / studies above the hint.
+        l.ioFieldY = l.fenFieldY + 25.f;
+        l.ioButtonsY = l.ioFieldY + 25.f;
+        l.hintY = windowHeight - 28.f;
     }
 
     // Puzzle stack: header rows and a bottom-anchored column of action

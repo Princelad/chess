@@ -110,6 +110,8 @@ struct BoardLayout {
     float evalGraphY = 0.f;    // 16.4: win% polyline strip
     float evalGraphH = 0.f;
     float pvToggleY = 0.f;     // 16.4: PV-arrows checkbox row
+    float freeButtonsY = 0.f;  // 25.3: Undo / Reset / Game line row
+    float fenFieldY = 0.f;     // 25.3: FEN field + Load / Paste row
     float ioFieldY = 0.f;      // 21.3: PGN path / study name field
     float ioButtonsY = 0.f;    // 21.3: Import / Save / Open row
     float hintY = 0.f;

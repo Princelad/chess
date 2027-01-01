@@ -1259,8 +1259,8 @@ move/board editing in Analysis; suite green.
         per-move evals/class markers in the move list with jump-to-mistake
   - Tests: review stream/classification pins (pure modules)
 
-- [ ] **25.3 Free play + board editing**
-  - [ ] Play scratch moves on the board, undo/reset, load/paste FEN; return
+- [x] **25.3 Free play + board editing**
+  - [x] Play scratch moves on the board, undo/reset, load/paste FEN; return
         to the game line; annotations and explorer keep working
   - Tests: pure board-edit helpers + composer layout pins
 
@@ -1384,8 +1384,14 @@ work (details in the sections below and in the phase notes):
 - [ ] **25.1 Multi-PV limits** — line count is fixed at 3 (`analysis_lines::kMultiPv`,
       no Settings cycler); Lines panel rendering/click preview has no automated
       screen test (headless suite covers `multipv` parsing and `sanLine` only);
-      previews replay clicked SAN prefixes on the board via the shared scratch
-      board, not free play or the whole-game review (25.2/25.3).
+      previews replay clicked SAN prefixes on the shared scratch `boardedit::Line`.
+- [ ] **25.3 Free-play limits** — engine evaluation stays on the navigator
+      position (no engine analysis of free-play/FEN positions; eval bar,
+      arrows and text hide while the scratch line is shown); scratch lines
+      cannot be saved into studies/PGNs; promotion picker has no auto-queen
+      checkbox (the global `general.auto_queen` gate decides picker vs direct
+      queen); screen input/render has no automated test (pure `boardedit::Line`
+      + composer pins only).
 
 ### Marked done, but only partially shipped
 

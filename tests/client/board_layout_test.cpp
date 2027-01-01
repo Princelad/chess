@@ -149,22 +149,24 @@ TEST(BoardLayout, AnalysisStackShiftsTheTableAndAddsEvalSlot)
     EXPECT_FLOAT_EQ(l.analysisPlyY, 80.f);
 
     EXPECT_FLOAT_EQ(l.moveList.position.y, 130.f);
-    EXPECT_FLOAT_EQ(l.moveList.size.y, 270.f); // 400 - 130
-    EXPECT_FLOAT_EQ(l.navRowA.position.y, 410.f);
+    EXPECT_FLOAT_EQ(l.moveList.size.y, 240.f); // 370 - 130
+    EXPECT_FLOAT_EQ(l.navRowA.position.y, 380.f);
     EXPECT_FLOAT_EQ(l.navRowA.size.y, 30.f); // taller than the Hud's 26
 
-    EXPECT_FLOAT_EQ(l.evalTextY, 450.f);
-    EXPECT_FLOAT_EQ(l.evalTurnY, 472.f);
+    EXPECT_FLOAT_EQ(l.evalTextY, 416.f);
+    EXPECT_FLOAT_EQ(l.evalTurnY, 434.f);
     // 16.4: the eval graph strip and PV toggle slot between the eval text
-    // and the bottom-edge hint.
-    EXPECT_FLOAT_EQ(l.evalGraphY, 490.f);
-    EXPECT_FLOAT_EQ(l.evalGraphH, 44.f);
-    EXPECT_FLOAT_EQ(l.pvToggleY, 536.f);
-    // 21.3: the PGN/study field and button trio sit between the toggle row
-    // and the bottom-edge hint.
-    EXPECT_FLOAT_EQ(l.ioFieldY, 556.f);
-    EXPECT_FLOAT_EQ(l.ioButtonsY, 580.f);
-    EXPECT_FLOAT_EQ(l.hintY, WinH - 40.f); // 600
+    // and the free-play rows.
+    EXPECT_FLOAT_EQ(l.evalGraphY, 452.f);
+    EXPECT_FLOAT_EQ(l.evalGraphH, 32.f);
+    EXPECT_FLOAT_EQ(l.pvToggleY, 488.f);
+    // 25.3: free-play button row then FEN input row, then the 21.3 PGN/study
+    // field and button trio above the bottom-edge hint.
+    EXPECT_FLOAT_EQ(l.freeButtonsY, 512.f);
+    EXPECT_FLOAT_EQ(l.fenFieldY, 536.f);
+    EXPECT_FLOAT_EQ(l.ioFieldY, 561.f);
+    EXPECT_FLOAT_EQ(l.ioButtonsY, 586.f);
+    EXPECT_FLOAT_EQ(l.hintY, WinH - 28.f); // 612
 }
 
 TEST(BoardLayout, PuzzleStackBottomAnchorsTheActionColumn)
