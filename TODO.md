@@ -1254,8 +1254,8 @@ move/board editing in Analysis; suite green.
         depth/nodes, clickable SAN) in a panel beside the board
   - Tests: UCI `multipv` parsing against canned lines
 
-- [ ] **25.2 Whole-game review in Analysis**
-  - [ ] Run/stream `EvalHarness` over the loaded game from `AnalysisScreen`;
+- [x] **25.2 Whole-game review in Analysis**
+  - [x] Run/stream `EvalHarness` over the loaded game from `AnalysisScreen`;
         per-move evals/class markers in the move list with jump-to-mistake
   - Tests: review stream/classification pins (pure modules)
 
@@ -1376,6 +1376,11 @@ work (details in the sections below and in the phase notes):
 - [ ] **5.3 `OPPONENT_JOINED`** — serializable but never sent or handled.
 - [ ] **15.x input-parity tests** — not written; App navigation and 9.4
       glue residuals remain open.
+- [ ] **25.2 Review limits** — review budget is fixed (`kEvalMovetimeMs`, no
+      Settings cycler); class markers stream for completed move pairs only (the
+      last move is classified once the report is Done); the Review/Prev/Next
+      controls have no automated screen render test (pure `review::build` and
+      `review::jumpMistake` are covered headlessly).
 - [ ] **25.1 Multi-PV limits** — line count is fixed at 3 (`analysis_lines::kMultiPv`,
       no Settings cycler); Lines panel rendering/click preview has no automated
       screen test (headless suite covers `multipv` parsing and `sanLine` only);

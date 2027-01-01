@@ -74,7 +74,13 @@ private:
     // 16.4 annotation editing + persistence (client-local config).
     void loadNotes();
     void saveCurrentNotes();
-    void refreshClassLayer();
+
+    // 25.2 whole-game review: start/stream the harness report and jump to
+    // mistakes through the move list.
+    void startReview();
+    void pollReview();
+    void applyReviewSnapshot(const EvalReport& report);
+    void jumpToMistake(bool forward);
 
     // 21.3: PGN import + studies. loadGame swaps the whole replay identity
     // (notes hash, eval key, navigator, engine search) in place.
@@ -123,8 +129,20 @@ private:
     // 16.4: PV-arrows toggle + eval-graph chip source + annotations.
     Checkbox pvToggle_;
     std::vector<signed char> classLayer_;
-    bool classLayerFetched_ = false;
     EvalKey key_{};
+
+    // 25.2 whole-game review: harness progress mirrors + mistake jumps.
+    Button reviewBtn_;
+    Button prevMistakeBtn_;
+    Button nextMistakeBtn_;
+    std::vector<int> mistakes_;
+    int lastReviewDone_ = -1;
+    int seededNodes_ = 0;
+    EvalState lastReviewState_ = EvalState::Idle;
+    EvalState reviewState_ = EvalState::Idle;
+    int reviewDone_ = 0;
+    int reviewTotal_ = 0;
+    bool reviewStarted_ = false;
     std::string notesHash_;
     std::vector<BoardAnnotations> notes_;
     DragTracker rightDrag_{12.f};
